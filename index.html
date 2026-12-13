@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23d9f04a'/%3E%3Cpath d='M3.6 6.3c3.9 3.2 3.9 8.2 0 11.4M20.4 6.3c-3.9 3.2-3.9 8.2 0 11.4' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
 <style>
+  /* avoid-ai-design-ignore-file: K3, SD9, M4 (namerno: stakleni meni traži brif, braon-narandžasta je teren od šljake, opruga je igra) */
   @font-face {
     font-family: "Sofia Sans Condensed";
     src: url("fonts/sofia-sans-condensed-latin-ext.woff2") format("woff2");
@@ -364,6 +365,7 @@
 <script src="plan.js"></script>
 <script src="vezbe.js"></script>
 <script src="napredak.js"></script>
+<script src="zzfx.js"></script>
 <script>
 'use strict';
 const SKLADISTE = 'nivo-v1';
@@ -643,8 +645,10 @@ function ceremonija() {
       <p>Pobedio si Starog ja ${NA_TERENU[t.teren]}, ${t.ti} : ${t.pro}. Sledeći turnir igraš <b>${NA_TERENU[terenZa(S.turniri)]}</b>.</p>
       <div class="red"><button class="glavno" data-akcija="zatvori">Na novi teren</button></div>`);
     konfete(70);
+    pusti('pehar');
     setTimeout(postaviTeren, mirno ? 0 : 1100); // teren se pretapa u sledeću podlogu dok proslava traje
   } else {
+    pusti('poraz');
     prozor(`<div class="velika">${ik('telefon', 'xl')}</div><h1>Stari ja je uzeo turnir</h1>
       <p>Ovaj put je bio brži, ${t.ti} : ${t.pro}. Revanš kreće odmah, ${NA_TERENU[t.teren]}, od 0 : 0.</p>
       <div class="red"><button class="glavno" data-akcija="zatvori">Revanš</button></div>`);
@@ -664,9 +668,10 @@ function lista(stavke, vrsta, sled) {
     const trening = vrsta === 'training';
     const tekst = trening ? tekstZa(s) : (uradjeno[s.id] ?? s.text);
     const m = trening ? mera(tekst) : null;
+    // switch: Safari na iPhone-u (iOS 18+) kucne vibracijom kad se ovakva kvačica dodirne prstom
     const red = `
       <label>
-        <input type="checkbox" id="c-${esc(s.id)}" data-id="${esc(s.id)}" data-text="${esc(tekst)}" ${s.id in uradjeno ? 'checked' : ''} ${buducnost ? 'disabled' : ''}>
+        <input type="checkbox" switch id="c-${esc(s.id)}" data-id="${esc(s.id)}" data-text="${esc(tekst)}" ${s.id in uradjeno ? 'checked' : ''} ${buducnost ? 'disabled' : ''}>
         <span>${s.id === sled ? '<span class="vh">Sledeće: </span>' : ''}${s.time ? `<b>${esc(s.time)}</b> ` : ''}${esc(tekst)}</span>
       </label>`;
     const kako = trening && nadjiVezbu(tekst) ? `<button class="akcija slaba" data-akcija="vezba" data-id="${esc(s.id)}" aria-label="Kako se radi: ${esc(tekst)}">Kako?</button>` : '';
@@ -817,6 +822,9 @@ const PRIKAZI = {
       <section class="deo"><h2>Put</h2><ul class="tabelica">${NIVOI.map((l, i) => `
         <li>${znak(l, i <= n.i ? '' : 'zakljucan')}<span class="raste">${i <= n.i ? l.ime : '???'}</span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
         <p class="sivo">Rekord u mini igri: ${S.rekord}</p></section>
+      <section class="deo"><h2>Zvuk</h2>
+        <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
+        <div class="red"><button id="zvuk-dugme" data-akcija="zvuk">${zvuk ? 'Isključi zvuk' : 'Uključi zvuk'}</button></div></section>
       <section class="deo"><h2>Kopija podataka</h2>
         <p class="sivo">Sve je sačuvano samo u ovom pregledaču. Povremeno sačuvaj kopiju.</p>
         <div class="red"><button class="raste glavno" data-akcija="izvoz">Sačuvaj kopiju</button><button class="raste" data-akcija="uvoz">Vrati kopiju</button></div>
@@ -842,6 +850,23 @@ function crtaj() {
 }
 
 const osvezi = () => { uskladiKazne(); proveriKraj(); sacuvaj(); crtaj(); uskladiTablu(); };
+
+// ---------- zvuk (ZzFX, parametri: jačina, šum, Hz, napad, traje, gasi, oblik, kriva, klizanje, …) ----------
+let zvuk = localStorage.getItem('gem-zvuk') !== '0'; // van S, da kopija podataka ostane ista
+const TONOVI = {
+  pok: [1, .05, 500, 0, .01, .06, 1, 1, -8], // udarac loptice
+  poen: [.9, 0, 660, 0, .04, .25, 0, 1.5, 0, 0, 330, .06], // kvinta naviše
+  nivo: [.9, 0, 520, .01, .15, .25, 0, 1.5, 0, 0, 130, .08, .16], // do-mi-sol
+  pehar: [1, 0, 392, .02, .4, .5, 0, 1.8, 0, 0, 98, .1, .2, 0, 0, 0, .08], // penje se, sa odjekom
+  poraz: [1, 0, 330, .02, .2, .5, 1, 1, -.5], // klizi naniže
+};
+function pusti(ime) {
+  if (!zvuk) return;
+  try {
+    if (zzfxX.state !== 'running') zzfxX.resume(); // iPhone pušta zvuk tek posle dodira
+    zzfx(...TONOVI[ime]);
+  } catch {} // pregledač bez Web Audio: aplikacija radi i bez zvuka
+}
 
 // ---------- nagrade ----------
 let tajmerPoruke;
@@ -882,6 +907,7 @@ function nagradi(nivoPre) {
     prozor(`${znak(n, 'velik')}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p>
       <div class="red"><button class="glavno" data-akcija="zatvori">Idemo dalje</button></div>`);
     konfete();
+    pusti('nivo');
     return;
   }
   poruka(nasumicno(PORUKE));
@@ -909,7 +935,7 @@ function igraj() {
     l.style.left = `${Math.random() * ($('igraliste').clientWidth - 58)}px`;
     l.style.top = `${Math.random() * ($('igraliste').clientHeight - 58)}px`;
   };
-  $('loptica').onclick = () => { $('poeni').textContent = ++poeni; skoci(); };
+  $('loptica').onclick = () => { $('poeni').textContent = ++poeni; pusti('pok'); skoci(); };
   skoci();
   tajmeriIgre = [
     setInterval(skoci, 900),
@@ -1020,6 +1046,7 @@ function sacuvajUpis(f, dalje) {
   ((S.log ??= {})[izabran] ??= {})[id] = { ime, sets, cilj: { serije: m.serije, pon: m.pon }, osecaj: f.osecaj.value, ...((rekordPao || bioRekord) && { rekord: true }) };
   S.done[izabran][id] = tekst;
   bodovi(izabran, (novaKvacica ? 1 : 0) + (rekordPao && !bioRekord ? 3 : 0), 0);
+  pusti(rekordPao && !bioRekord ? 'poen' : 'pok');
   const rekordTekst = rekordPao ? `Novi rekord: ${opisSerija([najbolja(sets)], m.sek)}!${bioRekord ? '' : ' +3 poena'}` : '';
   const sledeca = dalje && sledecaZaUpis(id);
   if (sledeca) {
@@ -1183,6 +1210,12 @@ const AKCIJE = {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   uvoz: () => $('fajl').click(),
+  zvuk: () => {
+    zvuk = !zvuk;
+    localStorage.setItem('gem-zvuk', zvuk ? '1' : '0');
+    pusti('pok');
+    crtaj();
+  },
 };
 
 document.addEventListener('click', (e) => {
@@ -1198,6 +1231,7 @@ document.addEventListener('change', async (e) => {
     if (el.checked) S.done[izabran][el.dataset.id] = el.dataset.text;
     else delete S.done[izabran][el.dataset.id];
     bodovi(izabran, el.checked ? 1 : -1, 0);
+    if (el.checked) pusti('pok');
     if (el.checked && izabran >= S.mec.od) letiLoptica(el.getBoundingClientRect());
     osvezi();
     if (el.checked) { $(el.id)?.classList.add('upravo'); nagradi(nivoPre); mozdaIgra(); }
@@ -1233,7 +1267,7 @@ document.addEventListener('submit', (e) => {
   if (vrsta === 'training') S.training.push({ ...stavka, from: danasKljuc() < izabran ? danasKljuc() : izabran, day: danUNedelji(izabran) });
   if (vrsta === 'tasks') (S.tasks[izabran] ??= []).push({ ...stavka, time: e.target.vreme.value });
   if (vrsta === 'notes' || vrsta === 'wins') S[vrsta].push({ ...stavka, date: danasKljuc() });
-  if (vrsta === 'wins') bodovi(danasKljuc(), 3, 0);
+  if (vrsta === 'wins') { bodovi(danasKljuc(), 3, 0); pusti('poen'); }
   osvezi();
   $(`novo-${vrsta}`).value = '';
   if (vrsta === 'wins') nagradi(nivoPre);
