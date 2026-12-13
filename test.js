@@ -1,0 +1,126 @@
+'use strict';
+// Pokretanje: node test.js
+const assert = require('node:assert');
+const L = require('./logika.js');
+
+// datumi: prelaz meseca i godine
+assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
+assert.strictEqual(L.pomeri('2026-03-01', -1), '2026-02-28');
+assert.strictEqual(L.danUNedelji('2026-12-12'), 5); // subota
+
+// obrisana stavka ostaje u istoriji, nestaje od dana brisanja
+const s = [{ id: 'a', text: 'x', from: '2026-12-10', to: '2026-12-12' }];
+assert.strictEqual(L.vidljive(s, '2026-12-09').length, 0);
+assert.strictEqual(L.vidljive(s, '2026-12-11').length, 1);
+assert.strictEqual(L.vidljive(s, '2026-12-12').length, 0);
+assert.strictEqual(L.vidljive(s, '2026-12-12', { a: 'x' }).length, 1);
+
+// XP i nivoi
+const st = L.novoStanje('2026-12-12');
+st.done['2026-12-12'] = { h0: 'a', h1: 'b' };
+st.wins.push({ id: 'w', text: 'w' });
+assert.strictEqual(L.ukupnoXp(st), 45);
+assert.strictEqual(L.nivoZa(59).i, 0);
+assert.strictEqual(L.nivoZa(60).i, 1);
+assert.strictEqual(L.nivoZa(999999).sledeci, null);
+
+// vreme: najviše 24 h ukupno, nikad ispod nule
+assert.strictEqual(L.dodajMinute({ san: 1430 }, 'ucenje', 60).ucenje, 10);
+assert.strictEqual(L.dodajMinute({ san: 10 }, 'san', -60).san, 0);
+assert.strictEqual(L.trajanje(135), '2 h 15 min');
+
+// provera kopije
+assert.ok(L.ispravnoStanje(st));
+assert.ok(L.ispravnoStanje(JSON.parse(JSON.stringify(st))));
+for (const lose of [null, [], {}, { ...st, v: 2 }, { ...st, habits: [{}] }, { ...st, time: { d: { san: '8' } } }]) {
+  assert.ok(!L.ispravnoStanje(lose), JSON.stringify(lose));
+}
+
+// plan: tri faze se smenjuju same
+const PLAN = require('./plan.js');
+const p = L.planStavke(PLAN, '2026-12-12', 'x'); // učitan u subotu
+assert.strictEqual(p.planOd, '2026-12-14');
+assert.strictEqual(new Set(p.stavke.map((v) => v.id)).size, p.stavke.length);
+const naDan = (k) => L.vidljive(p.stavke.filter((v) => v.day === L.danUNedelji(k)), k).map((v) => v.text);
+assert.deepStrictEqual(naDan('2026-12-14'), PLAN[0].dani[0]);
+assert.deepStrictEqual(naDan('2026-12-28'), PLAN[1].dani[0]);
+assert.deepStrictEqual(naDan('2027-01-11'), PLAN[2].dani[0]);
+assert.deepStrictEqual(naDan('2026-12-16'), []); // sreda je odmor
+assert.deepStrictEqual(naDan('2026-12-17'), []); // četvrtak je odmor
+assert.deepStrictEqual(naDan('2026-12-19'), PLAN[0].dani[5]); // subota
+assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2026-12-27'), PLAN[0]);
+assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2026-12-28'), PLAN[1]);
+assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2027-03-01'), PLAN[2]);
+assert.ok(L.ispravnoStanje({ ...st, planOd: p.planOd, training: p.stavke }));
+
+// vežbe: svaka iz plana ima uputstvo i svaka zamena postoji
+const V = require('./vezbe.js');
+for (const f of PLAN) for (const dan of Object.values(f.dani)) for (const t of dan) if (t !== 'Stigao sam u teretanu') assert.ok(V.nadjiVezbu(t), t);
+for (const [ime, [, , zamene]] of Object.entries(V.VEZBE)) for (const z of zamene) assert.ok(V.VEZBE[z], `${ime} -> ${z}`);
+assert.strictEqual(V.nadjiVezbu('Zgib sa tegom 5×5 (+15–30 kg)'), 'Zgib sa tegom');
+assert.strictEqual(V.nadjiVezbu('Zgib 3×8, bez tega'), 'Zgib');
+assert.strictEqual(V.saZamenom('Kosi benč 3×8 (50–55 kg)', 'Kosi potisak bučicama'), 'Kosi potisak bučicama 3×8');
+assert.strictEqual(V.saZamenom('Bočni plank 2×15 s po strani', 'Plank'), 'Plank 2×15 s');
+const lat = { id: 'a', text: 'Lat mašina 3×10' };
+assert.strictEqual(V.tekstVezbe(lat, 'd'), lat.text);
+assert.strictEqual(V.tekstVezbe(lat, 'd', {}, { 'Lat mašina': 'Zgib' }), 'Zgib 3×10');
+assert.strictEqual(V.tekstVezbe(lat, 'd', { d: { a: 'Lat mašina' } }, { 'Lat mašina': 'Zgib' }), lat.text);
+
+// kilaže: predlog sledećeg puta
+const N = require('./napredak.js');
+assert.deepStrictEqual(N.mera('Kosi benč 3×8 (50–55 kg)'), { serije: 3, pon: 8, sek: false });
+assert.strictEqual(N.mera('Plank 3×20 s').sek, true);
+assert.strictEqual(N.mera('Dead bug 2×8 po strani').sek, false);
+assert.strictEqual(N.mera('Zagrevanje 8 min + 2 lake serije'), null);
+assert.strictEqual(N.bezKg('Kosi benč 3×8 (50–55 kg)'), 'Kosi benč 3×8');
+assert.strictEqual(N.pocetnaKg('Kosi benč', 'Kosi benč 4×6 (65–75 kg)'), 65);
+assert.strictEqual(N.pocetnaKg('Lat mašina', 'Lat mašina 3×10'), 45);
+for (const ime of Object.keys(V.VEZBE)) if (ime !== 'Zagrevanje') assert.ok(ime in N.POCETNE, ime);
+const cilj = { serije: 3, pon: 8, sek: false };
+const bio = (sets, osecaj = 'taman') => ({ datum: '2026-12-14', sets, cilj, osecaj });
+const kg = (prosli, c = cilj, d = '2026-12-21') => N.predlog(prosli, c, 'Kosi benč', 50, d).kg;
+const puno = [[50, 8], [50, 8], [50, 8]];
+assert.strictEqual(kg(undefined), 50);
+assert.strictEqual(kg(bio(puno)), 52.5);
+assert.strictEqual(kg(bio(puno, 'lako')), 55);
+assert.strictEqual(kg(bio(puno, 'tesko')), 50);
+assert.strictEqual(kg(bio(puno, 'bol')), 40);
+assert.strictEqual(kg(bio([[50, 8], [50, 7], [50, 6]])), 50);
+assert.strictEqual(kg(bio([[50, 8], [50, 6], [50, 4]])), 47.5);
+assert.strictEqual(kg(bio([[50, 8], [50, 8]])), 50); // falila jedna serija
+assert.strictEqual(kg(bio(puno), { serije: 4, pon: 6 }), 52.5);
+assert.strictEqual(kg(bio(puno), cilj, '2027-02-01'), 45);
+assert.strictEqual(N.predlog(bio([[0, 8], [0, 8], [0, 8]]), cilj, 'Zgib', 0, '2026-12-21').pon, 9);
+const log = { '2026-12-14': { a: { ime: 'Zgib', sets: [[0, 8]], cilj, osecaj: 'taman' } } };
+assert.strictEqual(N.istorija(log, 'Zgib', '2026-12-21').length, 1);
+assert.strictEqual(N.istorija(log, 'Zgib', '2026-12-14').length, 0);
+assert.ok(N.jeBolje([50, 9], [50, 8]) && !N.jeBolje([45, 12], [50, 8]));
+assert.ok(L.ispravnoStanje({ ...st, log }));
+assert.ok(!L.ispravnoStanje({ ...st, log: { d: { a: { ime: 'x', sets: [['<b>', 1]], cilj } } } }));
+
+// meč i turniri
+const m0 = L.noviMec('2026-12-12');
+assert.deepStrictEqual([m0.ti, m0.pro, m0.zatvoren], [0, 0, '2026-12-11']);
+assert.strictEqual(L.poeniSkrola(44), 2);
+assert.strictEqual(L.dodajPoene(m0, -5, 3).ti, 0); // nikad ispod nule
+assert.strictEqual(L.pobednik({ ti: 99, pro: 20 }), null);
+assert.strictEqual(L.pobednik({ ti: 100, pro: 20 }), 'ti');
+assert.strictEqual(L.pobednik({ ti: 40, pro: 101 }), 'pro');
+assert.strictEqual(L.terenZa([]), 'beton');
+assert.strictEqual(L.terenZa([{ pobeda: true }, { pobeda: false }]), 'trava');
+assert.strictEqual(L.terenZa([1, 2, 3, 4].map(() => ({ pobeda: true }))), 'beton');
+assert.deepStrictEqual(L.kaznaDana({ stavki: 5, stavkiUradjeno: 2, trening: 8, treningUradjeno: 0 }), { ti: 0, pro: 16 });
+assert.deepStrictEqual(L.kaznaDana({ stavki: 3, stavkiUradjeno: 0, trening: 0, treningUradjeno: 0 }), { ti: -10, pro: 6 });
+assert.deepStrictEqual(L.kaznaDana({ stavki: 3, stavkiUradjeno: 3, trening: 8, treningUradjeno: 8 }), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.kaznaDana({ stavki: 0, stavkiUradjeno: 0, trening: 0, treningUradjeno: 0 }), { ti: 0, pro: 0 }); // nema šta da se štiklira
+assert.deepStrictEqual(L.daniZaZatvaranje('2026-12-11', '2026-12-12', '2026-12-12'), []);
+assert.deepStrictEqual(L.daniZaZatvaranje('2026-12-11', '2026-12-12', '2026-12-14'), ['2026-12-12', '2026-12-13']);
+assert.strictEqual(L.daniZaZatvaranje('2026-11-01', '2026-11-01', '2026-12-12').length, 7);
+assert.ok(L.ispravnoStanje({ ...st, mec: m0, turniri: [{ teren: 'beton', ti: 100, pro: 40, datum: '2026-12-10', pobeda: true }], kazne: { '2026-12-11': { ti: -10, pro: 6 } } }));
+assert.ok(!L.ispravnoStanje({ ...st, mec: { ti: 'x', pro: 0, od: '2026-12-12', zatvoren: '2026-12-11' } }));
+assert.ok(L.ispravnoStanje({ ...st, mec: { ...m0, baza: { ti: 2, pro: 0 } } }));
+assert.ok(!L.ispravnoStanje({ ...st, mec: { ...m0, baza: { ti: '<b>', pro: 0 } } }));
+assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: '<img>' }] }));
+assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: 'beton', ti: '<img>', pro: 0, datum: '2026-12-10', pobeda: true }] }));
+
+console.log('Sve provere prolaze.');
