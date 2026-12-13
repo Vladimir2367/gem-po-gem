@@ -57,11 +57,13 @@
   .ik.xl { width: 76px; height: 76px; stroke-width: 1.3; }
   .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .okvir { max-width: 480px; margin: 0 auto; padding: 0 16px calc(118px + env(safe-area-inset-bottom)); }
+  /* min-height: i kratka strana (Dnevnik) može malo da se pomeri, pa Safari spušta svoju traku isto kao na dugim */
+  .okvir { max-width: 480px; min-height: 100lvh; margin: 0 auto; padding: 0 16px calc(118px + env(safe-area-inset-bottom)); }
   h1, h2 { margin: 0; text-wrap: balance; }
   h1 { font: 800 1.6rem/1.08 var(--naslovi); letter-spacing: .005em; }
-  h2 { font: 800 1.3rem/1.1 var(--naslovi); text-transform: uppercase; letter-spacing: .035em; }
-  h2 small { font-weight: 600; font-size: .95rem; color: var(--tekst2); letter-spacing: .02em; text-transform: none; }
+  /* velika slova samo na semaforu (imena, setovi, mali semafor); ostali natpisi su obična rečenica */
+  h2 { font: 800 1.42rem/1.1 var(--naslovi); }
+  h2 small { font-weight: 600; font-size: .95rem; color: var(--tekst2); }
   p { margin: 8px 0; }
   a { color: var(--kreda); text-underline-offset: 3px; }
   .sivo { color: var(--tekst2); font-size: .9rem; }
@@ -84,18 +86,27 @@
 
   /* ---------- semafor: teren sa kredom ---------- */
   /* Teren ide od ivice do ivice; sadržaj i kreda ostaju u koloni od 480px. */
-  #tabla { --bok: max(28px, calc(50vw - 212px)); position: relative; margin: 0 calc(50% - 50vw); padding: calc(22px + env(safe-area-inset-top)) var(--bok) 20px; background: var(--teren); color: var(--kreda); }
-  #tabla::before { content: ""; position: absolute; inset: calc(10px + env(safe-area-inset-top)) calc(var(--bok) - 16px) 10px; border: 2px solid rgb(244 246 242 / .55); pointer-events: none; }
+  #tabla { --bok: max(28px, calc(50vw - 212px)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 calc(50% - 50vw); padding: calc(22px + env(safe-area-inset-top)) var(--bok) 20px; background: var(--teren); color: var(--kreda); }
+  /* kratka tabla (ostali delovi) je kredom uokviren teren; na Danas ispod rezultata stoji pravi teren */
+  #tabla.kratka::before { content: ""; position: absolute; inset: calc(10px + env(safe-area-inset-top)) calc(var(--bok) - 16px) 10px; border: 2px solid rgb(244 246 242 / .55); pointer-events: none; }
+  #tabla.puna { background: color-mix(in oklab, var(--teren) 70%, var(--okolina)); } /* oko terena tamnije, kao ograđen prostor */
+  #semafor { display: contents; }
+  /* teren je isti element između crtanja, da animacija poena ne pukne kad se tabla osveži */
+  #teren { grid-area: 1 / 1; display: block; width: calc(100% + 32px); height: auto; margin: 0 -16px; overflow: visible; color: var(--kreda); }
+  .puna .mreza { visibility: hidden; } /* crtu između brojeva crta teren: spušta se u traku mreže */
+  #teren .pod { fill: var(--teren); }
+  #teren .kreda { fill: none; stroke: var(--kreda); stroke-opacity: .88; stroke-width: 1.8; stroke-linejoin: round; }
+  #teren .t { stroke: var(--teren); }
+  #lopta { fill: var(--loptica); }
+  .kratka #teren { display: none; }
+  .puna .rezultat { grid-area: 1 / 1; align-self: start; }
   .rezultat { position: relative; display: grid; grid-template-columns: 1fr 2px 1fr; column-gap: 18px; }
-  /* servis-linija: mreža između brojeva je središnja linija, zajedno čine T kao na terenu */
-  .puna .rezultat::after { content: ""; position: absolute; left: -14px; right: -14px; bottom: -10px; height: 2px; background: rgb(244 246 242 / .32); }
-  .puna .mreza { margin-bottom: -10px; }
-  .puna .staze { margin-top: 22px; }
+  .puna .staze { margin-top: 2px; }
   .mreza { background: var(--kreda); }
   .igrac { display: flex; flex-direction: column; min-width: 0; }
   .igrac.ti { align-items: flex-end; }
   .igrac.pro { align-items: flex-start; }
-  .ime { display: flex; align-items: center; gap: 6px; font: 700 .85rem/1 var(--naslovi); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
+  .ime { /* avoid-ai-design-ignore: SD4 (semafor kao pravi) */ display: flex; align-items: center; gap: 6px; font: 700 .85rem/1 var(--naslovi); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
   .broj { display: inline-grid; overflow: hidden; font-variant-numeric: tabular-nums; }
   .broj > span { grid-area: 1 / 1; }
   #tabla .broj { font: 800 4.75rem/.92 var(--naslovi); font-variant-numeric: tabular-nums; padding-top: 3px; margin-top: 4px; }
@@ -111,7 +122,7 @@
   .staza.pro i { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--teren); border: 2px solid var(--kreda); box-shadow: none; }
   .setovi { width: 100%; margin-top: 14px; border-collapse: collapse; table-layout: fixed; font: 600 .85rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
   .setovi th, .setovi td { padding: 5px 0; text-align: center; font-weight: 600; }
-  .setovi th:first-child { width: 5.4em; text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
+  .setovi th:first-child { /* avoid-ai-design-ignore: SD4 (semafor) */ width: 5.4em; text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
   .setovi tr:first-child th { padding-bottom: 7px; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
   .setovi tr + tr { border-top: 1px solid rgb(244 246 242 / .4); }
   .setovi .jaci { font-weight: 800; }
@@ -123,7 +134,7 @@
   #tabla.kratka .broj { font-size: 2.3rem; margin: 0; padding: 0; }
   .kratka .staze { margin-top: 10px; }
 
-  /* mali semafor kad veliki ode van ekrana */
+  /* mali semafor kad veliki ode van ekrana. avoid-ai-design-ignore: SD4 */
   #mini { position: fixed; z-index: 11; top: calc(8px + env(safe-area-inset-top)); left: 0; right: 0; width: max-content; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 7px 18px; border-radius: 999px; font: 700 .78rem/1 var(--naslovi); text-transform: uppercase; letter-spacing: .08em; background: rgb(36 87 166 / .9); background: color-mix(in srgb, var(--teren) 88%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgb(255 255 255 / .22); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 10px 26px rgb(0 0 0 / .35); opacity: 0; transform: translateY(-150%); transition: opacity .25s, transform .45s var(--izlaz); pointer-events: none; }
   #mini.vidi { opacity: 1; transform: none; }
   #mini .broj { font: 800 1.4rem/1 var(--naslovi); font-variant-numeric: tabular-nums; letter-spacing: 0; }
@@ -132,8 +143,8 @@
   /* ---------- dan ---------- */
   .datum { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; margin-top: 20px; }
   .dan { text-align: center; min-width: 0; }
-  .dan b { display: block; font: 800 1.35rem/1.1 var(--naslovi); text-transform: uppercase; letter-spacing: .04em; }
-  .dan b small { font-weight: 600; font-size: .95rem; color: var(--tekst2); text-transform: none; letter-spacing: .02em; }
+  .dan b { display: block; font: 800 1.45rem/1.1 var(--naslovi); }
+  .dan b small { font-weight: 600; font-size: .95rem; color: var(--tekst2); }
   .dan input { width: 100%; max-width: 200px; margin-top: 2px; min-height: 36px; padding: 4px 8px; text-align: center; background: none; border-color: transparent; color: var(--tekst2); }
   .nadanas { display: block; margin: 6px auto 0; }
   .skrol { min-height: 54px; font-weight: 700; border-color: var(--kreda); }
@@ -158,25 +169,31 @@
   .x .ik { width: 18px; height: 18px; }
   @media (hover: hover) { .x:hover { color: var(--kreda); } }
   form.red { margin-top: 12px; gap: 8px; }
+  /* predlozi: isprekidana kreda = još nije na tvojoj listi */
+  .predlozi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .predlozi button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1.5px dashed rgb(244 246 242 / .34); color: var(--tekst2); font-size: .9rem; }
+  .predlozi .ikona { border-style: solid; border-color: transparent; }
+  @media (hover: hover) { .predlozi button:hover { background: none; color: var(--kreda); border-color: var(--kreda); } }
+  dialog .predlozi { justify-content: center; }
   form.red input[name=tekst] { flex: 1; }
   form.red input[type=time] { width: 108px; flex: none; }
   li.vezba { flex-wrap: wrap; }
   li.vezba label { flex-basis: 100%; padding-bottom: 4px; }
   .dno { display: flex; flex: 1; align-items: center; gap: 6px; padding: 0 0 12px 40px; }
   .dno .sivo { flex: 1; color: var(--kreda); font-variant-numeric: tabular-nums; }
-  .dno .sivo small { display: block; margin-bottom: 2px; font: 700 .7rem/1.3 var(--naslovi); text-transform: uppercase; letter-spacing: .09em; color: var(--tekst2); }
+  .dno .sivo small { display: block; margin-bottom: 1px; font: 600 .8rem/1.3 var(--naslovi); color: var(--tekst2); }
   .veza { justify-content: flex-start; text-align: left; margin-top: 28px; }
   .veza .sivo { font-size: .88rem; }
 
   /* nedelja kao red setova na semaforu: kreda gore, bez kutija (dole je već linija sekcije) */
   .nedelja { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 16px; border-top: 2px solid var(--kreda); }
   .nedelja button { background: none; border: 0; border-radius: 0; padding: 8px 0 9px; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font: 600 .82rem/1.1 var(--naslovi); color: var(--tekst2); font-variant-numeric: tabular-nums; }
-  .nedelja button b { font-weight: 800; font-size: .92rem; text-transform: uppercase; letter-spacing: .04em; color: var(--kreda); }
+  .nedelja button b { font-weight: 800; font-size: .98rem; color: var(--kreda); }
   /* traka kao pozadina, ne inset senka: senka ostavlja tanku uspravnu crtu na ivici u Chromium-u */
   .nedelja button[aria-pressed=true] { color: var(--kreda); background: linear-gradient(var(--kreda), var(--kreda)) bottom / 100% 4px no-repeat; }
   .nedelja button.sad b { text-decoration: underline 2px var(--loptica); text-underline-offset: 4px; }
   @media (hover: hover) { .nedelja button:hover { background-color: rgb(244 246 242 / .06); } }
-  .akcija { background: none; border: 0; border-radius: 0; min-height: 40px; padding: 0 10px; font: 700 .84rem/1 var(--naslovi); text-transform: uppercase; letter-spacing: .08em; flex: none; }
+  .akcija { background: none; border: 0; border-radius: 0; min-height: 40px; padding: 0 10px; font: 700 .98rem/1 var(--naslovi); letter-spacing: .01em; flex: none; }
   .akcija + .akcija { border-left: 1px solid var(--tiho); }
   .akcija.jaka { text-decoration: underline 2px var(--kreda); text-underline-offset: 5px; }
   .akcija.slaba { color: var(--tekst2); }
@@ -200,7 +217,7 @@
   .kat .dugmad button { background: none; border: 0; border-radius: 0; min-height: 40px; padding: 0 12px; font: 700 .92rem/1 var(--naslovi); letter-spacing: .03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
   .kat .dugmad button:first-child { padding-left: 0; }
   .kat .dugmad button + button { border-left: 1px solid var(--tiho); }
-  .kat .dugmad .start { margin-left: auto; border: 0 !important; padding-right: 0; text-transform: uppercase; letter-spacing: .08em; }
+  .kat .dugmad .start { margin-left: auto; border: 0 !important; padding-right: 0; }
   .kat .dugmad .start.glavno { padding: 0 14px; border-radius: 999px; }
   .kat .dugmad .ik { width: 16px; height: 16px; }
   @media (hover: hover) { .kat .dugmad button:not(.glavno):hover { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
@@ -210,7 +227,7 @@
   .stubac .telo { height: 180px; width: 70%; display: flex; flex-direction: column-reverse; border-bottom: 1px solid rgb(244 246 242 / .4); }
   .stubac .telo i { display: block; flex: none; border-top: 2px solid var(--okolina); }
   .stubac .telo i:last-child { border-radius: 4px 4px 0 0; }
-  .stubac span { font: 600 .78rem/1 var(--naslovi); color: var(--tekst2); text-transform: uppercase; }
+  .stubac span { font: 600 .82rem/1 var(--naslovi); color: var(--tekst2); }
   .stubac[aria-pressed=true] span { color: var(--kreda); font-weight: 800; }
   .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: .82rem; color: var(--tekst2); }
   .legenda span { display: flex; align-items: center; gap: 6px; }
@@ -228,7 +245,8 @@
   .zapis p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .karijera { text-align: center; padding-top: 26px; }
   .znak { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--kreda); display: grid; place-items: center; flex: none; font: 800 1rem/1 var(--naslovi); letter-spacing: .02em; }
-  .znak.velik { width: 108px; height: 108px; margin: 0 auto 14px; font-size: 2.7rem; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); }
+  .avatar { display: block; width: 140px; height: 140px; margin: 0 auto 14px; border-radius: 50%; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); overflow: hidden; color: var(--kreda); }
+  .avatar .t { stroke: var(--teren); }
   .znak.zakljucan { border-color: var(--tiho); color: var(--tekst2); }
   .znak.zakljucan .ik { width: 18px; height: 18px; }
   .staza.xp { max-width: 280px; margin: 16px auto 4px; }
@@ -240,7 +258,12 @@
   .pravila li > b { font: 800 1.15rem/1.25 var(--naslovi); }
 
   /* ---------- stakleni meni ---------- */
-  #dok { position: fixed; z-index: 10; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(460px, calc(100% - 20px)); height: 66px; margin: 0 auto; }
+  /* --dno: koliko je dno vidljivog ekrana pomereno od dna stranice (iPhone posle tastature), računa ga skripta */
+  #dok { position: fixed; z-index: 10; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(460px, calc(100% - 20px)); height: 66px; margin: 0 auto; translate: 0 var(--dno, 0px); }
+  /* dok kucaš na telefonu, meni se skloni: tastatura bi ga pokrila ili pomerila */
+  @media (pointer: coarse) {
+    :root:has(:is(textarea, input:not([type=checkbox], [type=radio], [type=file])):focus) #dok { visibility: hidden; }
+  }
   .staklo { position: absolute; inset: 0; border-radius: 24px; }
   .staklo, #poruka, dialog {
     background: rgb(13 27 51 / .66); background: color-mix(in srgb, var(--okolina) 64%, transparent);
@@ -302,7 +325,7 @@
   #loptica { position: absolute; width: 56px; height: 56px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; transition: left .18s var(--izlaz), top .18s var(--izlaz); }
   #loptica .ik { width: 100%; height: 100%; }
 
-  #poruka { position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(90px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 28px)); margin: 0 auto; padding: 12px 16px; border-radius: 18px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(10px) scale(.97); transition: opacity .25s, transform .4s var(--izlaz); }
+  #poruka { position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(90px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 28px)); margin: 0 auto; padding: 12px 16px; border-radius: 18px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(10px) scale(.97); translate: 0 var(--dno, 0px); transition: opacity .25s, transform .4s var(--izlaz); }
   #poruka.vidi { opacity: 1; transform: none; }
   .leti { position: fixed; z-index: 30; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; }
   .leti .ik { width: 100%; height: 100%; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .35)); }
@@ -344,11 +367,12 @@
   <symbol id="i-katanac" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.6-3.4z"/></symbol>
   <symbol id="i-kvacica" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-osvezi" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
   <symbol id="i-lopta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:#d9f04a;stroke:none"/><path d="M4.3 6.6c3.6 3 3.6 7.8 0 10.8M19.7 6.6c-3.6 3-3.6 7.8 0 10.8" style="fill:none;stroke:#fbfdf0;stroke-width:1.6"/></symbol>
 </svg>
 
 <div class="okvir">
-  <header id="tabla" aria-label="Rezultat meča"></header>
+  <header id="tabla" aria-label="Rezultat meča"><div id="semafor"></div></header>
   <main id="prikaz"></main>
 </div>
 <div id="mini" aria-hidden="true"></div>
@@ -562,9 +586,15 @@ function tabla() {
 }
 
 function letiLoptica(od) {
-  const cilj = vidljivaTabla().querySelector('[data-rez=ti]');
-  if (mirno || !od || !cilj || $('prozor').open) return;
-  const k = cilj.getBoundingClientRect();
+  if (mirno || !od || $('prozor').open) return;
+  // kad se teren vidi, loptica leti tebi u ruku (pa ide servis), inače na tvoj broj
+  const uRuci = vidiTeren && !igraSe && $('lopta').getBoundingClientRect();
+  const ruka = uRuci && uRuci.top > 0 && uRuci.bottom < innerHeight ? uRuci : null;
+  const cilj = ruka ? null : vidljivaTabla().querySelector('[data-rez=ti]');
+  if (!ruka && !cilj) return;
+  const k = ruka || cilj.getBoundingClientRect();
+  const kraj = ruka ? ruka.width / 22 : 1; // u ruci je loptica sitnija
+  if (ruka) $('lopta').style.opacity = 0; // ona iz ruke se skloni dok ova stiže
   const [x0, y0] = [od.left + od.width / 2, od.top + od.height / 2];
   const [x1, y1] = [k.left + k.width / 2, k.top + k.height / 2];
   const vrh = Math.min(y0, y1) - 90;
@@ -575,12 +605,13 @@ function letiLoptica(od) {
   const kadrovi = Array.from({ length: 17 }, (_, i) => {
     const t = i / 16;
     const y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * vrh + t ** 2 * y1;
-    return { transform: `translate(${x0 + (x1 - x0) * t - 11}px, ${y - 11}px) rotate(${t * 600}deg) scale(${1 + Math.sin(t * Math.PI) * 0.45})` };
+    return { transform: `translate(${x0 + (x1 - x0) * t - 11}px, ${y - 11}px) rotate(${t * 600}deg) scale(${(1 + Math.sin(t * Math.PI) * 0.45) * (1 + (kraj - 1) * t)})` };
   });
   leti++;
   l.animate(kadrovi, { duration: 720, easing: 'cubic-bezier(.45, 0, .3, 1)' }).onfinish = () => {
     l.remove();
     leti--;
+    if (!leti) $('lopta').style.opacity = '';
     uskladiTablu();
   };
 }
@@ -627,6 +658,7 @@ function uskladiTablu() {
     document.querySelectorAll(`[data-rez=${ko}]`).forEach((el) => rolaj(el, c[ko], d > 0));
     document.querySelectorAll(`[data-staza=${ko}]`).forEach((el) => el.style.setProperty('--p', `${Math.min(c[ko], CILJ)}%`));
     iskoci(vidljivaTabla().querySelector(`[data-rez=${ko}]`), znakBroj(d), ko);
+    if (d > 0) poen(ko);
   }
   prikaz = { ti: c.ti, pro: c.pro };
   if (ceka) setTimeout(ceremonija, mirno ? 50 : 800);
@@ -659,6 +691,186 @@ const posmatrac = new IntersectionObserver((e) => {
   const z = e.at(-1);
   $('mini').classList.toggle('vidi', !z.isIntersecting && z.boundingClientRect.top < 0);
 });
+
+// ---------- teren i teniseri (samo na Danas) ----------
+// Kosa projekcija u metrima: x duž terena (0 = tvoja osnovna linija), d u dubinu (0 = bliža bočna linija), z uvis.
+const DUZ = 23.77, SIR = 10.97, POLA = DUZ / 2, KOR = 1.37, SERVIS = 6.4;
+const PR = { k: 11.4, a: 2, b: 5.8, y0: 196, vis: 2.9 }; // px po metru duž, pomak dubine, uveličana visina (kao kod tenisera)
+PR.x0 = 180 - POLA * PR.k - (SIR + 0.914) * PR.a; // dalji stub mreže tačno ispod crte između brojeva
+const SKALA = 1; // teniser je 62 px: krupniji nego u stvarnosti, da se vidi
+const IGRACI = { ti: { x: -0.95, d: 4.9, m: 1 }, pro: { x: DUZ + 0.95, d: 6.1, m: -1 } }; // m: na koju stranu gleda
+const tacka = (x, d, z = 0) => [PR.x0 + x * PR.k + d * PR.a, PR.y0 - d * PR.b - z * PR.k * PR.vis];
+const tt = (x, d, z) => tacka(x, d, z).map((n) => +n.toFixed(1)).join(' ');
+const pomak = ([x, y]) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+// tačka na teniseru (njegove jedinice, gleda nadesno, stopala u 0 0) → metri na terenu
+const uSvet = (ko, fx, fy) => { const p = IGRACI[ko]; return [p.x + (p.m * fx * SKALA) / PR.k, p.d, (-fy * SKALA) / (PR.k * PR.vis)]; };
+const RUKA = [9, -30]; // lopta u ruci kojom se izbacuje
+let nivoTerena = -1;
+
+// Piktogram tenisera iz profila; oprema se dodaje kako rastu nivoi (NIVOI[i].oprema), ništa ne liči na stvarnu osobu.
+function teniser(nivo, avatar = false) {
+  const ima = (i) => nivo >= i;
+  return `<g class="telo" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    ${ima(7) ? '<rect x="-12.5" y="-45" width="7.5" height="16" rx="2.5" stroke-width="2" transform="rotate(-10 -8.7 -37)" style="fill: var(--teren)"/><path d="M-10 -45.5 L-11.6 -52" stroke-width="2"/>' : ''}
+    <path d="M-2 -24 L-5.5 -12.5 L-10 0 M-2 -24 L4 -12.5 L7 0" stroke-width="6.5"/>
+    ${ima(4) ? '<path d="M4.6 0 H11.6 M-13 0 H-7.6" stroke-width="5"/>' : ''}
+    <path d="M0 -42 L-2 -24" stroke-width="10"/>
+    ${ima(3) ? '<path class="t" d="M-5.6 -33.4 L3.6 -32.4" stroke-width="2" stroke-linecap="butt"/>' : ''}
+    ${ima(8) ? '<circle cx="-6.8" cy="-23.5" r="2.6" stroke="none" style="fill: var(--loptica)"/>' : ''}
+    <circle cx="3" cy="-52" r="6" fill="currentColor" stroke="none"/>
+    ${ima(5) ? '<path d="M8 -54.6 L14.2 -53.7" stroke-width="2.6"/><path class="t" d="M-2.6 -53.6 L8.4 -54.4" stroke-width="1.3"/>'
+      : ima(1) ? '<path class="t" d="M-3.1 -54.2 L9.1 -55.4" stroke-width="2.2"/><path d="M-3 -54.5 L-7 -51.4 M-3 -54.5 L-6.2 -49.6" stroke-width="1.4"/>' : ''}
+    ${ima(6) ? '<path class="t" d="M5.4 -52.3 H9.3" stroke-width="2.2"/>' : ''}
+    <g transform="translate(-1 -40)"><g class="reket">
+      <path d="M0 0 L-6 13" stroke-width="5"/>
+      ${ima(2) ? '<path d="M-3.9 8.6 L-5.3 11.7" stroke-width="8.2" stroke-linecap="butt"/>' : ''}
+      <path d="M-6 13 L-8.6 18.6" stroke-width="2.2"/>
+      <g transform="rotate(25 -11.5 25)"><ellipse cx="-11.5" cy="25" rx="4.6" ry="7" stroke-width="2"/>
+        <path d="M-13.5 19 V31 M-9.5 19 V31 M-15.4 22.5 H-7.6 M-15.4 27.5 H-7.6" stroke-width=".7" opacity=".7"/></g>
+    </g></g>
+    <g transform="translate(2 -41)"><g class="baca"><path d="M0 0 L7 11" stroke-width="5"/></g></g>
+    ${avatar && ima(9) ? '<path d="M16.5 -19 H25.5 V-15 A4.5 4.5 0 0 1 16.5 -15 Z M16.5 -17.5 H14 V-15.5 A2.6 2.6 0 0 0 17 -13 M25.5 -17.5 H28 V-15.5 A2.6 2.6 0 0 1 25 -13 M21 -10.5 V-4.5" stroke-width="1.6"/><path d="M17.5 -4 H24.5 V-1.2 H17.5 Z" fill="currentColor" stroke-width="1.2"/>' : ''}
+  </g>`;
+}
+
+const avatar = (n) => `<svg class="avatar" viewBox="-44 -76 88 88" aria-hidden="true"><path d="M-40 0.5 H40" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6"/>${teniser(n.i, true)}</svg>`;
+
+function terenSvg() {
+  const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
+  const linije = [
+    `${put([0, 0], [DUZ, 0], [DUZ, SIR], [0, SIR])}Z`,
+    put([0, KOR], [DUZ, KOR]), put([0, SIR - KOR], [DUZ, SIR - KOR]),
+    put([POLA - SERVIS, KOR], [POLA - SERVIS, SIR - KOR]), put([POLA + SERVIS, KOR], [POLA + SERVIS, SIR - KOR]),
+    put([POLA - SERVIS, SIR / 2], [POLA + SERVIS, SIR / 2]),
+    put([0, SIR / 2], [0.5, SIR / 2]), put([DUZ, SIR / 2], [DUZ - 0.5, SIR / 2]),
+  ].join('');
+  // mreža: stubovi 0,914 m van dublovih linija, 1,07 m visoki; traka se u sredini spušta na 0,914 m
+  const [d1, d2, h] = [-0.914, SIR + 0.914, 1.07];
+  const traka = `M${tt(POLA, d1, h)}Q${tt(POLA, SIR / 2, 0.758)} ${tt(POLA, d2, h)}`;
+  const mreza = `M${tt(POLA, d2)}L${tt(POLA, d1)}L${traka.slice(1)}Z`;
+  const igrac = (ko, nivo) => {
+    const p = IGRACI[ko];
+    const [x, y] = tacka(p.x, p.d);
+    return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${p.m * SKALA} ${SKALA})"${ko === 'pro' ? ' opacity=".5"' : ''}>${teniser(nivo)}</g>`;
+  };
+  const [rx, rd, rz] = uSvet('ti', ...RUKA);
+  nivoTerena = nivoZa(ukupnoXp(S)).i;
+  return `<svg id="teren" viewBox="0 0 360 206" aria-hidden="true">
+    <defs><pattern id="mrezica" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H3M0 0V3" stroke="#08111f" stroke-opacity=".55" stroke-width=".7"/></pattern></defs>
+    <path class="pod" d="${put([0, 0], [DUZ, 0], [DUZ, SIR], [0, SIR])}Z"/>
+    <path class="kreda" d="${linije}"/>
+    <path d="${put([POLA, d1], [POLA, d2], [POLA + 1.2, d2], [POLA + 1.2, d1])}Z" fill="#000" fill-opacity=".15"/>
+    <ellipse id="senka" rx="3.4" ry="1.3" fill="#000" fill-opacity=".3" style="transform: ${pomak(tacka(rx, rd))}"/>
+    <path d="${mreza}" fill="#08111f" fill-opacity=".3"/><path d="${mreza}" fill="url(#mrezica)"/>
+    <path d="M${tt(POLA, d1)}L${tt(POLA, d1, h)}M${tt(POLA, d2)}L${tt(POLA, d2, h)}" stroke="#08111f" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="${traka}M180 0V${tt(POLA, d2, h).split(' ')[1]}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    ${igrac('pro', 0)}${igrac('ti', nivoTerena)}
+    <circle id="lopta" r="3" style="transform: ${pomak(tacka(rx, rd, rz))}"/>
+  </svg>`;
+}
+
+// Poen se igra na terenu: onaj ko je osvojio poen servira as, drugi ne stigne do lopte.
+// Ako se teren trenutno ne vidi (drugi deo, skrolovano), poen sačeka da se teren pojavi.
+let igraSe = false;
+let naCekanju = null;
+let vidiTeren = false;
+const gledaTeren = new IntersectionObserver((e) => { vidiTeren = e.at(-1).intersectionRatio > 0.5; igrajPoen(); }, { threshold: [0, 0.5, 1] });
+
+function poen(ko) {
+  if (mirno) return;
+  naCekanju = ko;
+  igrajPoen();
+}
+
+function igrajPoen() {
+  if (!naCekanju || igraSe || !vidiTeren) return;
+  const ko = naCekanju;
+  naCekanju = null;
+  igraSe = true;
+  servis(ko).onfinish = () => { igraSe = false; igrajPoen(); };
+}
+
+function servis(ko) {
+  const prima = ko === 'ti' ? 'pro' : 'ti';
+  const sv = IGRACI[ko];
+  const pr = IGRACI[prima];
+  const [hx, , hz] = uSvet(ko, ...RUKA);
+  const [ax, , az] = uSvet(ko, 12.5, -64); // vrh izbačaja je tačno gde reket udara
+  const bx = POLA + sv.m * 5.6;
+  const bd = ko === 'ti' ? 9 : 1.97; // široko, uz bočnu liniju polja dijagonalno preko mreže
+  const ex = bx + (bx - ax) * 0.62;
+  const ed = bd + (bd - sv.d) * 0.62;
+  const lopta = [];
+  const senka = [];
+  const kadar = (x, d, z, offset, op = 1) => {
+    lopta.push({ transform: pomak(tacka(x, d, z)), opacity: op, offset });
+    senka.push({ transform: `${pomak(tacka(x, d))} scale(${Math.max(0.5, 1 - z * 0.25).toFixed(2)})`, opacity: op * Math.max(0.3, 1 - z * 0.3), offset });
+  };
+  for (let i = 0; i <= 4; i++) { // izbačaj, usporava ka vrhu
+    const u = i / 4;
+    kadar(hx + (ax - hx) * u, sv.d, hz + (az - hz) * (1 - (1 - u) ** 2), 0.3 * u, ko === 'ti' || i ? 1 : 0);
+  }
+  kadar(ax, sv.d, az - 0.04, 0.36); // lebdi dok reket stiže
+  for (let i = 1; i <= 4; i++) { // udarac, pa odskok
+    const u = i / 4;
+    kadar(ax + (bx - ax) * u, sv.d + (bd - sv.d) * u, az * (1 - u) * (1 - 0.25 * u), 0.36 + 0.22 * u);
+  }
+  for (let i = 1; i <= 4; i++) { // posle odskoka prolazi pored primača
+    const u = i / 4;
+    kadar(bx + (ex - bx) * u, bd + (ed - bd) * u, 1.7 * (1 - (1 - u) ** 2), 0.58 + 0.28 * u);
+  }
+  kadar(ex + (ex - bx) * 0.12, ed + (ed - bd) * 0.12, 1.75, 0.9, 0);
+  const [tx, td, tz] = uSvet('ti', ...RUKA); // nova lopta ti je u ruci
+  kadar(tx, td, tz, 0.9001, 0);
+  kadar(tx, td, tz, 1, 1);
+
+  const op = { duration: 1150 };
+  const glatko = 'cubic-bezier(.45, 0, .55, 1)';
+  const brze = 'cubic-bezier(.6, 0, .9, .5)'; // ubrzava ka lopti
+  const smiri = 'cubic-bezier(.1, .6, .3, 1)';
+  const deo = (k, sel) => $(`igrac-${k}`).querySelector(sel);
+  deo(ko, '.telo').animate([
+    { transform: 'rotate(0deg)', easing: glatko },
+    { transform: 'rotate(-6deg)', offset: 0.24, easing: brze },
+    { transform: 'rotate(7deg)', offset: 0.38, easing: glatko },
+    { transform: 'rotate(0deg)', offset: 0.8 },
+    { transform: 'rotate(0deg)' },
+  ], op);
+  deo(ko, '.reket').animate([ // pun krug: nazad, gore iza glave, udarac, kroz zamah i opet uz telo
+    { transform: 'rotate(0deg)', easing: glatko },
+    { transform: 'rotate(110deg)', offset: 0.24, easing: brze },
+    { transform: 'rotate(185deg)', offset: 0.36, easing: smiri },
+    { transform: 'rotate(300deg)', offset: 0.52, easing: glatko },
+    { transform: 'rotate(360deg)', offset: 0.82 },
+    { transform: 'rotate(360deg)' },
+  ], op);
+  deo(ko, '.baca').animate([
+    { transform: 'rotate(0deg)', easing: glatko },
+    { transform: 'rotate(-140deg)', offset: 0.24 },
+    { transform: 'rotate(-140deg)', offset: 0.38, easing: glatko },
+    { transform: 'rotate(0deg)', offset: 0.64 },
+    { transform: 'rotate(0deg)' },
+  ], op);
+  // primač krene ka lopti i ne stigne
+  const dd = (ed - pr.d) * 0.2; // mali iskorak: veći bi ga na ekranu gurnuo baš u putanju lopte
+  const korak = `translate(${((dd * PR.a * pr.m) / SKALA).toFixed(1)}px, ${((-dd * PR.b) / SKALA).toFixed(1)}px)`;
+  deo(prima, '.telo').animate([
+    { transform: 'translate(0px, 0px) rotate(0deg)' },
+    { transform: 'translate(0px, 0px) rotate(0deg)', offset: 0.5, easing: smiri },
+    { transform: `${korak} rotate(12deg)`, offset: 0.72, easing: glatko },
+    { transform: `${korak} rotate(9deg)`, offset: 0.84, easing: glatko },
+    { transform: 'translate(0px, 0px) rotate(0deg)' },
+  ], op);
+  deo(prima, '.reket').animate([
+    { transform: 'rotate(0deg)' },
+    { transform: 'rotate(0deg)', offset: 0.5, easing: smiri },
+    { transform: 'rotate(-120deg)', offset: 0.72 },
+    { transform: 'rotate(-110deg)', offset: 0.84, easing: glatko },
+    { transform: 'rotate(0deg)' },
+  ], op);
+  $('senka').animate(senka, op);
+  return $('lopta').animate(lopta, op);
+}
 
 // ---------- liste ----------
 function lista(stavke, vrsta, sled) {
@@ -703,6 +915,13 @@ const biracDana = () => {
   ${izabran === danas ? '' : '<button class="nadanas malo" data-akcija="nadanas">Nazad na danas</button>'}`;
 };
 
+let krug = Math.floor(Math.random() * PREDLOZI.length); // odakle kreće trojka predloga; menja se samo na zahtev
+const cipovi = (gde, drugi = true) => {
+  const zauzeto = [...S.habits.filter((h) => !h.to), ...(S.tasks[danasKljuc()] || [])].map((x) => x.text);
+  const dugme = (t) => `<button class="malo" data-akcija="predlog" data-gde="${gde}" data-tekst="${esc(t)}" aria-label="Dodaj: ${esc(t)}">${ik('plus', 'mala')}${esc(t)}</button>`;
+  return `<div class="predlozi">${izborPredloga(zauzeto, krug).map(dugme).join('')}${drugi ? `<button class="malo ikona" id="drugi-predlozi" data-akcija="drugiPredlozi" aria-label="Drugi predlozi">${ik('osvezi')}</button>` : ''}</div>`;
+};
+
 const koliko = (a, u) => (a.length ? `<small>${a.filter((x) => x.id in u).length}/${a.length}</small>` : '');
 
 // ---------- prikazi ----------
@@ -719,7 +938,7 @@ const PRIKAZI = {
     return `${biracDana()}
       ${danasJe ? `<button class="siroko skrol" data-akcija="skrol">${ik('telefon')}Skroluje mi se!</button>` : ''}
       <section class="deo"><h2>Umesto skrola ${koliko(s.habits, u)}</h2>
-        ${lista(s.habits, 'habits', sled)}${formaDodaj('habits', 'npr. Gitara 15 min')}</section>
+        ${lista(s.habits, 'habits', sled)}${formaDodaj('habits', 'npr. Gitara 15 min')}${cipovi('habits')}</section>
       <section class="deo"><h2>Plan dana ${koliko(s.tasks, u)}</h2>
         ${s.tasks.length ? lista(s.tasks, 'tasks', sled) : '<p class="sivo">Još nema plana za ovaj dan.</p>'}
         ${formaDodaj('tasks', 'Šta planiraš?', true)}</section>
@@ -810,9 +1029,10 @@ const PRIKAZI = {
     const deo = n.sledeci ? ((xp - n.xp) / (n.sledeci.xp - n.xp)) * 100 : 100;
     const pobede = S.turniri.filter((t) => t.pobeda).length;
     return `<section class="karijera">
-        ${znak(n, 'velik')}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
+        ${avatar(n)}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
-        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}</p></section>
+        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}</p>
+        <p>${n.sledeci ? `Sledeća oprema: <b>${n.sledeci.oprema}</b>` : 'Tvoj teniser ima svu opremu.'}</p></section>
       <section class="deo"><h2>Turniri <small>${pobede} ${pobede % 10 === 1 && pobede % 100 !== 11 ? 'pehar' : 'pehara'}</small></h2>
         <ul class="tabelica">
           <li><i class="tacka" style="background:${BOJA_TERENA[teren]}"></i><span class="raste">${IME_TERENA[teren]} <span class="sivo">· u toku</span></span><b>${S.mec.ti} : ${S.mec.pro}</b></li>
@@ -820,7 +1040,7 @@ const PRIKAZI = {
         </ul></section>
       <section class="deo"><h2>Pravila meča</h2>${pravila()}</section>
       <section class="deo"><h2>Put</h2><ul class="tabelica">${NIVOI.map((l, i) => `
-        <li>${znak(l, i <= n.i ? '' : 'zakljucan')}<span class="raste">${i <= n.i ? l.ime : '???'}</span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
+        <li>${znak(l, i <= n.i ? '' : 'zakljucan')}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
         <p class="sivo">Rekord u mini igri: ${S.rekord}</p></section>
       <section class="deo"><h2>Zvuk</h2>
         <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
@@ -839,7 +1059,9 @@ function crtajMeni() {
 function crtaj() {
   const fokus = document.activeElement?.id;
   $('tabla').className = tab === 'danas' ? 'puna' : 'kratka';
-  $('tabla').innerHTML = tabla();
+  $('semafor').innerHTML = tabla();
+  const ni = nivoZa(ukupnoXp(S)).i;
+  if (ni !== nivoTerena) { nivoTerena = ni; $('igrac-ti').innerHTML = teniser(ni); } // nova oprema i na terenu
   $('mini').innerHTML = `<span>Ti</span><b class="broj" data-rez="ti"><span>${prikaz.ti}</span></b><i></i><b class="broj" data-rez="pro"><span>${prikaz.pro}</span></b><span>Stari ja</span>`;
   $('prikaz').innerHTML = PRIKAZI[tab]();
   $('sociva').style.setProperty('--i', TABOVI.findIndex(([id]) => id === tab));
@@ -904,7 +1126,7 @@ function prozor(html) {
 function nagradi(nivoPre) {
   const n = nivoZa(ukupnoXp(S));
   if (n.i > nivoPre && !ceka && !posleCeremonije) {
-    prozor(`${znak(n, 'velik')}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p>
+    prozor(`${avatar(n)}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p><p>Tvoj teniser dobija: <b>${n.oprema}</b></p>
       <div class="red"><button class="glavno" data-akcija="zatvori">Idemo dalje</button></div>`);
     konfete();
     pusti('nivo');
@@ -1190,6 +1412,7 @@ const AKCIJE = {
     osvezi();
   },
   skrol: () => {
+    krug += 3;
     const k = danasKljuc();
     const s = stavkeDana(k);
     const nijeUradjeno = (x) => !(x.id in (S.done[k] || {}));
@@ -1198,8 +1421,20 @@ const AKCIJE = {
     prozor(`<div class="velika">${ik(ostalo.length ? 'telefon' : 'kvacica', 'xl')}</div>
       <p class="sivo">${ostalo.length ? 'Skrol daje poene Starom ja. Umesto toga, probaj:' : 'Sve je štiklirano.'}</p>
       <h1>${ostalo.length ? esc(nasumicno(ostalo).text) : 'Odmori oči, zasluženo je.'}</h1>
-      <div class="red">${ostalo.length > 1 ? '<button data-akcija="skrol">Nešto drugo</button>' : ''}<button class="glavno" data-akcija="zatvori">Idem!</button></div>`);
+      <p class="sivo">${ostalo.length ? 'Ili nešto kratko. Dodir ga stavlja u plan dana:' : 'A ako ti se ipak nešto radi:'}</p>
+      ${cipovi('tasks', false)}
+      <div class="red"><button data-akcija="skrol">Nešto drugo</button><button class="glavno" data-akcija="zatvori">Idem!</button></div>`);
   },
+  predlog: (d) => {
+    const k = danasKljuc();
+    const stavka = { id: noviId(), text: d.tekst };
+    if (d.gde === 'habits') S.habits.push({ ...stavka, from: k });
+    else (S.tasks[k] ??= []).push({ ...stavka, time: '' });
+    if ($('prozor').open) $('prozor').close();
+    osvezi();
+    poruka(d.gde === 'habits' ? `Dodato umesto skrola: ${d.tekst}` : `U planu dana: ${d.tekst}. Štikliraj kad završiš.`);
+  },
+  drugiPredlozi: () => { krug += 3; crtaj(); },
   zatvori: () => $('prozor').close(),
   igraj,
   izvoz: () => {
@@ -1296,7 +1531,21 @@ addEventListener('storage', (e) => {
   crtaj();
 });
 
+// iPhone: posle zatvaranja tastature fiksni meni ume da ostane podignut dok se ne skroluje.
+// Meni i poruka zato prate dno onoga što se stvarno vidi; kad je ekran uvećan prstima, ostaju na mestu.
+if (window.visualViewport) {
+  const vv = visualViewport;
+  const uzDno = () => {
+    const pomak = vv.scale > 1.01 ? 0 : Math.round(vv.offsetTop + vv.height - innerHeight);
+    document.documentElement.style.setProperty('--dno', `${pomak}px`);
+  };
+  vv.addEventListener('resize', uzDno);
+  vv.addEventListener('scroll', uzDno);
+}
+
 // ---------- početak ----------
+$('tabla').insertAdjacentHTML('afterbegin', terenSvg());
+gledaTeren.observe($('teren'));
 postaviTeren();
 crtajMeni();
 const krajPrethodnih = zatvoriDane();

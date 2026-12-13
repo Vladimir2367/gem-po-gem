@@ -15,18 +15,37 @@ const KATEGORIJE = [
   { id: 'razonoda', ime: 'Razonoda', boja: '#0aac23' },
 ];
 
+// oprema: šta tvoj teniser dobija na tom nivou (crta se u Karijeri i na terenu, ostaje i posle)
 const NIVOI = [
-  { xp: 0, ime: 'Početnik', opis: 'Svaki šampion je krenuo od nule.' },
-  { xp: 60, ime: 'Nikola Tesla', opis: 'Radoznalost i upornost.' },
-  { xp: 150, ime: 'Brus Li', opis: 'Disciplina tela i uma.' },
-  { xp: 300, ime: 'Marija Kiri', opis: 'Strpljenje i istraživanje.' },
-  { xp: 500, ime: 'Novak Đoković', opis: 'Mirna glava kad je najteže.' },
-  { xp: 800, ime: 'Muhamed Ali', opis: 'Vera u sebe.' },
-  { xp: 1200, ime: 'Kobi Brajant', opis: 'Rad kad niko ne gleda.' },
-  { xp: 1700, ime: 'Leonardo da Vinči', opis: 'Učenje bez granica.' },
-  { xp: 2500, ime: 'Marko Aurelije', opis: 'Vlast nad samim sobom.' },
-  { xp: 3500, ime: 'Legenda', opis: 'Tvoj sopstveni nivo.' },
+  { xp: 0, ime: 'Početnik', opis: 'Svaki šampion je krenuo od nule.', oprema: 'reket' },
+  { xp: 60, ime: 'Nikola Tesla', opis: 'Radoznalost i upornost.', oprema: 'traka za glavu' },
+  { xp: 150, ime: 'Brus Li', opis: 'Disciplina tela i uma.', oprema: 'znojnica' },
+  { xp: 300, ime: 'Marija Kiri', opis: 'Strpljenje i istraživanje.', oprema: 'majica sa prugom' },
+  { xp: 500, ime: 'Novak Đoković', opis: 'Mirna glava kad je najteže.', oprema: 'patike' },
+  { xp: 800, ime: 'Muhamed Ali', opis: 'Vera u sebe.', oprema: 'kačket' },
+  { xp: 1200, ime: 'Kobi Brajant', opis: 'Rad kad niko ne gleda.', oprema: 'naočare za sunce' },
+  { xp: 1700, ime: 'Leonardo da Vinči', opis: 'Učenje bez granica.', oprema: 'torba za rekete' },
+  { xp: 2500, ime: 'Marko Aurelije', opis: 'Vlast nad samim sobom.', oprema: 'rezervna loptica' },
+  { xp: 3500, ime: 'Legenda', opis: 'Tvoj sopstveni nivo.', oprema: 'pehar' },
 ];
+
+// "Umesto skrola": kratko, bez telefona, može odmah. Poređano izmešano (vežba, telo, glava, kuća), da trojke budu raznolike.
+const PREDLOZI = [
+  '10 sklekova', 'Čaša vode', 'Pročitaj 10 strana', 'Pospremi krevet', 'Prošetaj 10 minuta',
+  '20 čučnjeva', 'Pojedi voćku', 'Nauči 5 novih reči', 'Sredi radni sto', 'Izađi na vazduh 5 minuta',
+  'Plank 45 sekundi', 'Skuvaj čaj', 'Napiši plan za sutra', 'Operi sudove', 'Popni se uz stepenice',
+  '30 forhenda u prazno', 'Umij se hladnom vodom', 'Zapiši 3 dobre stvari od danas', 'Sredi jednu fioku', 'Pozovi nekog dragog',
+  'Vijača 3 minuta', '10 dubokih udaha', 'Uči 15 minuta', 'Iznesi smeće', 'Gledaj kroz prozor 2 minuta',
+  '30 trbušnjaka', 'Masiraj vrat i ramena', 'Nacrtaj nešto što vidiš', 'Zalij cveće', 'Pusti album i samo slušaj',
+  '50 udaraca loptom o zid', 'Istezanje 5 minuta', 'Napiši 5 rečenica u dnevnik', 'Složi garderobu', 'Spremi torbu za sutra',
+  '15 iskoraka po nozi', 'Minut na jednoj nozi', '30 bekhenda u prazno', 'Očisti patike', '15 minuta posla koji odlažeš',
+];
+
+// n predloga od mesta `krug`, bez onih koji su već na listi; isti krug daje iste predloge (ne skaču pri svakom crtanju).
+const izborPredloga = (zauzeto, krug, n = 3) => {
+  const slobodni = PREDLOZI.filter((t) => !zauzeto.includes(t));
+  return Array.from({ length: Math.min(n, slobodni.length) }, (_, i) => slobodni[(krug + i) % slobodni.length]);
+};
 
 // Narodne poslovice i naše rečenice – bez citata pripisanih stvarnim ljudima.
 const PORUKE = [
@@ -175,7 +194,7 @@ const ispravnoStanje = (s) => {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    KATEGORIJE, NIVOI, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
+    KATEGORIJE, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kaznaDana, daniZaZatvaranje,
   };

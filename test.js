@@ -123,4 +123,12 @@ assert.ok(!L.ispravnoStanje({ ...st, mec: { ...m0, baza: { ti: '<b>', pro: 0 } }
 assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: '<img>' }] }));
 assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: 'beton', ti: '<img>', pro: 0, datum: '2026-12-10', pobeda: true }] }));
 
+// oprema po nivoima i predlozi umesto skrola
+assert.ok(L.NIVOI.every((n) => n.oprema));
+assert.strictEqual(new Set(L.PREDLOZI).size, L.PREDLOZI.length); // bez duplikata
+assert.deepStrictEqual(L.izborPredloga([], 0), L.PREDLOZI.slice(0, 3));
+assert.ok(!L.izborPredloga([L.PREDLOZI[1]], 0).includes(L.PREDLOZI[1])); // već dodat se ne nudi
+assert.deepStrictEqual(L.izborPredloga([], L.PREDLOZI.length - 1), [L.PREDLOZI.at(-1), L.PREDLOZI[0], L.PREDLOZI[1]]); // prelazi preko kraja
+assert.strictEqual(L.izborPredloga(L.PREDLOZI.slice(1), 5).length, 1); // ostao samo jedan slobodan
+
 console.log('Sve provere prolaze.');
