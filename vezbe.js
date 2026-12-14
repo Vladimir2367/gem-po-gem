@@ -8,6 +8,7 @@ const VEZBE = {
   'Zagrevanje': ['Bicycling_Stationary', '5 minuta bicikla ili trake, kruženje ramenima i kukovima, pa 2 lake serije prve vežbe.', []],
 
   // grudi
+  'Ravni benč': ['Barbell_Bench_Press_-_Medium_Grip', 'Lopatice stisnute uz klupu, stopala na podu, šipku spusti na sredinu grudi, laktovi oko 45°.', ['Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi']],
   'Kosi benč': ['Barbell_Incline_Bench_Press_-_Medium_Grip', 'Lopatice stisni uz klupu, šipku spusti na gornji deo grudi, laktovi oko 45° od tela.', ['Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini']],
   'Kosi potisak bučicama': ['Incline_Dumbbell_Press', 'Klupa na oko 30°. Bučice spusti pored grudi, pa potisni gore bez sudaranja.', ['Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Sklekovi sa podignutim nogama']],
   'Kosi potisak na mašini': ['Leverage_Incline_Chest_Press', 'Ručke u visini gornjih grudi, leđa uz naslon, potisni bez zaključavanja laktova.', ['Kosi potisak bučicama', 'Kosi benč na Smit mašini']],
