@@ -4,6 +4,9 @@
 const XP_STAVKA = 10;
 const XP_USPEH = 25;
 const DAN_MIN = 24 * 60;
+const USPEHA_DNEVNO = 3; // više uspeha se upisuje, ali ne donosi ni poene ni XP
+const SAN_CILJ = 7 * 60;
+const TAJMAUTA = 2; // medicinskih tajm-auta po turniru
 
 // Redosled boja je i redosled u grafikonu (razlikuju se i kod daltonizma).
 const KATEGORIJE = [
@@ -91,8 +94,10 @@ const vidljive = (stavke, k, uradjeno = {}) =>
 // XP se broji od početka (pocetak); ranije kvačice i uspesi ostaju samo u istoriji.
 const ukupnoXp = (s) => {
   const od = s.pocetak || '';
+  const uspehaPoDanu = {};
+  s.wins.forEach((w) => { if (!od || w.date >= od) uspehaPoDanu[w.date] = (uspehaPoDanu[w.date] || 0) + 1; });
   return Object.entries(s.done).reduce((n, [k, dan]) => (k >= od ? n + Object.keys(dan).length : n), 0) * XP_STAVKA +
-    s.wins.filter((w) => !od || w.date >= od).length * XP_USPEH;
+    Object.values(uspehaPoDanu).reduce((n, broj) => n + Math.min(broj, USPEHA_DNEVNO), 0) * XP_USPEH;
 };
 
 const nivoZa = (xp) => {
@@ -132,9 +137,22 @@ const fazaZa = (faze, planOd, k) => {
   return faze.find((f) => !f.dana || k < (kraj = pomeri(kraj, f.dana)));
 };
 
+// Stari ja se javlja kad vodi: kratko i suvo, o navikama, nikad o tome koliko neko vredi.
+const STARI_JA = [
+  'Sutra ćeš. Kao i uvek.',
+  'Još samo jedan video.',
+  'Lepo je na kauču, priznaj.',
+  'Nema žurbe. Ja imam vremena.',
+  'Pet minuta, pa ćeš. Znam te.',
+  'Vodim, a ništa nisam radio.',
+  'Teretana čeka i sutra.',
+  'Telefon je tu. Ja takođe.',
+];
+
 const novoStanje = (danas) => ({
   v: 1,
   pocetak: danas,
+  skrolOd: danas,
   habits: ['Čitaj 20 minuta', 'Prošetaj 30 minuta', 'Nauči jednu novu stvar'].map((text, i) => ({
     id: `h${i}`,
     text,
@@ -155,10 +173,22 @@ const novoStanje = (danas) => ({
 const CILJ = 100;
 const TERENI = ['beton', 'trava', 'dvorana', 'sljaka'];
 const IME_TERENA = { beton: 'Beton', trava: 'Trava', dvorana: 'Dvorana', sljaka: 'Šljaka' };
-const BODOVI = { tik: 1, rekord: 3, uspeh: 3 };
+const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4 };
 
 const noviMec = (danas) => ({ ti: 0, pro: 0, od: danas, zatvoren: pomeri(danas, -1) });
 const poeniSkrola = (min) => Math.floor((min || 0) / 15); // svakih 15 min skrola = poen za Starog ja
+// Poeni iz upisanog vremena jednog dana. Na dan tajm-auta Stari ja ne dobija ništa.
+const poeniVremena = (dan = {}, pauza = false) => ({
+  ti: dan.san >= SAN_CILJ ? BODOVI.san : 0,
+  pro: pauza ? 0 : poeniSkrola(dan.skrol),
+});
+const poeniUspeha = (wins, k) => BODOVI.uspeh * Math.min(wins.filter((w) => w.date === k).length, USPEHA_DNEVNO);
+// Poeni jednog dana bez kazni (kazne se sabiraju kad se dan završi).
+const poeniZaDan = (s, k) => {
+  const v = poeniVremena(s.time[k], s.tajmaut?.includes(k));
+  const rekorda = Object.values(s.log?.[k] || {}).filter((z) => z.rekord).length;
+  return { ti: BODOVI.tik * Object.keys(s.done[k] || {}).length + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + v.ti, pro: v.pro };
+};
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
 const terenZa = (turniri = []) => TERENI[turniri.filter((t) => t.pobeda).length % TERENI.length];
@@ -166,11 +196,67 @@ const terenZa = (turniri = []) => TERENI[turniri.filter((t) => t.pobeda).length 
 // Nov početak: meč, turniri i XP kreću od dana `od`; kvačice, vreme i dnevnik ostaju u istoriji.
 const kreniOd = (s, od) => ({ ...s, pocetak: od, mec: noviMec(od), kazne: {}, turniri: (s.turniri || []).filter((t) => t.datum >= od) });
 
-// Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening), dan bez ijedne kvačice ti oduzima 10.
-const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno }) => ({
+const tajmautaOstalo = (s) => TAJMAUTA - (s.tajmaut || []).filter((k) => k >= s.mec.od).length;
+
+// Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening, 4 za neupisan skrol),
+// dan bez ijedne kvačice ti oduzima 10. Na dan tajm-auta nema kazni.
+const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno, skrolUpisan = true, pauza = false }) => (pauza ? { ti: 0, pro: 0 } : {
   ti: stavki + trening > 0 && stavkiUradjeno + treningUradjeno === 0 ? -10 : 0,
-  pro: 2 * (stavki - stavkiUradjeno) + (trening > 0 && treningUradjeno === 0 ? 10 : 0),
+  pro: 2 * (stavki - stavkiUradjeno) + (trening > 0 && treningUradjeno === 0 ? 10 : 0) + (skrolUpisan ? 0 : BODOVI.bezSkrola),
 });
+
+// Stavke koje važe za dan k (obrisane od tog dana nestaju, urađene ostaju).
+const stavkeZa = (s, k) => {
+  const uradjeno = s.done[k] || {};
+  return {
+    habits: vidljive(s.habits, k, uradjeno),
+    tasks: [...(s.tasks[k] || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99')),
+    training: vidljive(s.training.filter((t) => t.day === danUNedelji(k)), k, uradjeno),
+  };
+};
+
+// Skrol se traži tek od dana kad je pravilo stiglo (skrolOd), da stari dani ne budu kažnjeni unazad.
+const skrolFali = (s, k) => Boolean(s.skrolOd) && k >= s.skrolOd && !('skrol' in (s.time[k] || {}));
+
+const kaznaZaDan = (s, k) => {
+  const { habits, tasks, training } = stavkeZa(s, k);
+  const u = s.done[k] || {};
+  const lista = [...habits, ...tasks];
+  const uradjeno = (a) => a.filter((x) => x.id in u).length;
+  return kaznaDana({
+    stavki: lista.length, stavkiUradjeno: uradjeno(lista), trening: training.length, treningUradjeno: uradjeno(training),
+    skrolUpisan: !skrolFali(s, k), pauza: s.tajmaut?.includes(k),
+  });
+};
+
+// Izveštaj nedelje: brojevi za 7 dana od ponedeljka `pon`, najdalje do danas i ne pre početka.
+const statistikaNedelje = (s, pon, danas) => {
+  const dani = [...Array(7)].map((_, i) => pomeri(pon, i)).filter((k) => k <= danas && k >= (s.pocetak || ''));
+  if (!dani.length) return null;
+  const st = { pon, dana: dani.length, ti: 0, pro: 0, kvacice: 0, trening: 0, treningPlan: 0, san: null, skrol: null, skrolDana: 0, rekordi: 0, uspesi: 0, tezina: null };
+  const san = [];
+  for (const k of dani) {
+    const p = poeniZaDan(s, k);
+    const kz = k < danas ? kaznaZaDan(s, k) : { ti: 0, pro: 0 };
+    st.ti += p.ti + kz.ti;
+    st.pro += p.pro + kz.pro;
+    const u = s.done[k] || {};
+    st.kvacice += Object.keys(u).length;
+    const trening = stavkeZa(s, k).training;
+    const radjen = trening.some((t) => t.id in u);
+    if (trening.length && (radjen || (k < danas && !s.tajmaut?.includes(k)))) st.treningPlan++;
+    if (radjen) st.trening++;
+    const dan = s.time[k] || {};
+    if (dan.san > 0) san.push(dan.san);
+    if ('skrol' in dan) { st.skrol = (st.skrol || 0) + dan.skrol; st.skrolDana++; }
+    st.rekordi += Object.values(s.log?.[k] || {}).filter((z) => z.rekord).length;
+    st.uspesi += s.wins.filter((w) => w.date === k).length;
+  }
+  if (san.length) st.san = Math.round(san.reduce((a, b) => a + b, 0) / san.length);
+  const merenja = Object.keys(s.tezina || {}).filter((k) => k >= dani[0] && k <= dani.at(-1)).sort();
+  if (merenja.length) st.tezina = s.tezina[merenja.at(-1)];
+  return st;
+};
 
 // shortcut: kažnjava najviše 7 poslednjih dana, da povratak posle duge pauze ne bude nemoguć.
 const daniZaZatvaranje = (zatvoren, od, danas) => {
@@ -188,6 +274,7 @@ const ispravnoStanje = (s) => {
   const zapis = (z) =>
     obj(z) && typeof z.ime === 'string' && obj(z.cilj) && brojevi({ a: z.cilj.serije, b: z.cilj.pon }) &&
     Array.isArray(z.sets) && z.sets.length > 0 && z.sets.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite));
+  const datum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
   return (
     obj(s) &&
     s.v === 1 &&
@@ -208,6 +295,9 @@ const ispravnoStanje = (s) => {
       (s.mec.baza === undefined || (obj(s.mec.baza) && brojevi({ a: s.mec.baza.ti, b: s.mec.baza.pro }))))) &&
     (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
+    [s.skrolOd, s.izvestaj].every((d) => d === undefined || datum(d)) &&
+    (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
+    (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis))))
   );
 };
@@ -217,5 +307,6 @@ if (typeof module !== 'undefined') {
     KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
+    STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautaOstalo, stavkeZa, statistikaNedelje,
   };
 }

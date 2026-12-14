@@ -147,6 +147,52 @@ assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [{ ...a1, id: 'a-1" onclick="x'
 assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [{ ...a1, boja: 'red;background:url(x)' }] }));
 assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [a1, a2, { ...a1, id: 'a-3' }] }));
 
+// rupe u pravilima: uspesi do 3 dnevno (poeni i XP)
+const cetiri = [1, 2, 3, 4].map((i) => ({ id: `u${i}`, text: 'x', date: '2026-12-14' }));
+assert.strictEqual(L.poeniUspeha(cetiri, '2026-12-14'), 9);
+assert.strictEqual(L.ukupnoXp({ ...L.novoStanje('2026-12-14'), wins: cetiri }), 75);
+
+// neupisan skrol: 4 poena Starom ja, ali samo od dana kad pravilo važi; 0 min je upisano
+const novo = L.novoStanje('2026-12-14');
+assert.strictEqual(novo.skrolOd, '2026-12-14');
+assert.strictEqual(L.skrolFali(novo, '2026-12-14'), true);
+assert.strictEqual(L.skrolFali({ ...novo, time: { '2026-12-14': { skrol: 0 } } }, '2026-12-14'), false);
+assert.strictEqual(L.skrolFali(novo, '2026-12-13'), false);
+assert.deepStrictEqual(L.kaznaZaDan({ ...novo, habits: [] }, '2026-12-14'), { ti: 0, pro: 4 });
+assert.deepStrictEqual(L.kaznaZaDan({ ...novo, habits: [], tajmaut: ['2026-12-14'] }, '2026-12-14'), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.kaznaZaDan({ ...novo, skrolOd: undefined }, '2026-12-14'), { ti: -10, pro: 6 }); // tri navike, bez skrola
+
+// san od 7 h nosi 2; tajm-aut gasi poene Starog ja za skrol, ali ne tvoje
+assert.deepStrictEqual(L.poeniVremena({ san: 420, skrol: 45 }), { ti: 2, pro: 3 });
+assert.deepStrictEqual(L.poeniVremena({ san: 419, skrol: 45 }, true), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.poeniVremena(undefined), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.poeniZaDan({ ...novo, done: { '2026-12-14': { h0: 'a' } }, time: { '2026-12-14': { san: 480 } }, wins: cetiri }, '2026-12-14'), { ti: 12, pro: 0 });
+assert.strictEqual(L.tajmautaOstalo({ tajmaut: ['2026-12-10', '2026-12-15'], mec: { od: '2026-12-14' } }), 1); // stari turnir se ne računa
+
+// izveštaj nedelje: samo od početka i najdalje do danas, sa kaznama za završene dane
+const ned = {
+  ...L.novoStanje('2026-12-15'), habits: [],
+  time: { '2026-12-15': { san: 480, skrol: 30 }, '2026-12-16': { san: 360 } },
+  done: { '2026-12-15': { a: 'x' } },
+  wins: [{ id: 'w', text: 'w', date: '2026-12-16' }],
+  tezina: { '2026-12-15': 75.4 },
+};
+const iz = L.statistikaNedelje(ned, '2026-12-14', '2026-12-16');
+assert.deepStrictEqual([iz.dana, iz.ti, iz.pro, iz.kvacice, iz.san, iz.skrol, iz.skrolDana, iz.uspesi, iz.tezina], [2, 6, 2, 1, 420, 30, 1, 1, 75.4]);
+assert.strictEqual(L.statistikaNedelje(ned, '2026-12-07', '2026-12-16'), null); // pre početka nema ničega
+// trening: planiran i odrađen dan se broji, danas se ne broji dok nije odrađen
+const sa = { ...ned, training: [{ id: 't', text: 'Zgib 3×8', day: 1, from: '2026-12-15' }, { id: 'u', text: 'Čučanj 3×8', day: 2, from: '2026-12-15' }] };
+assert.deepStrictEqual((({ trening, treningPlan }) => [trening, treningPlan])(L.statistikaNedelje(sa, '2026-12-14', '2026-12-16')), [0, 1]);
+assert.deepStrictEqual((({ trening, treningPlan }) => [trening, treningPlan])(L.statistikaNedelje({ ...sa, done: { '2026-12-16': { u: 'x' } } }, '2026-12-14', '2026-12-16')), [1, 2]);
+
+// nova polja prolaze proveru kopije (inače bi aplikacija pri sledećem otvaranju krenula prazna)
+assert.ok(L.ispravnoStanje({ ...novo, tajmaut: ['2026-12-14'], tezina: { '2026-12-14': 75 }, izvestaj: '2026-12-14' }));
+assert.ok(L.ispravnoStanje({ ...st, skrolOd: undefined })); // podaci od pre nove verzije
+for (const lose of [{ tajmaut: ['<b>'] }, { tajmaut: {} }, { tezina: { x: 75 } }, { tezina: { '2026-12-14': '<img>' } }, { skrolOd: 5 }, { izvestaj: 'x' }]) {
+  assert.ok(!L.ispravnoStanje({ ...novo, ...lose }), JSON.stringify(lose));
+}
+assert.ok(L.STARI_JA.length > 4);
+
 // oprema po nivoima i predlozi umesto skrola
 assert.ok(L.NIVOI.every((n) => n.oprema));
 assert.strictEqual(new Set(L.PREDLOZI).size, L.PREDLOZI.length); // bez duplikata
