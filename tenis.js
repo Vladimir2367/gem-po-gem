@@ -1,20 +1,17 @@
 'use strict';
-// Mini tenis: jedan gem protiv Starog ja.
-// Reket ide za prstom. Kad loptica stigne do tebe i reket je na njoj, vraća se sam;
-// pokret reketa u tom trenutku bira stranu (levo-desno) i snagu (nagore).
-// Gore je igra bez ekrana (test.js), dole crtanje i dodir.
+// Mini tenis: jedan gem protiv Starog ja, igra se kao stonoteniske igre za telefon.
+// Reket ide tačno za prstom. Loptica se udara samo kad je reket stvarno dodirne (računa se ono što se vidi),
+// a kuda ide zavisi od pokreta reketa u tom trenutku: u stranu = na tu stranu terena, nagore = jače.
+// Gore je igra bez crtanja (test.js), dole crtanje i dodir.
 
 // mere u metrima: x po širini (0 = sredina), y od tvoje osnovne linije ka Starom ja, z uvis
 const G_DUZ = 23.77, G_MREZA = G_DUZ / 2, G_SINGL = 4.115, G_DUBL = 5.485, G_SERVIS = 6.4;
 const G_TEZA = 9.8;
-const G_MOJA = 0.6, G_NJEGOVA = G_DUZ - 0.4; // gde ko udara lopticu
-const G_DOHVAT = 1.6; // tvoj reket je širok: dovoljno je da bude blizu
-const G_KASNI = 0.12; // s: i kad malo zakasniš, udarac važi
-const G_STARI = 1.1;
+const G_MOJA = 0.6, G_NJEGOVA = G_DUZ - 0.4; // tvoja linija za servis i mesto gde udara Stari ja
+const G_STARI = 1.1; // dohvat Starog ja
+const G_SERVIS_VISINA = 2.6; // loptica za servis lebdi iznad reketa
 
 const izmedju = (v, a, b) => Math.max(a, Math.min(b, v));
-// Piksel po širini ekrana → metar na tvojoj liniji (isti pogled kao u crtanju).
-const ekranUSvet = (sx, W) => ((sx - W / 2) * (1 + (0.6 * G_MOJA) / G_DUZ)) / (W / 12.2);
 
 // Tenisko brojanje: 0, 15, 30, 40, pa prednost i gem.
 function rezultatGema(a, b) {
@@ -33,35 +30,86 @@ function polozajLopte(u, t) {
   const s = t - u.T;
   return { x: u.cilj.x + u.vx * 0.7 * s, y: u.cilj.y + u.vy * 0.7 * s, z: Math.max(0, 4.4 * s - (G_TEZA * s * s) / 2) };
 }
-const dolazak = (u) => u.T + ((u.ko === 'ti' ? G_NJEGOVA : G_MOJA) - u.cilj.y) / (u.vy * 0.7); // kad stigne do primaoca
+const dolazak = (u) => u.T + ((u.ko === 'ti' ? G_NJEGOVA : G_MOJA) - u.cilj.y) / (u.vy * 0.7); // kad stigne do linije primaoca
 const mestoDolaska = (u) => polozajLopte(u, dolazak(u)).x;
 const autLopta = (u) => Math.abs(u.cilj.x) > G_SINGL || u.cilj.y > G_DUZ || u.cilj.y < 0;
-const stranaServisa = (g) => ((g.a + g.b) % 2 ? -1 : 1); // parni poeni s desne strane, neparni s leve
 
-// tezina 0..8: koliko dobro igra Stari ja (raste sa tvojim pobedama)
-function noviGem(tezina = 0, slucaj = Math.random) {
-  return {
-    a: 0, b: 0, tezina, slucaj, sat: 0, t: 0, faza: 'servis', cekanje: Infinity, u: null, razmena: 0, najduza: 0, trkOd: 0,
-    ti: { x: 0 }, pro: { x: -2 }, zamah: null, udareno: { ti: -9, pro: -9 }, krugovi: [],
+// ---------- pogled i reket na ekranu ----------
+// Iza tvoje osnovne linije: (x, y, z) u metrima → [ekran x, ekran y, piksela po metru].
+// Dole ostaje mesta za palac, a teren počinje ispod rezultata (`gore`).
+function pogledTerena({ W, H, gore }) {
+  const dole = H - Math.max(170, H * 0.22), P = W / 12.2;
+  return (x, y, z = 0) => {
+    const t = y / G_DUZ;
+    const s = 1 / (1 + 0.6 * t);
+    return [W / 2 + x * P * s, dole - (dole - gore) * 1.6 * t * s - z * P * s * 1.1, P * s];
   };
 }
-
-// Reket na x (metri); vx, vy je brzina prsta (px/s), za smer i snagu udarca.
-function pomeriReket(g, x, vx = 0, vy = 0) {
-  g.ti.x = izmedju(x, -G_DUBL, G_DUBL);
-  g.zamah = { vx, vy, kad: g.sat };
+const svetX = (ekran, sx, y) => ((sx - ekran.W / 2) * (1 + (0.6 * y) / G_DUZ)) / (ekran.W / 12.2);
+const mrezaNaEkranu = (ekran) => pogledTerena(ekran)(0, G_MREZA)[1];
+const velicinaLopte = (m) => Math.max(7, m * 0.34);
+// reket je veći dole (bliže), manji gore
+function velicinaReketa(ekran, y) {
+  const vrh = mrezaNaEkranu(ekran);
+  return Math.min(130, ekran.W * 0.32) * (0.72 + 0.28 * izmedju((y - vrh) / (ekran.H - 90 - vrh), 0, 1));
 }
-const svezZamah = (g) => (g.zamah && g.sat - g.zamah.kad < 0.15 ? g.zamah : { vx: 0, vy: 0 });
 
-// Servis u dijagonalno polje; prvi na dodir, sledeći sami posle kratke pauze.
-function serviraj(g) {
-  if (g.faza !== 'servis') return [];
-  const s = stranaServisa(g);
-  const x = izmedju(-s * 2 + svezZamah(g).vx / 500 + (g.slucaj() - 0.5) * 0.8, Math.min(0, -s * 3.6), Math.max(0, -s * 3.6));
-  g.u = noviUdarac('ti', { x: g.ti.x, y: G_MOJA, z: 2.4 }, { x, y: G_MREZA + 5 + g.slucaj() * 0.8 }, 0.9);
-  Object.assign(g, { faza: 'razmena', t: 0, razmena: 1, trkOd: g.pro.x });
-  g.udareno.ti = g.sat;
-  return ['udarac-ti'];
+// x, y = sredina glave reketa na ekranu; t = vreme pokreta u sekundama
+function pomeriReket(g, x, y, t) {
+  const px = izmedju(x, 20, g.ekran.W - 20);
+  const py = izmedju(y, mrezaNaEkranu(g.ekran) + 24, g.ekran.H - 60); // ne preko mreže
+  g.reket = { x: px, y: py, v: velicinaReketa(g.ekran, py) };
+  g.tragovi = [...g.tragovi.filter((q) => t - q.t <= 0.09), { t, x: px, y: py }];
+  g.pomeren = g.sat;
+}
+// Nov dodir: reket „preskoči“ na prst (to nije zamah), a prelaz preko loptice se meri od tog mesta.
+function novDodir(g, x, y, t) {
+  g.tragovi = [];
+  pomeriReket(g, x, y, t);
+  const poz = lopta(g);
+  g.pre = poz ? odnos(g, poz) : null;
+}
+// brzina reketa (px/s) u poslednjih 90 ms; reket koji stoji nema brzinu
+function brzinaReketa(g) {
+  const z = g.tragovi;
+  if (z.length < 2 || g.sat - g.pomeren > 0.1) return [0, 0];
+  const a = z[0];
+  const b = z[z.length - 1];
+  const dt = Math.max(b.t - a.t, 0.016); // dva događaja u istoj milisekundi ne daju beskonačnu brzinu
+  return [(b.x - a.x) / dt, (b.y - a.y) / dt];
+}
+
+const lopta = (g) => (g.faza === 'servis'
+  ? { x: svetX(g.ekran, g.reket.x, G_MOJA), y: G_MOJA, z: G_SERVIS_VISINA } // lebdi iznad reketa
+  : g.u && polozajLopte(g.u, g.t));
+
+// Gde je loptica u odnosu na reket, u merama glave reketa: unutar 1 znači da se dodiruju.
+function odnos(g, poz) {
+  const [bx, by, m] = pogledTerena(g.ekran)(poz.x, poz.y, poz.z);
+  const br = velicinaLopte(m);
+  return [(bx - g.reket.x) / (g.reket.v * 0.4 + br), (by - g.reket.y) / (g.reket.v * 0.5 + br)];
+}
+
+// Da li je reket dodirnuo lopticu od prošlog koraka (i kad brz zamah „preskoči“ preko nje).
+function dodir(g, poz) {
+  const sad = odnos(g, poz);
+  const [ax, ay] = g.pre || sad;
+  g.pre = sad;
+  const [dx, dy] = [sad[0] - ax, sad[1] - ay];
+  const d2 = dx * dx + dy * dy;
+  const k = d2 ? izmedju(-(ax * dx + ay * dy) / d2, 0, 1) : 0;
+  return Math.hypot(ax + dx * k, ay + dy * k) <= 1;
+}
+
+// ---------- tok gema ----------
+// tezina 0..8: koliko dobro igra Stari ja (raste sa tvojim pobedama)
+function noviGem(tezina = 0, slucaj = Math.random, ekran = { W: 375, H: 812, gore: 170 }) {
+  const g = {
+    a: 0, b: 0, tezina, slucaj, ekran, sat: 0, t: 0, faza: 'servis', cekanje: 0.3, u: null, razmena: 0, najduza: 0, trkOd: 0,
+    pro: { x: 0 }, reket: null, tragovi: [], pomeren: -9, pre: null, udareno: { ti: -9, pro: -9 },
+  };
+  pomeriReket(g, ekran.W / 2, ekran.H - 180, 0);
+  return g;
 }
 
 function poenGema(g, ko, razlog, dogadjaji) {
@@ -76,40 +124,46 @@ function poenGema(g, ko, razlog, dogadjaji) {
   return dogadjaji;
 }
 
-// Tvoj udarac uvek ide u teren: strana od zamaha i od toga gde je loptica pogodila reket.
-function vratiTi(g, x, dogadjaji) {
-  const { vx, vy } = svezZamah(g);
+// Tvoj udarac: povučeš u stranu, loptica ide na tu stranu; mirnim reketom se vraća ka sredini. Uvek u teren.
+function udariTi(g, poz, dogadjaji) {
+  const [vx, vy] = brzinaReketa(g);
+  const strana = Math.abs(vx) > 150 ? Math.sign(vx) : 0;
+  const cx = strana
+    ? strana * (1.2 + 2.7 * izmedju((Math.abs(vx) - 150) / 900, 0, 1))
+    : izmedju(poz.x * 0.3, -1.5, 1.5) + (g.slucaj() - 0.5) * 0.6;
   const snaga = izmedju(-vy / 1400, 0, 1); // zamah nagore = jače
-  const cx = izmedju(vx / 230 + (x - g.ti.x) * 1.1 + (g.slucaj() - 0.5) * 0.6, -3.9, 3.9);
-  g.u = noviUdarac('ti', { x, y: G_MOJA, z: 1 }, { x: cx, y: 18 + snaga * 3.5 + g.slucaj() }, Math.max(0.8, 1.25 - snaga * 0.4 - g.razmena * 0.01));
-  Object.assign(g, { t: 0, razmena: g.razmena + 1, trkOd: g.pro.x });
+  const od = { x: poz.x, y: poz.y, z: izmedju(poz.z, 0.6, 2.6) };
+  const T = Math.max(0.7, 1.2 - Math.abs(cx) * 0.08 - snaga * 0.3 - g.razmena * 0.008); // u ćošak i jako = brže
+  g.u = noviUdarac('ti', od, { x: cx, y: 17 + snaga * 4.5 + g.slucaj() }, T);
+  Object.assign(g, { faza: 'razmena', t: 0, razmena: g.razmena + 1, trkOd: g.pro.x, pre: null });
   g.udareno.ti = g.sat;
-  g.krugovi.push({ x, y: G_MOJA, z: 1, kad: g.sat });
   dogadjaji.push('udarac-ti');
   return dogadjaji;
 }
 
-function vratiStari(g, x, dogadjaji) {
+function udariStari(g, x, dogadjaji) {
   const trk = Math.abs(x - g.trkOd); // koliko je morao da trči
   const jedva = Math.abs(x - g.pro.x) > G_STARI * 0.7; // stigao na ispruženo: vraća slabo
   // greši najviše kad ga nateraš da trči, i malo u dugim razmenama
-  const greska = g.slucaj() < izmedju(0.025 + (0.08 - g.tezina * 0.005) * Math.max(0, trk - 2) + 0.012 * Math.max(0, g.razmena - 6), 0.015, 0.4);
+  const greska = g.slucaj() < izmedju(0.025 + (0.1 - g.tezina * 0.006) * Math.max(0, trk - 1.8) + (0.03 - g.tezina * 0.003) * Math.max(0, g.razmena - 6), 0.01, 0.6);
   let cx, cy, T;
   if (jedva) {
-    cx = (g.slucaj() - 0.5) * 2.5;
-    cy = 4 + g.slucaj() * 2;
-    T = 1.7;
-  } else { // najčešće na stranu na kojoj nisi
-    const strana = Math.abs(g.ti.x) > 0.3 ? -Math.sign(g.ti.x) : g.slucaj() < 0.5 ? -1 : 1;
-    cx = g.slucaj() < 0.7 ? strana * (1.6 + g.slucaj() * 2) : (g.slucaj() - 0.5) * 4;
-    cy = 3 + g.slucaj() * 3;
-    T = Math.max(0.6, 1.4 - g.razmena * 0.045 - g.tezina * 0.012); // što duža razmena, to brže
-    if (g.razmena > 3 && g.slucaj() < 0.12) T *= 0.75; // povremeno opali jako
+    cx = (g.slucaj() - 0.5) * 3;
+    cy = 3.5 + g.slucaj() * 2;
+    T = 1.8;
+  } else { // najčešće na stranu na kojoj ti nije reket
+    const moj = svetX(g.ekran, g.reket.x, G_MOJA);
+    const strana = Math.abs(moj) > 0.5 ? -Math.sign(moj) : g.slucaj() < 0.5 ? -1 : 1;
+    cx = g.slucaj() < 0.65 ? strana * (1.2 + g.slucaj() * 2) : (g.slucaj() - 0.5) * 4;
+    cy = 3 + g.slucaj() * 2.5;
+    T = Math.max(0.6, 1.55 - g.razmena * 0.06 - g.tezina * 0.045); // što duža razmena, to brže
+    if (g.razmena > 2 && g.slucaj() < g.tezina * 0.03) T = 0.38; // posle pobeda ume i da opali
   }
   const mreza = greska && g.slucaj() < 0.5;
   if (greska && !mreza) cx = (cx < 0 ? -1 : 1) * (4.5 + g.slucaj());
   g.u = { ...noviUdarac('pro', { x, y: G_NJEGOVA, z: 1 }, { x: cx, y: cy }, T), mreza };
-  Object.assign(g, { t: 0, razmena: g.razmena + 1 });
+  g.pro.x = x; // reket mu je tamo gde udara
+  Object.assign(g, { t: 0, razmena: g.razmena + 1, pre: null });
   g.udareno.pro = g.sat;
   dogadjaji.push('udarac-pro');
   return dogadjaji;
@@ -118,12 +172,11 @@ function vratiStari(g, x, dogadjaji) {
 // Stari ja posle kratke reakcije trči ka loptici, a između udaraca se vraća ka sredini.
 function kretanjeStarogJa(g, dt) {
   let cilj = 0;
-  let brzina = 2.2; // sporo se vraća, pa otvoren teren ostaje otvoren
-  if (g.faza === 'servis') [cilj, brzina] = [-stranaServisa(g) * 2, 5];
-  else if (g.faza !== 'razmena') return;
-  else if (g.u.ko === 'ti') {
+  let brzina = 2.2;
+  if (g.faza === 'pauza' || g.faza === 'kraj') return;
+  if (g.faza === 'razmena' && g.u.ko === 'ti') {
     if (g.t < 0.35 - g.tezina * 0.01) return;
-    [cilj, brzina] = [mestoDolaska(g.u), 3.2 + g.tezina * 0.22];
+    [cilj, brzina] = [mestoDolaska(g.u), 2.6 + g.tezina * 0.25];
   }
   g.pro.x += izmedju(cilj - g.pro.x, -brzina * dt, brzina * dt);
 }
@@ -133,14 +186,16 @@ function korakGema(g, dt) {
   const dogadjaji = [];
   g.sat += dt;
   kretanjeStarogJa(g, dt);
-  if (g.faza === 'servis') {
+  if (g.faza === 'servis') { // zamahneš reketom u lopticu i poen kreće
     g.cekanje -= dt;
-    return g.cekanje <= 0 ? serviraj(g) : dogadjaji;
+    const poz = lopta(g);
+    const zamah = Math.hypot(...brzinaReketa(g)) > 60;
+    return dodir(g, poz) && zamah && g.cekanje <= 0 ? udariTi(g, poz, dogadjaji) : dogadjaji;
   }
   if (g.faza !== 'razmena') { // pauza posle poena ili kraj
     if (g.razlog === 'prosla') g.t += dt; // loptica nastavlja pored reketa
     g.cekanje -= dt;
-    if (g.faza === 'pauza' && g.cekanje <= 0) Object.assign(g, { faza: 'servis', cekanje: 0.7, u: null, razmena: 0, t: 0 });
+    if (g.faza === 'pauza' && g.cekanje <= 0) Object.assign(g, { faza: 'servis', cekanje: 0.2, u: null, razmena: 0, t: 0, pre: null });
     return dogadjaji;
   }
   const u = g.u;
@@ -151,15 +206,21 @@ function korakGema(g, dt) {
   if (u.mreza && pre < naMrezi && g.t >= naMrezi) return poenGema(g, primalac, 'mreza', dogadjaji);
   if (pre < u.T && g.t >= u.T) {
     dogadjaji.push('odskok');
-    g.krugovi.push({ x: u.cilj.x, y: u.cilj.y, z: 0, kad: g.sat });
     if (autLopta(u)) return poenGema(g, primalac, 'aut', dogadjaji);
   }
-  if (autLopta(u) || g.t < dolazak(u)) return dogadjaji; // aut niko ne vraća, čeka se odskok
-  const x = polozajLopte(u, g.t).x;
-  if (primalac === 'pro') return Math.abs(x - g.pro.x) <= G_STARI ? vratiStari(g, x, dogadjaji) : poenGema(g, u.ko, 'prosla', dogadjaji);
-  if (Math.abs(x - g.ti.x) <= G_DOHVAT) return vratiTi(g, x, dogadjaji);
-  return g.t > dolazak(u) + G_KASNI ? poenGema(g, u.ko, 'prosla', dogadjaji) : dogadjaji;
+  const poz = polozajLopte(u, g.t);
+  if (u.ko === 'ti') {
+    if (autLopta(u) || g.t < dolazak(u)) return dogadjaji; // aut niko ne vraća, čeka se odskok
+    return Math.abs(poz.x - g.pro.x) <= G_STARI ? udariStari(g, poz.x, dogadjaji) : poenGema(g, 'ti', 'prosla', dogadjaji);
+  }
+  if (autLopta(u)) return dogadjaji;
+  if (poz.y < G_MREZA && dodir(g, poz)) return udariTi(g, poz, dogadjaji);
+  if (poz.y < -3 || g.t > u.T + 0.9) return poenGema(g, 'pro', 'prosla', dogadjaji); // prošla ili drugi odskok
+  return dogadjaji;
 }
+
+// Servis sa tastature (na telefonu se servira zamahom).
+const serviraj = (g) => (g.faza === 'servis' ? udariTi(g, lopta(g), []) : []);
 
 // ---------- crtanje ----------
 const G_KREDA = '#f4f6f2';
@@ -169,17 +230,6 @@ const G_LINIJE = [
   [[-G_SINGL, G_MREZA - G_SERVIS], [G_SINGL, G_MREZA - G_SERVIS]], [[-G_SINGL, G_MREZA + G_SERVIS], [G_SINGL, G_MREZA + G_SERVIS]],
   [[0, G_MREZA - G_SERVIS], [0, G_MREZA + G_SERVIS]], [[0, 0], [0, 0.5]], [[0, G_DUZ], [0, G_DUZ - 0.5]],
 ];
-
-// Pogled iza tvoje osnovne linije: (x, y, z) u metrima → [ekran x, ekran y, piksela po metru].
-// Dole ostaje mesta za palac, a teren počinje ispod rezultata (`gore`).
-function pogledTerena(W, H, gore) {
-  const dole = H - Math.max(170, H * 0.22), P = W / 12.2;
-  return (x, y, z = 0) => {
-    const t = y / G_DUZ;
-    const s = 1 / (1 + 0.6 * t);
-    return [W / 2 + x * P * s, dole - (dole - gore) * 1.6 * t * s - z * P * s * 1.1, P * s];
-  };
-}
 
 // Teniski reket: ovalna glava sa žicama, grlo i drška sa omotačem.
 function nacrtajReket(c, x, y, v, nagib, prozirnost, omot) {
@@ -216,7 +266,14 @@ function nacrtajReket(c, x, y, v, nagib, prozirnost, omot) {
   c.restore();
 }
 
-function loptica(c, x, y, r) {
+function lopticaUIgri(c, p, pos) {
+  const [sx, sy, m] = p(pos.x, pos.y);
+  c.fillStyle = 'rgba(0, 0, 0, .35)'; // senka pokazuje gde je iznad terena
+  c.beginPath();
+  c.ellipse(sx, sy, m * 0.3, m * 0.13, 0, 0, Math.PI * 2);
+  c.fill();
+  const [x, y] = p(pos.x, pos.y, pos.z);
+  const r = velicinaLopte(m);
   c.fillStyle = '#d9f04a';
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
@@ -228,19 +285,9 @@ function loptica(c, x, y, r) {
   c.stroke();
 }
 
-function lopticaUIgri(c, p, pos) {
-  const [sx, sy, m] = p(pos.x, pos.y);
-  c.fillStyle = 'rgba(0, 0, 0, .35)';
-  c.beginPath();
-  c.ellipse(sx, sy, m * 0.3, m * 0.13, 0, 0, Math.PI * 2);
-  c.fill();
-  const [x, y] = p(pos.x, pos.y, pos.z);
-  loptica(c, x, y, Math.max(6, m * 0.32));
-}
-
-// reket = { x, y, v, nagib } na ekranu
-function nacrtajGem(c, g, W, H, boje, reket, gore) {
-  const p = pogledTerena(W, H, gore);
+function nacrtajGem(c, g, boje) {
+  const { W, H } = g.ekran;
+  const p = pogledTerena(g.ekran);
   const put = (tacke) => { c.beginPath(); tacke.forEach(([x, y, z], i) => { const [sx, sy] = p(x, y, z); if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); }); };
   c.fillStyle = boje.okolina;
   c.fillRect(0, 0, W, H);
@@ -252,33 +299,13 @@ function nacrtajGem(c, g, W, H, boje, reket, gore) {
   c.lineJoin = 'round';
   G_LINIJE.forEach((l) => { put(l); c.stroke(); });
 
-  // odskoci i udarci: krug koji se širi i gasi
-  g.krugovi = g.krugovi.filter((o) => g.sat - o.kad < 0.4);
-  for (const o of g.krugovi) {
-    const starost = g.sat - o.kad;
-    const [x, y, m] = p(o.x, o.y, o.z);
-    c.globalAlpha = 0.9 - starost * 2.2;
-    c.beginPath();
-    c.ellipse(x, y, m * (0.3 + starost * 2.2), m * (0.3 + starost * 2.2) * (o.z ? 0.9 : 0.4), 0, 0, Math.PI * 2);
-    c.stroke();
-    c.globalAlpha = 1;
-  }
-
-  // gde loptica stiže kod tebe: isprekidana kreda
-  if (g.faza === 'razmena' && g.u.ko === 'pro' && !g.u.mreza && !autLopta(g.u)) {
-    const [x, y, m] = p(mestoDolaska(g.u), G_MOJA);
-    c.setLineDash([6, 6]);
-    c.beginPath();
-    c.ellipse(x, y, m * 0.9, m * 0.38, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.setLineDash([]);
-  }
-
-  const lopta = g.u ? polozajLopte(g.u, g.t) : null;
-  const puls = (kad) => { const q = (g.sat - kad) / 0.2; return q < 1 ? Math.sin(q * Math.PI) : 0; };
-  const [sx, sy, sm] = p(g.pro.x, G_DUZ + 0.2, 1.1);
-  nacrtajReket(c, sx, sy, Math.max(46, sm * 2.6) * (1 + 0.25 * puls(g.udareno.pro)), -0.3 * puls(g.udareno.pro), 0.75, G_KREDA);
-  if (lopta && lopta.y > G_MREZA) lopticaUIgri(c, p, lopta);
+  const poz = lopta(g);
+  const puls = (kad) => { const q = (g.sat - kad) / 0.18; return q < 1 ? Math.sin(q * Math.PI) : 0; };
+  // reket Starog ja ide za lopticom kad je ona kod njega
+  const visina = poz && poz.y > G_DUZ - 5 ? izmedju(poz.z, 0.6, 2) : 1.1;
+  const [sx, sy, sm] = p(g.pro.x, G_DUZ - 0.4, visina);
+  nacrtajReket(c, sx, sy, Math.max(46, sm * 2.6) * (1 + 0.2 * puls(g.udareno.pro)), -0.3 * puls(g.udareno.pro), 0.8, G_KREDA);
+  if (poz && poz.y > G_MREZA) lopticaUIgri(c, p, poz);
 
   // mreža: stubovi van dublova, traka se u sredini spušta
   const STUB = 6.1;
@@ -299,22 +326,16 @@ function nacrtajGem(c, g, W, H, boje, reket, gore) {
   c.lineWidth = 3;
   for (const x of [-STUB, STUB]) { put([[x, G_MREZA, 0], [x, G_MREZA, 1.1]]); c.stroke(); }
 
-  if (lopta && lopta.y <= G_MREZA) lopticaUIgri(c, p, lopta);
+  if (poz && poz.y <= G_MREZA) lopticaUIgri(c, p, poz);
 
-  // tvoj reket; pred udarac sklizne na visinu loptice, da se vidi da ju je pogodio
-  let ry = reket.y;
-  if (g.faza === 'razmena' && g.u.ko === 'pro' && Math.abs(mestoDolaska(g.u) - g.ti.x) <= G_DOHVAT) {
-    const blizu = izmedju(1 - (dolazak(g.u) - g.t) / 0.25, 0, 1);
-    ry += (p(0, G_MOJA, 1)[1] - ry) * blizu;
-  }
-  const zamah = puls(g.udareno.ti);
-  nacrtajReket(c, reket.x, ry - 14 * zamah, reket.v * (1 + 0.2 * zamah), reket.nagib - 0.35 * zamah, 1, '#d9f04a');
-  if (!g.u) loptica(c, reket.x, ry - reket.v * 0.72, 9); // pred servis loptica stoji nad reketom
+  // tvoj reket, tačno tamo gde se računa dodir; nagne se ka sredini kao u ruci
+  const r = g.reket;
+  nacrtajReket(c, r.x, r.y, r.v * (1 + 0.1 * puls(g.udareno.ti)), izmedju(((r.x - W / 2) / W) * 1.4, -0.7, 0.7), 1, '#d9f04a');
 }
 
 // ---------- prozor, dodir i zvuk (koristi S, prozor, $, ik, konfete, zvuk iz index.html) ----------
-// Brojke nove igre (v: 2). Rezultati stare se ne računaju, pa je posle promene prvi gem opet za probu.
-const statistikaGema = () => (S.tenis?.v === 2 ? S.tenis : null);
+// Brojke ove igre (v: 3). Rezultati starih verzija se ne računaju, pa je posle promene prvi gem opet za probu.
+const statistikaGema = () => (S.tenis?.v === 3 ? S.tenis : null);
 
 let gemPetlja = 0;
 const OKRENI = 'Okreni telefon uspravno.';
@@ -345,31 +366,30 @@ function pokreniGem() {
     <canvas id="gem-teren" tabindex="0" aria-label="Teren. Reket prati prst. Na tastaturi strelice i razmak."></canvas>
     <div class="gem-vrh">
       <div class="gem-tabla"><span>Ti</span><b id="gem-a">0</b><i></i><b id="gem-b">0</b><span>Stari ja</span></div>
-      <p id="gem-poruka" role="status">Reket ide za prstom. Zamahni u stranu da nanišaniš. Dodirni da počneš.</p>
+      <p id="gem-poruka" role="status">Prevuci reket preko loptice da serviraš. Kuda povučeš, tamo ide.</p>
     </div>
     <button class="x gem-x" data-akcija="zatvori" aria-label="Prekini igru">${ik('x')}</button>`);
   const dijalog = $('prozor');
   dijalog.classList.add('igra');
   const platno = $('gem-teren');
   const c = platno.getContext('2d');
-  const reket = { x: 0, y: 0, v: 0, nagib: 0 };
-  let W = 0;
-  let H = 0;
-  let gore = 0;
-  const prilagodi = () => {
-    if (platno.clientWidth === W && platno.clientHeight === H) return;
-    const dpr = window.devicePixelRatio || 1;
-    [W, H] = [platno.clientWidth, platno.clientHeight];
-    platno.width = W * dpr;
-    platno.height = H * dpr;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    Object.assign(reket, { x: W / 2, y: H - 180, v: Math.min(118, W * 0.3) });
+  const izmeri = () => {
     const vrh = $('gem-poruka').parentElement; // ispod rezultata, i ispod ureza na iPhone-u
-    gore = Math.max(160, vrh.offsetTop + vrh.offsetHeight + 56);
+    return { W: platno.clientWidth, H: platno.clientHeight, gore: Math.max(160, vrh.offsetTop + vrh.offsetHeight + 56) };
+  };
+  const g = noviGem(Math.min(statistikaGema()?.dobijeni || 0, 8), Math.random, izmeri());
+  let velicina = '';
+  const prilagodi = () => {
+    if (`${platno.clientWidth}x${platno.clientHeight}` === velicina) return;
+    velicina = `${platno.clientWidth}x${platno.clientHeight}`;
+    g.ekran = izmeri();
+    const dpr = window.devicePixelRatio || 1;
+    platno.width = g.ekran.W * dpr;
+    platno.height = g.ekran.H * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    novDodir(g, g.ekran.W / 2, g.ekran.H - 180, 0);
   };
   prilagodi();
-
-  const g = noviGem(Math.min(statistikaGema()?.dobijeni || 0, 8));
   const boje = { teren: BOJA_TERENA[teren], okolina: OKOLINA[teren] };
 
   const obradi = (dogadjaji) => {
@@ -391,39 +411,25 @@ function pokreniGem() {
     }
   };
 
-  // reket ide tamo gde je prst, malo iznad njega da se vidi; brzina prsta je zamah
-  let tragovi = [];
+  // reket je iznad prsta, da ga palac ne zaklanja
+  const mesto = (e) => { const r = platno.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top - 60, e.timeStamp / 1000]; };
+  const dodirni = (e) => pomeriReket(g, ...mesto(e));
   let pritisnut = false;
-  const postavi = (fx, fy, vreme) => {
-    reket.x = izmedju(fx, 24, W - 24);
-    reket.y = izmedju(fy - 70, H * 0.5, H - 90);
-    tragovi = [...tragovi.filter((q) => vreme - q.vreme <= 100), { vreme, x: fx, y: fy }];
-    const prvi = tragovi[0];
-    const dt = (vreme - prvi.vreme) / 1000;
-    const [vx, vy] = dt > 0.01 ? [(fx - prvi.x) / dt, (fy - prvi.y) / dt] : [0, 0];
-    reket.nagib = izmedju(vx / 2500, -0.6, 0.6);
-    pomeriReket(g, ekranUSvet(reket.x, W), vx, vy);
-  };
-  // položaj prsta na terenu (offsetX/offsetY se ne računaju svuda isto)
-  const dodir = (e) => { const r = platno.getBoundingClientRect(); postavi(e.clientX - r.left, e.clientY - r.top, e.timeStamp); };
   // na iPhone-u dodir i povlačenje inače obeležavaju slova i pomeraju stranu
   platno.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   platno.addEventListener('pointerdown', (e) => {
     try { platno.setPointerCapture(e.pointerId); } catch { /* bez hvatanja i dalje radi */ }
     pritisnut = true;
-    tragovi = [];
-    dodir(e);
+    novDodir(g, ...mesto(e));
   });
-  platno.addEventListener('pointermove', (e) => { if (pritisnut || e.pointerType === 'mouse') dodir(e); });
-  platno.addEventListener('pointerup', () => { pritisnut = false; obradi(serviraj(g)); });
+  platno.addEventListener('pointermove', (e) => { if (pritisnut || e.pointerType === 'mouse') (e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]).forEach(dodirni); });
+  platno.addEventListener('pointerup', () => { pritisnut = false; });
   platno.addEventListener('pointercancel', () => { pritisnut = false; });
   let tasterSmer = 0;
   platno.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') tasterSmer = e.key === 'ArrowLeft' ? -1 : 1;
-    else if (e.key === ' ' || e.key === 'Enter') {
-      if (g.faza === 'servis') obradi(serviraj(g));
-      else pomeriReket(g, g.ti.x, tasterSmer * 700, -900);
-    } else return;
+    else if (e.key === ' ' || e.key === 'Enter') obradi(serviraj(g));
+    else return;
     e.preventDefault();
   });
   platno.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') tasterSmer = 0; });
@@ -436,16 +442,15 @@ function pokreniGem() {
     prosli = sad;
     prilagodi();
     const poruka = $('gem-poruka');
-    if (W > H) { // položen telefon: teren ne staje, igra čeka
+    if (g.ekran.W > g.ekran.H) { // položen telefon: teren ne staje, igra čeka
       poruka.textContent = OKRENI;
       c.fillStyle = boje.okolina;
-      c.fillRect(0, 0, W, H);
+      c.fillRect(0, 0, g.ekran.W, g.ekran.H);
     } else {
       if (poruka.textContent === OKRENI) poruka.textContent = '';
-      if (tasterSmer) postavi(reket.x + tasterSmer * W * dt, reket.y + 70, sad);
-      reket.nagib *= 0.88;
+      if (tasterSmer) pomeriReket(g, g.reket.x + tasterSmer * g.ekran.W * dt, g.reket.y, sad / 1000);
       obradi(korakGema(g, dt));
-      nacrtajGem(c, g, W, H, boje, reket, gore);
+      nacrtajGem(c, g, boje);
     }
     gemPetlja = requestAnimationFrame(okvir);
   };
@@ -453,7 +458,7 @@ function pokreniGem() {
 }
 
 function zapisiGem(g) {
-  S.tenis = statistikaGema() || { v: 2, dobijeni: 0, izgubljeni: 0, razmena: 0 };
+  S.tenis = statistikaGema() || { v: 3, dobijeni: 0, izgubljeni: 0, razmena: 0 };
   S.tenis[rezultatGema(g.a, g.b).pobednik === 'ti' ? 'dobijeni' : 'izgubljeni'] += 1;
   S.tenis.razmena = Math.max(S.tenis.razmena, g.najduza);
   sacuvaj();
@@ -470,4 +475,4 @@ function zavrsiGem(g) {
   osvezi();
 }
 
-if (typeof module !== 'undefined') module.exports = { rezultatGema, noviGem, korakGema, pomeriReket, serviraj, mestoDolaska, polozajLopte, noviUdarac, ekranUSvet };
+if (typeof module !== 'undefined') module.exports = { rezultatGema, noviGem, korakGema, pomeriReket, novDodir, serviraj, dodir, lopta, pogledTerena, mestoDolaska, dolazak, polozajLopte, noviUdarac, svetX, G_MOJA };

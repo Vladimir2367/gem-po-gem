@@ -206,37 +206,68 @@ const T = require('./tenis.js');
 const r = (a, b) => { const x = T.rezultatGema(a, b); return x.pobednik || `${x.ti}:${x.pro}`; };
 assert.deepStrictEqual([r(0, 0), r(2, 1), r(3, 0), r(3, 3), r(4, 3), r(3, 4), r(4, 4), r(5, 3), r(4, 1), r(2, 4)], ['0:0', '30:15', '40:0', '40:40', 'AD:40', '40:AD', '40:40', 'ti', 'ti', 'pro']);
 
-// cela partija bez ekrana: ko drži reket u mestu gubi, ko ga namesti i zamahne može da pobedi; gem se uvek završi
+// igra bez crtanja, ekran kao telefon
+const EKRAN = { W: 375, H: 812, gore: 170 };
+const P = T.pogledTerena(EKRAN);
 let seme = 7;
 const kockica = () => { seme = (seme * 16807) % 2147483647; return (seme - 1) / 2147483646; };
+// dodir se računa samo kad reket stvarno pređe preko loptice, i kad je brz zamah preskoči
+const d = T.noviGem(0, kockica, EKRAN);
+d.faza = 'pauza'; // loptica za servis prati reket, ovde je zadajemo sami
+const poz = { x: 0, y: T.G_MOJA, z: 2.6 };
+const [lx, ly] = P(poz.x, poz.y, poz.z);
+T.novDodir(d, lx, ly + 200, 0);
+assert.strictEqual(T.dodir(d, poz), false);
+T.pomeriReket(d, lx, ly + 20, 0.05);
+assert.strictEqual(T.dodir(d, poz), true);
+T.novDodir(d, 20, ly, 1);
+assert.strictEqual(T.dodir(d, poz), false);
+T.pomeriReket(d, 355, ly, 1.02);
+assert.strictEqual(T.dodir(d, poz), true);
+// dodir i zamah u istom trenutku (brz potez): servis se i dalje vidi
+const brz = T.noviGem(0, kockica, EKRAN);
+brz.cekanje = 0;
+T.novDodir(brz, 150, 700, 5);
+T.pomeriReket(brz, 230, 300, 5.001);
+T.korakGema(brz, 1 / 60);
+assert.strictEqual(brz.faza, 'razmena');
+// kuda povučeš reket, na tu stranu terena ide loptica
+const udarac = (odX, doX) => {
+  const g = T.noviGem(0, kockica, EKRAN);
+  g.cekanje = 0;
+  T.pomeriReket(g, odX, 700, 0);
+  T.korakGema(g, 1 / 60);
+  T.pomeriReket(g, doX, P(0, T.G_MOJA, 2.6)[1], 0.03);
+  T.korakGema(g, 1 / 60);
+  assert.strictEqual(g.faza, 'razmena');
+  return g.u.cilj.x;
+};
+assert.ok(udarac(150, 220) > 1, 'udesno');
+assert.ok(udarac(220, 150) < -1, 'ulevo');
+assert.ok(udarac(330, 345) > 0, 'i sa desne ivice, povlačenje udesno šalje udesno');
+assert.ok(Math.abs(udarac(188, 188)) < 1.5, 'pravo nagore ide ka sredini');
+// cela partija: reket u uglu gubi, ko prati lopticu i zamahne može da pobedi; gem se uvek završi
 const odigraj = (bot) => {
-  const g = T.noviGem(0, kockica);
+  const g = T.noviGem(0, kockica, EKRAN);
   for (let i = 0; i < 60 * 600 && g.faza !== 'kraj'; i++) {
-    if (g.faza === 'servis') T.serviraj(g);
-    bot(g);
+    bot(g, i / 60);
     T.korakGema(g, 1 / 60);
   }
   assert.strictEqual(g.faza, 'kraj');
   return T.rezultatGema(g.a, g.b).pobednik;
 };
-assert.strictEqual(odigraj(() => {}), 'pro');
-const vest = (g) => {
-  if (g.faza === 'razmena' && g.u.ko === 'pro') T.pomeriReket(g, T.mestoDolaska(g.u), g.u.T - g.t < 0.1 ? (kockica() < 0.5 ? -700 : 700) : 0, -400);
+assert.strictEqual(odigraj((g, sad) => { T.pomeriReket(g, 20, 752, sad); if (g.faza === 'servis') T.serviraj(g); }), 'pro');
+const vest = (g, sad) => {
+  if (g.faza === 'servis') return T.pomeriReket(g, g.cekanje > 0 ? 170 : 215, g.cekanje > 0 ? 720 : P(0, T.G_MOJA, 2.6)[1], sad);
+  if (g.faza !== 'razmena' || g.u.ko !== 'pro') return;
+  const [x, y] = P(...Object.values(T.polozajLopte(g.u, T.dolazak(g.u))));
+  const strana = g.razmena % 2 ? 1 : -1;
+  if (T.dolazak(g.u) - g.t > 0.1) T.pomeriReket(g, x - 25 * strana, y + 80, sad);
+  else T.pomeriReket(g, x + 10 * strana, y + 10, sad);
 };
 assert.ok([1, 2, 3, 4, 5].some(() => odigraj(vest) === 'ti'));
-// reket sme malo da zakasni
-const kasni = T.noviGem(0, kockica);
-Object.assign(kasni, { faza: 'razmena', razmena: 2, u: T.noviUdarac('pro', { x: 0, y: 23, z: 1 }, { x: 3, y: 4 }, 1) });
-T.pomeriReket(kasni, -4);
-const stize = T.mestoDolaska(kasni.u);
-while (kasni.u.ko === 'pro' && kasni.faza === 'razmena') {
-  if (kasni.t > 1.33) T.pomeriReket(kasni, stize);
-  T.korakGema(kasni, 1 / 60);
-}
-assert.strictEqual(kasni.u.ko, 'ti');
-assert.strictEqual(T.ekranUSvet(187.5, 375), 0);
-// predugačka loptica je aut: niko je ne vraća
-const aut = T.noviGem(0, kockica);
+// predugačka loptica je aut
+const aut = T.noviGem(0, kockica, EKRAN);
 Object.assign(aut, { faza: 'razmena', t: 0, razmena: 2, u: T.noviUdarac('ti', { x: 0, y: 0.6, z: 1 }, { x: 0, y: 24.5 }, 0.9) });
 while (aut.faza === 'razmena') T.korakGema(aut, 1 / 60);
 assert.deepStrictEqual([aut.razlog, aut.poslednji], ['aut', 'pro']);

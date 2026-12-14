@@ -1499,7 +1499,7 @@ function deoTenisa() {
   const kvacica = Object.keys(S.done[danasKljuc()] || {}).length;
   const otkljucan = !t || kvacica >= 5;
   return `<section class="deo"><h2>Mini tenis <small>${t ? `gemovi ${t.dobijeni} : ${t.izgubljeni}` : 'gem protiv Starog ja'}</small></h2>
-    <p class="sivo">Reket ide za prstom: namesti ga pred lopticu, a zamahom je pošalji u stranu. ${t ? 'Nagrada za svaku petu kvačicu u danu.' : 'Prvi gem je za probu.'}</p>
+    <p class="sivo">Reket ide za prstom. Udari lopticu reketom; kuda povučeš, tamo ide. ${t ? 'Nagrada za svaku petu kvačicu u danu.' : 'Prvi gem je za probu.'}</p>
     <button class="siroko" data-akcija="igraj" ${otkljucan ? '' : 'disabled'}>${ik('lopta')}${otkljucan ? 'Odigraj gem' : `Otključava se posle 5 kvačica (danas ${kvacica})`}</button></section>`;
 }
 
