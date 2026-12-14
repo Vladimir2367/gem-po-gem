@@ -313,6 +313,9 @@ function nacrtajGem(c, g, W, H, boje, reket, gore) {
 }
 
 // ---------- prozor, dodir i zvuk (koristi S, prozor, $, ik, konfete, zvuk iz index.html) ----------
+// Brojke nove igre (v: 2). Rezultati stare se ne računaju, pa je posle promene prvi gem opet za probu.
+const statistikaGema = () => (S.tenis?.v === 2 ? S.tenis : null);
+
 let gemPetlja = 0;
 const OKRENI = 'Okreni telefon uspravno.';
 
@@ -366,7 +369,7 @@ function pokreniGem() {
   };
   prilagodi();
 
-  const g = noviGem(Math.min(S.tenis?.dobijeni || 0, 8));
+  const g = noviGem(Math.min(statistikaGema()?.dobijeni || 0, 8));
   const boje = { teren: BOJA_TERENA[teren], okolina: OKOLINA[teren] };
 
   const obradi = (dogadjaji) => {
@@ -450,7 +453,7 @@ function pokreniGem() {
 }
 
 function zapisiGem(g) {
-  S.tenis ??= { dobijeni: 0, izgubljeni: 0, razmena: 0 };
+  S.tenis = statistikaGema() || { v: 2, dobijeni: 0, izgubljeni: 0, razmena: 0 };
   S.tenis[rezultatGema(g.a, g.b).pobednik === 'ti' ? 'dobijeni' : 'izgubljeni'] += 1;
   S.tenis.razmena = Math.max(S.tenis.razmena, g.najduza);
   sacuvaj();

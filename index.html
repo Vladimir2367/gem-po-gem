@@ -1495,7 +1495,7 @@ function zavrsiKraj(tekst) {
 
 // ---------- mini tenis: prvi gem je za probu, posle je nagrada za 5 kvačica ----------
 function deoTenisa() {
-  const t = S.tenis;
+  const t = statistikaGema();
   const kvacica = Object.keys(S.done[danasKljuc()] || {}).length;
   const otkljucan = !t || kvacica >= 5;
   return `<section class="deo"><h2>Mini tenis <small>${t ? `gemovi ${t.dobijeni} : ${t.izgubljeni}` : 'gem protiv Starog ja'}</small></h2>
