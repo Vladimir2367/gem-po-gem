@@ -18,8 +18,11 @@ assert.strictEqual(L.vidljive(s, '2026-12-12', { a: 'x' }).length, 1);
 // XP i nivoi
 const st = L.novoStanje('2026-12-12');
 st.done['2026-12-12'] = { h0: 'a', h1: 'b' };
-st.wins.push({ id: 'w', text: 'w' });
+st.wins.push({ id: 'w', text: 'w', date: '2026-12-12' });
 assert.strictEqual(L.ukupnoXp(st), 45);
+st.done['2026-12-11'] = { h0: 'a' }; // pre početka: ostaje u istoriji, ne donosi XP
+assert.strictEqual(L.ukupnoXp(st), 45);
+delete st.done['2026-12-11'];
 assert.strictEqual(L.nivoZa(59).i, 0);
 assert.strictEqual(L.nivoZa(60).i, 1);
 assert.strictEqual(L.nivoZa(999999).sledeci, null);
@@ -122,6 +125,27 @@ assert.ok(L.ispravnoStanje({ ...st, mec: { ...m0, baza: { ti: 2, pro: 0 } } }));
 assert.ok(!L.ispravnoStanje({ ...st, mec: { ...m0, baza: { ti: '<b>', pro: 0 } } }));
 assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: '<img>' }] }));
 assert.ok(!L.ispravnoStanje({ ...st, turniri: [{ teren: 'beton', ti: '<img>', pro: 0, datum: '2026-12-10', pobeda: true }] }));
+
+// nov početak: meč na nulu od tog dana, stari turniri i XP ne važe, istorija ostaje
+const pre = { ...st, mec: { ...m0, ti: 40, pro: 12 }, kazne: { '2026-12-12': { ti: 0, pro: 2 } }, turniri: [{ teren: 'beton', ti: 100, pro: 3, datum: '2026-12-13', pobeda: true }] };
+const posle = L.kreniOd(pre, '2026-12-14');
+assert.deepStrictEqual([posle.mec.ti, posle.mec.pro, posle.mec.od, posle.mec.zatvoren], [0, 0, '2026-12-14', '2026-12-13']);
+assert.deepStrictEqual([posle.turniri.length, Object.keys(posle.kazne).length], [0, 0]);
+assert.strictEqual(L.ukupnoXp(posle), 0);
+assert.strictEqual(posle.done, pre.done); // kvačice ostaju
+assert.ok(L.ispravnoStanje(posle));
+assert.ok(!L.ispravnoStanje({ ...st, pocetak: '<b>' }));
+
+// svoje aktivnosti: sledeća slobodna boja, najviše dve, uvezena kopija ne sme da ubaci HTML
+const a1 = L.novaAktivnost([], 'Gitara', 'a-1');
+const a2 = L.novaAktivnost([a1], 'Šah', 'a-2');
+assert.deepStrictEqual([a1.boja, a2.boja], L.DODATNE_BOJE);
+assert.strictEqual(L.novaAktivnost([a1, a2], 'Treća', 'a-3'), null);
+assert.strictEqual(L.novaAktivnost([a2], 'Nova', 'a-4').boja, a1.boja); // boja obrisane se ponovo koristi
+assert.ok(L.ispravnoStanje({ ...st, aktivnosti: [a1, a2] }));
+assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [{ ...a1, id: 'a-1" onclick="x' }] }));
+assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [{ ...a1, boja: 'red;background:url(x)' }] }));
+assert.ok(!L.ispravnoStanje({ ...st, aktivnosti: [a1, a2, { ...a1, id: 'a-3' }] }));
 
 // oprema po nivoima i predlozi umesto skrola
 assert.ok(L.NIVOI.every((n) => n.oprema));

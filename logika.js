@@ -14,6 +14,12 @@ const KATEGORIJE = [
   { id: 'skrol', ime: 'Skrolovanje', boja: '#e24d8b' },
   { id: 'razonoda', ime: 'Razonoda', boja: '#0aac23' },
 ];
+// Svoje aktivnosti: najviše dve, jer bi deveta boja u grafikonu ličila na neku od ovih.
+const DODATNE_BOJE = ['#9887ef', '#eb6263'];
+const novaAktivnost = (aktivnosti, ime, id) => {
+  const boja = DODATNE_BOJE.find((b) => !aktivnosti.some((a) => a.boja === b));
+  return boja ? { id, ime, boja } : null;
+};
 
 // oprema: šta tvoj teniser dobija na tom nivou (crta se u Karijeri i na terenu, ostaje i posle)
 const NIVOI = [
@@ -59,6 +65,10 @@ const PORUKE = [
   'Skrol 0 : 1 Ti.',
   'Još jedna manje, još jedan korak više.',
   'Teško na treningu, lako na utakmici.',
+  // ko postaješ, ne samo šta si uradio
+  'Svaka kvačica je glas za novog tebe.',
+  'Stari ja bi odložio. Ti nisi.',
+  'Ovako izgleda neko ko drži reč.',
 ];
 
 const dva = (n) => String(n).padStart(2, '0');
@@ -78,9 +88,12 @@ const danUNedelji = (k) => (uDatum(k).getDay() + 6) % 7; // 0 = ponedeljak
 const vidljive = (stavke, k, uradjeno = {}) =>
   stavke.filter((s) => (s.from <= k && (!s.to || k < s.to)) || s.id in uradjeno);
 
-const ukupnoXp = (s) =>
-  Object.values(s.done).reduce((n, dan) => n + Object.keys(dan).length, 0) * XP_STAVKA +
-  s.wins.length * XP_USPEH;
+// XP se broji od početka (pocetak); ranije kvačice i uspesi ostaju samo u istoriji.
+const ukupnoXp = (s) => {
+  const od = s.pocetak || '';
+  return Object.entries(s.done).reduce((n, [k, dan]) => (k >= od ? n + Object.keys(dan).length : n), 0) * XP_STAVKA +
+    s.wins.filter((w) => !od || w.date >= od).length * XP_USPEH;
+};
 
 const nivoZa = (xp) => {
   const i = NIVOI.findLastIndex((n) => xp >= n.xp);
@@ -121,6 +134,7 @@ const fazaZa = (faze, planOd, k) => {
 
 const novoStanje = (danas) => ({
   v: 1,
+  pocetak: danas,
   habits: ['Čitaj 20 minuta', 'Prošetaj 30 minuta', 'Nauči jednu novu stvar'].map((text, i) => ({
     id: `h${i}`,
     text,
@@ -148,6 +162,9 @@ const poeniSkrola = (min) => Math.floor((min || 0) / 15); // svakih 15 min skrol
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
 const terenZa = (turniri = []) => TERENI[turniri.filter((t) => t.pobeda).length % TERENI.length];
+
+// Nov početak: meč, turniri i XP kreću od dana `od`; kvačice, vreme i dnevnik ostaju u istoriji.
+const kreniOd = (s, od) => ({ ...s, pocetak: od, mec: noviMec(od), kazne: {}, turniri: (s.turniri || []).filter((t) => t.datum >= od) });
 
 // Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening), dan bez ijedne kvačice ti oduzima 10.
 const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno }) => ({
@@ -182,6 +199,9 @@ const ispravnoStanje = (s) => {
     brojevi(s.igra) &&
     Number.isFinite(s.rekord) &&
     (s.planOd === undefined || /^\d{4}-\d{2}-\d{2}$/.test(s.planOd)) &&
+    (s.pocetak === undefined || /^\d{4}-\d{2}-\d{2}$/.test(s.pocetak)) &&
+    (s.aktivnosti === undefined || (Array.isArray(s.aktivnosti) && s.aktivnosti.length <= DODATNE_BOJE.length &&
+      s.aktivnosti.every((a) => obj(a) && /^a-[a-z0-9]+$/.test(a.id) && typeof a.ime === 'string' && DODATNE_BOJE.includes(a.boja)))) &&
     (s.zamene === undefined || (obj(s.zamene) && Object.values(s.zamene).every(obj))) &&
     (s.stalne === undefined || obj(s.stalne)) &&
     (s.mec === undefined || (obj(s.mec) && brojevi({ a: s.mec.ti, b: s.mec.pro }) && [s.mec.od, s.mec.zatvoren].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) &&
@@ -194,8 +214,8 @@ const ispravnoStanje = (s) => {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    KATEGORIJE, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
-    planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kaznaDana, daniZaZatvaranje,
+    planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
   };
 }
