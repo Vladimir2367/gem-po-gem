@@ -1197,13 +1197,13 @@ function pusti(ime) {
     else zzfx(...TONOVI[ime]);
   } catch {} // pregledač bez Web Audio: aplikacija radi i bez zvuka
 }
-// Servis se i čuje: udarac, odskok, pa povik onoga ko je osvojio poen (Stari ja dublje).
+// Servis se i čuje: udarac i odskok, a povik „C'mon!“ samo kad poen osvojiš ti.
 function zvukServisa(ko, traje) {
   if (!zvuk || zzfxX.state !== 'running') return; // bez dodira iPhone bi ih pustio kasnije, u pogrešnom trenutku
   const ti = ko === 'ti';
   try {
-    [['udarac', .36, ti ? .5 : .35], ['odskok', .58, .3], ['povik', .87, .55, ti ? 1 : .84]]
-      .forEach(([ime, kad, jacina, brzina]) => SNIMCI[ime] && svira(SNIMCI[ime], kad * traje, jacina, brzina));
+    [['udarac', .36, ti ? .5 : .35], ['odskok', .58, .3], ...(ti ? [['povik', .87, .55]] : [])]
+      .forEach(([ime, kad, jacina]) => SNIMCI[ime] && svira(SNIMCI[ime], kad * traje, jacina));
   } catch {}
 }
 
