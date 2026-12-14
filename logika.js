@@ -6,7 +6,6 @@ const XP_USPEH = 25;
 const DAN_MIN = 24 * 60;
 const USPEHA_DNEVNO = 3; // više uspeha se upisuje, ali ne donosi ni poene ni XP
 const SAN_CILJ = 7 * 60;
-const TAJMAUTA = 2; // medicinskih tajm-auta po turniru
 
 // Redosled boja je i redosled u grafikonu (razlikuju se i kod daltonizma).
 const KATEGORIJE = [
@@ -196,7 +195,14 @@ const terenZa = (turniri = []) => TERENI[turniri.filter((t) => t.pobeda).length 
 // Nov početak: meč, turniri i XP kreću od dana `od`; kvačice, vreme i dnevnik ostaju u istoriji.
 const kreniOd = (s, od) => ({ ...s, pocetak: od, mec: noviMec(od), kazne: {}, turniri: (s.turniri || []).filter((t) => t.datum >= od) });
 
-const tajmautaOstalo = (s) => TAJMAUTA - (s.tajmaut || []).filter((k) => k >= s.mec.od).length;
+// Poslednji dan niza tajm-auta koji počinje od k (bolest može da traje više dana).
+const tajmautDo = (s, k) => {
+  let d = k;
+  while (s.tajmaut?.includes(pomeri(d, 1))) d = pomeri(d, 1);
+  return d;
+};
+// Merenje se traži za vikend (subota i nedelja), dok se ove nedelje ne upiše.
+const trebaMerenje = (tezina, danas) => danUNedelji(danas) >= 5 && !Object.keys(tezina || {}).some((k) => k >= pomeri(danas, -danUNedelji(danas)));
 
 // Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening, 4 za neupisan skrol),
 // dan bez ijedne kvačice ti oduzima 10. Na dan tajm-auta nema kazni.
@@ -298,6 +304,7 @@ const ispravnoStanje = (s) => {
     [s.skrolOd, s.izvestaj].every((d) => d === undefined || datum(d)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
+    (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis))))
   );
 };
@@ -307,6 +314,6 @@ if (typeof module !== 'undefined') {
     KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
-    STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautaOstalo, stavkeZa, statistikaNedelje,
+    STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
   };
 }

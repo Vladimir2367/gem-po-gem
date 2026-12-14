@@ -167,7 +167,15 @@ assert.deepStrictEqual(L.poeniVremena({ san: 420, skrol: 45 }), { ti: 2, pro: 3 
 assert.deepStrictEqual(L.poeniVremena({ san: 419, skrol: 45 }, true), { ti: 0, pro: 0 });
 assert.deepStrictEqual(L.poeniVremena(undefined), { ti: 0, pro: 0 });
 assert.deepStrictEqual(L.poeniZaDan({ ...novo, done: { '2026-12-14': { h0: 'a' } }, time: { '2026-12-14': { san: 480 } }, wins: cetiri }, '2026-12-14'), { ti: 12, pro: 0 });
-assert.strictEqual(L.tajmautaOstalo({ tajmaut: ['2026-12-10', '2026-12-15'], mec: { od: '2026-12-14' } }), 1); // stari turnir se ne računa
+// tajm-aut na više dana: kraj niza, i posle prekida se ne nastavlja
+const bolest = { tajmaut: ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-05'] };
+assert.strictEqual(L.tajmautDo(bolest, '2026-12-31'), '2027-01-02');
+assert.strictEqual(L.tajmautDo(bolest, '2027-01-05'), '2027-01-05');
+// merenje za vikend, samo ako ove nedelje još nije upisano
+assert.strictEqual(L.trebaMerenje({}, '2026-12-18'), false); // petak
+assert.strictEqual(L.trebaMerenje(undefined, '2026-12-19'), true); // subota
+assert.strictEqual(L.trebaMerenje({ '2026-12-13': 75 }, '2026-12-20'), true); // prošla nedelja se ne računa
+assert.strictEqual(L.trebaMerenje({ '2026-12-14': 75 }, '2026-12-20'), false);
 
 // izveštaj nedelje: samo od početka i najdalje do danas, sa kaznama za završene dane
 const ned = {
@@ -192,6 +200,40 @@ for (const lose of [{ tajmaut: ['<b>'] }, { tajmaut: {} }, { tezina: { x: 75 } }
   assert.ok(!L.ispravnoStanje({ ...novo, ...lose }), JSON.stringify(lose));
 }
 assert.ok(L.STARI_JA.length > 4);
+
+// mini tenis: brojanje poena
+const T = require('./tenis.js');
+const r = (a, b) => { const x = T.rezultatGema(a, b); return x.pobednik || `${x.ti}:${x.pro}`; };
+assert.deepStrictEqual([r(0, 0), r(2, 1), r(3, 0), r(3, 3), r(4, 3), r(3, 4), r(4, 4), r(5, 3), r(4, 1), r(2, 4)], ['0:0', '30:15', '40:0', '40:40', 'AD:40', '40:AD', '40:40', 'ti', 'ti', 'pro']);
+
+// cela partija bez ekrana: ko stoji gubi, ko trči i cilja može da pobedi; gem se uvek završi
+let seme = 7;
+const kockica = () => { seme = (seme * 16807) % 2147483647; return (seme - 1) / 2147483646; };
+const odigraj = (bot) => {
+  const g = T.noviGem(0, kockica);
+  for (let i = 0; i < 60 * 600 && g.faza !== 'kraj'; i++) {
+    if (g.faza === 'servis') T.zamahni(g, 0, -900);
+    bot(g);
+    T.korakGema(g, 1 / 60);
+  }
+  assert.strictEqual(g.faza, 'kraj');
+  return T.rezultatGema(g.a, g.b).pobednik;
+};
+assert.strictEqual(odigraj(() => {}), 'pro');
+let zadnji = null;
+const vest = (g) => {
+  if (g.faza !== 'razmena' || g.u.ko !== 'pro') return;
+  g.ti.zeli = T.mestoDolaska(g.u);
+  if (g.u !== zadnji && g.u.T - g.t < 0.1) { zadnji = g.u; T.zamahni(g, kockica() < 0.5 ? -700 : 700, -900); }
+};
+assert.ok([1, 2, 3, 4, 5].some(() => odigraj(vest) === 'ti'));
+// predugačka loptica je aut: niko je ne vraća
+const aut = T.noviGem(0, kockica);
+Object.assign(aut, { faza: 'razmena', t: 0, razmena: 2, u: T.noviUdarac('ti', { x: 0, y: 0.2, z: 1 }, { x: 0, y: 24.5 }, 0.9) });
+while (aut.faza === 'razmena') T.korakGema(aut, 1 / 60);
+assert.deepStrictEqual([aut.razlog, aut.poslednji], ['aut', 'pro']);
+assert.ok(L.ispravnoStanje({ ...st, tenis: { dobijeni: 1, izgubljeni: 0, razmena: 9 } }));
+assert.ok(!L.ispravnoStanje({ ...st, tenis: { dobijeni: '<b>' } }));
 
 // oprema po nivoima i predlozi umesto skrola
 assert.ok(L.NIVOI.every((n) => n.oprema));
