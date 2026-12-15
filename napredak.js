@@ -62,8 +62,10 @@ const predlog = (prosli, cilj, ime, pocetna, datum) => {
   if (prosli.osecaj === 'bol') return p(zaokruzi(kg * 0.8), 'Prošli put je bolelo, zato 20% lakše. Ako opet zaboli, stani i javi se lekaru.');
   if ((Date.parse(datum) - Date.parse(prosli.datum)) / 864e5 > 21) return p(zaokruzi(kg * 0.9), 'Prošlo je više od 3 nedelje, kreni 10% lakše.');
   const novaMera = cilj.pon !== prosli.cilj.pon;
+  // Kod držanja se gleda vreme: plank od 60 s je prošao cilj od 20 s i kad je urađena serija manje.
   if (cilj.sek) {
-    return sveProslo && !novaMera ? p(kg, 'Sve je prošlo, probaj 5 s duže.', Math.min(minPon + 5, 90)) : p(kg, 'Ciljaj puno vreme.');
+    if (minPon < cilj.pon) return p(kg, 'Ciljaj puno vreme.');
+    return prosli.osecaj === 'tesko' ? p(kg, 'Prošlo je, ali teško. Isto vreme.', minPon) : p(kg, 'Sve je prošlo, probaj 5 s duže.', Math.min(minPon + 5, 90));
   }
   if (kg === 0) {
     if (!sveProslo || novaMera) return p(0, 'Ciljaj sva ponavljanja.');
@@ -75,8 +77,14 @@ const predlog = (prosli, cilj, ime, pocetna, datum) => {
     return minPon <= cilj.pon - 3 ? p(Math.max(0, kg - korak), 'Falilo je dosta ponavljanja, malo lakše.') : p(kg, 'Ista kilaža dok ne prođu sve serije.');
   }
   if (prosli.osecaj === 'tesko') return p(kg, 'Prošlo je, ali teško. Ponovi istu kilažu.');
-  if (prosli.osecaj === 'lako') return p(kg + 2 * korak, 'Bilo je lako, veći skok.');
-  return p(kg + korak, 'Sve serije su prošle, dodajemo malo.');
+  // Kreće od najteže serije koja je prošla cilj; mnogo ponavljanja preko cilja (45×15 kad je cilj 12) daje veći skok.
+  const vrh = Math.max(...prosli.sets.filter((s) => s[1] >= cilj.pon).map((s) => s[0]));
+  const ponNaVrhu = Math.min(...prosli.sets.filter((s) => s[0] === vrh).map((s) => s[1]));
+  const preko = ponNaVrhu >= cilj.pon + 3 ? zaokruzi((vrh * (30 + ponNaVrhu)) / (30 + cilj.pon)) : 0;
+  const lako = prosli.osecaj === 'lako';
+  const novo = Math.min(Math.max(vrh + (lako ? 2 : 1) * korak, preko), vrh + 3 * korak);
+  if (preko > vrh + (lako ? 2 : 1) * korak) return p(novo, 'Bilo je dosta ponavljanja preko cilja, veći skok.');
+  return p(novo, lako ? 'Bilo je lako, veći skok.' : 'Sve serije su prošle, dodajemo malo.');
 };
 
 const broj = (n) => String(n).replace('.', ',');

@@ -146,6 +146,12 @@ const nivoZa = (xp) => {
   return { ...NIVOI[i], i, sledeci: NIVOI[i + 1] || null };
 };
 
+// Mišići tvog tenisera (0–1) rastu sa svakim XP-om, ne samo na novom nivou: nivo plus deo puta do sledećeg.
+const snagaLika = (xp) => {
+  const n = nivoZa(xp);
+  return n.sledeci ? (n.i + (xp - n.xp) / (n.sledeci.xp - n.xp)) / (NIVOI.length - 1) : 1;
+};
+
 // Zbir svih kategorija ne može preko 24 h, a nijedna ispod nule.
 const dodajMinute = (dan, kat, delta) => {
   const ostalo = Object.entries(dan).reduce((n, [k, v]) => (k === kat ? n : n + v), 0);
@@ -177,6 +183,13 @@ const planStavke = (faze, danas, oznaka) => {
   });
   return { planOd, stavke };
 };
+
+// Nova verzija plana u već učitan plan: stare vežbe iz plana nestaju od `od`, nove kreću od `od`.
+// Faze ostaju poravnate sa prvim učitavanjem (planOd), urađeno ostaje u istoriji, ručno upisane vežbe se ne diraju.
+const zameniPlan = (training, faze, planOd, od, oznaka) => [
+  ...training.map((t) => (t.id.startsWith('plan-') && !(t.to <= od) ? { ...t, to: od } : t)),
+  ...planStavke(faze, planOd, oznaka).stavke.filter((t) => !(t.to <= od)).map((t) => (t.from < od ? { ...t, from: od } : t)),
+];
 
 const fazaZa = (faze, planOd, k) => {
   let kraj = planOd;
@@ -339,6 +352,7 @@ const ispravnoStanje = (s) => {
     brojevi(s.igra) &&
     Number.isFinite(s.rekord) &&
     (s.planOd === undefined || /^\d{4}-\d{2}-\d{2}$/.test(s.planOd)) &&
+    (s.planV === undefined || Number.isInteger(s.planV)) &&
     (s.pocetak === undefined || /^\d{4}-\d{2}-\d{2}$/.test(s.pocetak)) &&
     (s.aktivnosti === undefined || (Array.isArray(s.aktivnosti) && s.aktivnosti.length <= DODATNE_BOJE.length &&
       s.aktivnosti.every((a) => obj(a) && /^a-[a-z0-9]+$/.test(a.id) && typeof a.ime === 'string' && DODATNE_BOJE.includes(a.boja)))) &&
@@ -358,9 +372,9 @@ const ispravnoStanje = (s) => {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, snagaLika,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
-    planStavke, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
+    planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
   };
 }

@@ -107,7 +107,6 @@
   .puna .mreza { visibility: hidden; } /* crtu između brojeva crta teren: spušta se u traku mreže */
   #teren .pod { fill: var(--teren); }
   #teren .kreda { fill: none; stroke: var(--kreda); stroke-opacity: .88; stroke-width: 1.8; stroke-linejoin: round; }
-  #teren .t { stroke: var(--teren); }
   #lopta { fill: var(--loptica); }
   .kratka #teren { display: none; }
   .puna .rezultat { grid-area: 1 / 1; align-self: start; }
@@ -496,6 +495,7 @@ let S = ucitaj();
 const prviPut = !S.mec;
 const noviPocetak = !S.pocetak; // stari podaci: meč se vraća na nulu i kreće od ponedeljka
 const novaPravila = !S.skrolOd; // jednokratna poruka o novim pravilima
+let noviPlan = false; // dopuni je upravo učitala novu verziju plana.js
 dopuni(S);
 let tab = 'danas';
 let izabran = danasKljuc();
@@ -531,6 +531,13 @@ function dopuni(s) {
   const bezPravila = !s.skrolOd;
   s.skrolOd ??= danasKljuc(); // neupisan skrol se kažnjava od dana kad pravilo prvi put stigne
   s.training = bezListova(s.training, danasKljuc());
+  if (s.planOd && s.planV !== PLAN_VERZIJA) { // plan.js je izmenjen: nova verzija ulazi u već učitan plan
+    const danas = danasKljuc();
+    const radjenDanas = Object.keys(s.done[danas] || {}).some((id) => id.startsWith('plan-')); // današnji trening ostaje kakav je bio
+    s.training = zameniPlan(s.training, PLAN, s.planOd, radjenDanas ? pomeri(danas, 1) : danas, noviId());
+    s.planV = PLAN_VERZIJA;
+    noviPlan = true;
+  }
   if (!s.pocetak) { // meč od ponedeljka: na nulu, pa poeni samo od tog dana
     Object.assign(s, kreniOd(s, POCETAK));
     for (let k = POCETAK; k <= danasKljuc(); k = pomeri(k, 1)) { const p = poeniDana(k, s); s.mec = dodajPoene(s.mec, p.ti, p.pro); }
@@ -769,7 +776,7 @@ const posmatrac = new IntersectionObserver((e) => {
 const DUZ = 23.77, SIR = 10.97, POLA = DUZ / 2, KOR = 1.37, SERVIS = 6.4;
 const PR = { k: 11.4, a: 2, b: 5.8, y0: 196, vis: 2.9 }; // px po metru duž, pomak dubine, uveličana visina (kao kod tenisera)
 PR.x0 = 180 - POLA * PR.k - (SIR + 0.914) * PR.a; // dalji stub mreže tačno ispod crte između brojeva
-const SKALA = 1; // teniser je 62 px: krupniji nego u stvarnosti, da se vidi
+const SKALA = 1.3; // teniser je oko 75 px: krupniji nego u stvarnosti, da se vide lice i oprema
 const IGRACI = { ti: { x: -0.95, d: 4.9, m: 1 }, pro: { x: DUZ + 0.95, d: 6.1, m: -1 } }; // m: na koju stranu gleda
 const tacka = (x, d, z = 0) => [PR.x0 + x * PR.k + d * PR.a, PR.y0 - d * PR.b - z * PR.k * PR.vis];
 const tt = (x, d, z) => tacka(x, d, z).map((n) => +n.toFixed(1)).join(' ');
@@ -777,36 +784,15 @@ const pomak = ([x, y]) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 // tačka na teniseru (njegove jedinice, gleda nadesno, stopala u 0 0) → metri na terenu
 const uSvet = (ko, fx, fy) => { const p = IGRACI[ko]; return [p.x + (p.m * fx * SKALA) / PR.k, p.d, (-fy * SKALA) / (PR.k * PR.vis)]; };
 const RUKA = [9, -30]; // lopta u ruci kojom se izbacuje
-let nivoTerena = -1;
+let likNaTerenu = ''; // nivo i mišići koji su trenutno nacrtani, da se teniser ne crta ponovo bez potrebe
 
-// Piktogram tenisera iz profila; oprema se dodaje kako rastu nivoi (NIVOI[i].oprema), ništa ne liči na stvarnu osobu.
-function teniser(nivo, avatar = false) {
-  const ima = (i) => nivo >= i;
-  return `<g class="telo" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    ${ima(7) ? '<rect x="-12.5" y="-45" width="7.5" height="16" rx="2.5" stroke-width="2" transform="rotate(-10 -8.7 -37)" style="fill: var(--teren)"/><path d="M-10 -45.5 L-11.6 -52" stroke-width="2"/>' : ''}
-    <path d="M-2 -24 L-5.5 -12.5 L-10 0 M-2 -24 L4 -12.5 L7 0" stroke-width="6.5"/>
-    ${ima(4) ? '<path d="M4.6 0 H11.6 M-13 0 H-7.6" stroke-width="5"/>' : ''}
-    <path d="M0 -42 L-2 -24" stroke-width="10"/>
-    ${ima(3) ? '<path class="t" d="M-5.6 -33.4 L3.6 -32.4" stroke-width="2" stroke-linecap="butt"/>' : ''}
-    ${ima(8) ? '<circle cx="-6.8" cy="-23.5" r="2.6" stroke="none" style="fill: var(--loptica)"/>' : ''}
-    <circle cx="3" cy="-52" r="6" fill="currentColor" stroke="none"/>
-    ${ima(5) ? '<path d="M8 -54.6 L14.2 -53.7" stroke-width="2.6"/><path class="t" d="M-2.6 -53.6 L8.4 -54.4" stroke-width="1.3"/>'
-      : ima(1) ? '<path class="t" d="M-3.1 -54.2 L9.1 -55.4" stroke-width="2.2"/><path d="M-3 -54.5 L-7 -51.4 M-3 -54.5 L-6.2 -49.6" stroke-width="1.4"/>' : ''}
-    ${ima(6) ? '<path class="t" d="M5.4 -52.3 H9.3" stroke-width="2.2"/>' : ''}
-    <g transform="translate(-1 -40)"><g class="reket">
-      <path d="M0 0 L-6 13" stroke-width="5"/>
-      ${ima(2) ? '<path d="M-3.9 8.6 L-5.3 11.7" stroke-width="8.2" stroke-linecap="butt"/>' : ''}
-      <path d="M-6 13 L-8.6 18.6" stroke-width="2.2"/>
-      <g transform="rotate(25 -11.5 25)"><ellipse cx="-11.5" cy="25" rx="4.6" ry="7" stroke-width="2"/>
-        <path d="M-13.5 19 V31 M-9.5 19 V31 M-15.4 22.5 H-7.6 M-15.4 27.5 H-7.6" stroke-width=".7" opacity=".7"/></g>
-    </g></g>
-    <g transform="translate(2 -41)"><g class="baca"><path d="M0 0 L7 11" stroke-width="5"/></g></g>
-    ${avatar && ima(9) ? '<path d="M16.5 -19 H25.5 V-15 A4.5 4.5 0 0 1 16.5 -15 Z M16.5 -17.5 H14 V-15.5 A2.6 2.6 0 0 0 17 -13 M25.5 -17.5 H28 V-15.5 A2.6 2.6 0 0 1 25 -13 M21 -10.5 V-4.5" stroke-width="1.6"/><path d="M17.5 -4 H24.5 V-1.2 H17.5 Z" fill="currentColor" stroke-width="1.2"/>' : ''}
-  </g>`;
-}
+// Teniseri na terenu su iz lik.js (isti kostur: .telo, .reket, .baca). Mišići rastu sa XP-om, ne samo sa nivoom.
+const snagaSada = () => snagaLika(ukupnoXp(S));
+const teniserTi = () => teniserBocno(nivoZa(ukupnoXp(S)).i, { misici: snagaSada() });
+const kljucLika = () => `${nivoZa(ukupnoXp(S)).i}:${Math.round(snagaSada() * 90)}`; // 90 koraka: lik se precrta otprilike svakih nekoliko kvačica
 
 // Karijera i novi nivo: detaljan teniser u bojama (lik.js); `novo` zasija opremu koja je upravo stigla.
-const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo })}</div>`;
+const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada() })}</div>`;
 
 function terenSvg() {
   const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
@@ -821,14 +807,14 @@ function terenSvg() {
   const [d1, d2, h] = [-0.914, SIR + 0.914, 1.07];
   const traka = `M${tt(POLA, d1, h)}Q${tt(POLA, SIR / 2, 0.758)} ${tt(POLA, d2, h)}`;
   const mreza = `M${tt(POLA, d2)}L${tt(POLA, d1)}L${traka.slice(1)}Z`;
-  const igrac = (ko, nivo) => {
+  const igrac = (ko, crtez) => {
     const p = IGRACI[ko];
     const [x, y] = tacka(p.x, p.d);
-    return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${p.m * SKALA} ${SKALA})"${ko === 'pro' ? ' opacity=".5"' : ''}>${teniser(nivo)}</g>`;
+    return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${p.m * SKALA} ${SKALA})">${crtez}</g>`;
   };
   const [rx, rd, rz] = uSvet('ti', ...RUKA);
-  nivoTerena = nivoZa(ukupnoXp(S)).i;
-  return `<svg id="teren" viewBox="0 0 360 206" aria-hidden="true">
+  likNaTerenu = kljucLika();
+  return `<svg id="teren" viewBox="0 0 360 206" aria-hidden="true">${LIK_TEREN_STIL}
     <defs><pattern id="mrezica" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H3M0 0V3" stroke="#08111f" stroke-opacity=".55" stroke-width=".7"/></pattern></defs>
     <path class="pod" d="${put([0, 0], [DUZ, 0], [DUZ, SIR], [0, SIR])}Z"/>
     <path class="kreda" d="${linije}"/>
@@ -837,7 +823,7 @@ function terenSvg() {
     <path d="${mreza}" fill="#08111f" fill-opacity=".3"/><path d="${mreza}" fill="url(#mrezica)"/>
     <path d="M${tt(POLA, d1)}L${tt(POLA, d1, h)}M${tt(POLA, d2)}L${tt(POLA, d2, h)}" stroke="#08111f" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
     <path d="${traka}M180 0V${tt(POLA, d2, h).split(' ')[1]}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-    ${igrac('pro', 0)}${igrac('ti', nivoTerena)}
+    ${igrac('pro', stariJaBocno())}${igrac('ti', teniserTi())}
     <circle id="lopta" r="3" style="transform: ${pomak(tacka(rx, rd, rz))}"/>
   </svg>`;
 }
@@ -860,7 +846,14 @@ function igrajPoen() {
   const ko = naCekanju;
   naCekanju = null;
   igraSe = true;
-  servis(ko).onfinish = () => { igraSe = false; igrajPoen(); };
+  servis(ko).onfinish = () => { igraSe = false; osveziLikNaTerenu(); igrajPoen(); };
+}
+
+// Nova oprema ili jači mišići i na terenu; nikad usred poena, da se servis ne prekine (stiže čim se poen odigra).
+function osveziLikNaTerenu() {
+  if (igraSe || kljucLika() === likNaTerenu) return;
+  likNaTerenu = kljucLika();
+  $('igrac-ti').innerHTML = teniserTi();
 }
 
 function servis(ko) {
@@ -1163,8 +1156,7 @@ function crtaj() {
   const fokus = document.activeElement?.id;
   $('tabla').className = tab === 'danas' ? 'puna' : 'kratka';
   $('semafor').innerHTML = tabla();
-  const ni = nivoZa(ukupnoXp(S)).i;
-  if (ni !== nivoTerena) { nivoTerena = ni; $('igrac-ti').innerHTML = teniser(ni); } // nova oprema i na terenu
+  osveziLikNaTerenu();
   $('mini').innerHTML = `<span>Ti</span><b class="broj" data-rez="ti"><span>${prikaz.ti}</span></b><i></i><b class="broj" data-rez="pro"><span>${prikaz.pro}</span></b><span>Stari ja</span>`;
   $('prikaz').innerHTML = PRIKAZI[tab]();
   $('sociva').style.setProperty('--i', TABOVI.findIndex(([id]) => id === tab));
@@ -1781,6 +1773,7 @@ const AKCIJE = {
     const { planOd, stavke } = planStavke(PLAN, danas, noviId());
     S.training.push(...stavke);
     S.planOd = planOd;
+    S.planV = PLAN_VERZIJA;
     izabran = danas; // pa na prvi dan sa treningom
     while (!stavkeDana(izabran).training.length) izabran = pomeri(izabran, 1);
     osvezi();
@@ -2017,6 +2010,8 @@ if (prviPut || noviPocetak) {
     ${pravila()}
     <p class="sivo">Uveče na strani Danas otvori „Kraj dana“: skrol, san i uspeh u tri koraka. Težina se upisuje na strani Trening.</p>
     <div class="red"><button class="glavno" data-akcija="zatvori">Razumem</button></div>`);
+} else if (noviPlan) {
+  poruka('Plan treninga je prepravljen po tvojim serijama. Petak je sada leđa i ramena.');
 }
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'kraj-dana') otvoriKrajDana(); });
 if (new URLSearchParams(location.search).has('kraj')) {
