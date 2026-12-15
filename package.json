@@ -1,0 +1,10 @@
+{
+  "name": "gem-po-gem",
+  "private": true,
+  "description": "Aplikacija je obična strana bez build koraka; paketi su samo za podsetnik u api/.",
+  "dependencies": {
+    "@vercel/blob": "2.9.0",
+    "@vercel/schedules": "0.0.4",
+    "web-push": "4.0.0"
+  }
+}

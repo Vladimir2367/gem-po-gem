@@ -55,6 +55,19 @@ assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2026-12-27'), PLAN[0]);
 assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2026-12-28'), PLAN[1]);
 assert.strictEqual(L.fazaZa(PLAN, p.planOd, '2027-03-01'), PLAN[2]);
 assert.ok(L.ispravnoStanje({ ...st, planOd: p.planOd, training: p.stavke }));
+// listovi su izbačeni: nema ih u planu, a već učitani nestaju od danas (istorija ostaje), svoje vežbe se ne diraju
+for (const f of PLAN) for (const dan of Object.values(f.dani)) assert.ok(!dan.some((t) => /^Listovi/.test(t)));
+const stari = [
+  { id: 'plan-x-0-1-3', text: 'Listovi 3×15', day: 1, from: '2026-12-14', to: '2026-12-28' },
+  { id: 'plan-x-1-1-3', text: 'Listovi 4×12', day: 1, from: '2026-12-28' },
+  { id: 'plan-x-0-1-0', text: 'Čučanj 3×8 (50–60 kg)', day: 1, from: '2026-12-14' },
+  { id: 'moj1', text: 'Listovi na stepeniku', day: 1, from: '2026-12-14' },
+];
+const bez = L.bezListova(stari, '2026-12-15');
+assert.deepStrictEqual(bez.map((t) => t.to), ['2026-12-15', '2026-12-15', undefined, undefined]);
+assert.deepStrictEqual(L.vidljive(bez, '2026-12-22').map((t) => t.id), ['plan-x-0-1-0', 'moj1']);
+assert.strictEqual(L.vidljive(bez, '2026-12-15', { 'plan-x-0-1-3': 'x' }).length, 3); // urađeno danas ostaje vidljivo
+assert.deepStrictEqual(L.bezListova(bez, '2026-12-20'), bez); // ponovno pokretanje ništa ne menja
 
 // vežbe: svaka iz plana ima uputstvo i svaka zamena postoji
 const V = require('./vezbe.js');
@@ -231,21 +244,40 @@ T.novDodir(brz, 150, 700, 5);
 T.pomeriReket(brz, 230, 300, 5.001);
 T.korakGema(brz, 1 / 60);
 assert.strictEqual(brz.faza, 'razmena');
-// kuda povučeš reket, na tu stranu terena ide loptica
-const udarac = (odX, doX) => {
+// kuda zamahneš reketom, na tu stranu terena ide loptica; brži zamah = brža loptica
+// reket ide od (odX, 700) do visine loptice za `traje` sekundi, korak po korak kao prst
+const zamahni = (odX, doX, traje = 0.03) => {
   const g = T.noviGem(0, kockica, EKRAN);
   g.cekanje = 0;
   T.pomeriReket(g, odX, 700, 0);
   T.korakGema(g, 1 / 60);
-  T.pomeriReket(g, doX, P(0, T.G_MOJA, 2.6)[1], 0.03);
-  T.korakGema(g, 1 / 60);
+  const doY = P(0, T.G_MOJA, 2.6)[1];
+  const koraka = Math.max(1, Math.round(traje * 60));
+  for (let i = 1; i <= koraka && g.faza === 'servis'; i++) {
+    const k = i / koraka;
+    T.pomeriReket(g, odX + (doX - odX) * k, 700 + (doY - 700) * k, (traje * i) / koraka);
+    T.korakGema(g, 1 / 60);
+  }
   assert.strictEqual(g.faza, 'razmena');
-  return g.u.cilj.x;
+  return g.u;
 };
+const udarac = (odX, doX, traje) => zamahni(odX, doX, traje).cilj.x;
 assert.ok(udarac(150, 220) > 1, 'udesno');
 assert.ok(udarac(220, 150) < -1, 'ulevo');
-assert.ok(udarac(330, 345) > 0, 'i sa desne ivice, povlačenje udesno šalje udesno');
+assert.ok(udarac(330, 345) > 0, 'i sa desne ivice, zamah udesno šalje udesno');
 assert.ok(Math.abs(udarac(188, 188)) < 1.5, 'pravo nagore ide ka sredini');
+// preciznost: blago koso ide blago u stranu, jako koso šire; ugao odlučuje, ne brzina
+const blago = udarac(178, 198, 0.08);
+const koso = udarac(140, 236, 0.08);
+assert.ok(blago > 0 && blago < koso, `blago ${blago} < koso ${koso}`);
+assert.ok(Math.abs(udarac(178, 198, 0.03) - blago) < 1, 'isti ugao, drugačija brzina: ista strana');
+// jačina se oseti: brz zamah je mnogo brža loptica od laganog
+const lagan = zamahni(188, 188, 0.25);
+const jak = zamahni(188, 188, 0.025);
+assert.ok(jak.T < lagan.T - 0.4, `jak ${jak.T} lagan ${lagan.T}`);
+assert.ok(jak.snaga > 0.9 && lagan.snaga < 0.2);
+// zamah skoro vodoravno ide u aut
+assert.ok(Math.abs(udarac(100, 300, 0.05)) > 4.115, 'preširoko je aut');
 // cela partija: reket u uglu gubi, ko prati lopticu i zamahne može da pobedi; gem se uvek završi
 const odigraj = (bot) => {
   const g = T.noviGem(0, kockica, EKRAN);
@@ -277,9 +309,38 @@ assert.ok(!L.ispravnoStanje({ ...st, tenis: { dobijeni: '<b>' } }));
 // oprema po nivoima i predlozi umesto skrola
 assert.ok(L.NIVOI.every((n) => n.oprema));
 assert.strictEqual(new Set(L.PREDLOZI).size, L.PREDLOZI.length); // bez duplikata
+assert.ok(L.PREDLOZI.length >= 70 && L.PORUKE.length >= 40);
+assert.strictEqual(new Set(L.PORUKE).size, L.PORUKE.length);
+// poruka traje bar 5 s, duža rečenica duže, ali nikad preko 9 s
+assert.strictEqual(L.trajePoruka('Kratko.'), 5000);
+assert.ok(L.trajePoruka('x'.repeat(80)) > 5000 && L.trajePoruka('x'.repeat(500)) === 9000);
 assert.deepStrictEqual(L.izborPredloga([], 0), L.PREDLOZI.slice(0, 3));
 assert.ok(!L.izborPredloga([L.PREDLOZI[1]], 0).includes(L.PREDLOZI[1])); // već dodat se ne nudi
 assert.deepStrictEqual(L.izborPredloga([], L.PREDLOZI.length - 1), [L.PREDLOZI.at(-1), L.PREDLOZI[0], L.PREDLOZI[1]]); // prelazi preko kraja
 assert.strictEqual(L.izborPredloga(L.PREDLOZI.slice(1), 5).length, 1); // ostao samo jedan slobodan
 
-console.log('Sve provere prolaze.');
+// teniser u Karijeri: svaki nivo dodaje svoju opremu u svojoj boji, viši nivoi se ne vide ranije
+const { lik, predmet, BOJE_OPREME: B } = require('./lik.js');
+assert.strictEqual(B.length, L.NIVOI.length);
+for (let i = 0; i < 10; i++) {
+  const s = lik(i);
+  assert.ok(s.startsWith('<svg') && predmet(i).includes('<svg'));
+  for (const j of [2, 3, 4, 5, 6, 7, 9]) assert.strictEqual(s.includes(B[j]), j <= i, `${i}/${j}`);
+  assert.strictEqual(s.includes(B[1]), i >= 1 && i < 5); // traku zamenjuje kačket
+}
+assert.ok(lik(3, { novo: 3 }).includes('class="lik-novo"') && !lik(3).includes('class="lik-novo"'));
+
+// podsetnik: server prima samo pravu pretplatu poznatog servisa za obaveštenja
+import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
+  const kljucevi = { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) };
+  const dobra = { endpoint: 'https://web.push.apple.com/QGx2abc', keys: kljucevi, visak: '<b>' };
+  assert.deepStrictEqual(proveriPretplatu(dobra), { endpoint: dobra.endpoint, keys: kljucevi });
+  assert.ok(proveriPretplatu({ ...dobra, endpoint: 'https://fcm.googleapis.com/fcm/send/x' }));
+  for (const losa of [null, {}, { ...dobra, endpoint: 'https://zlo.com/x' }, { ...dobra, endpoint: 'http://web.push.apple.com/x' },
+    { ...dobra, endpoint: 'https://web.push.apple.com.zlo.com/x' }, { ...dobra, keys: { ...kljucevi, auth: '<script>' } },
+    { ...dobra, keys: { p256dh: 'B' } }, { ...dobra, endpoint: `https://web.push.apple.com/${'x'.repeat(1000)}` }]) {
+    assert.strictEqual(proveriPretplatu(losa), null, JSON.stringify(losa)?.slice(0, 80));
+  }
+  assert.ok(porukaZaDan(new Date('2026-12-15T21:15:00Z')).tekst.length > 10);
+  console.log('Sve provere prolaze.');
+}).catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/salji.mjs": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "podsetnik": {
+      "schedule": "15 22 * * *",
+      "timezone": "Europe/Belgrade",
+      "function": "api/salji"
+    }
+  }
+}

@@ -47,6 +47,12 @@ const PREDLOZI = [
   '30 trbušnjaka', 'Masiraj vrat i ramena', 'Nacrtaj nešto što vidiš', 'Zalij cveće', 'Pusti album i samo slušaj',
   '50 udaraca loptom o zid', 'Istezanje 5 minuta', 'Napiši 5 rečenica u dnevnik', 'Složi garderobu', 'Spremi torbu za sutra',
   '15 iskoraka po nozi', 'Minut na jednoj nozi', '30 bekhenda u prazno', 'Očisti patike', '15 minuta posla koji odlažeš',
+  'Sedi uz zid 45 sekundi', 'Istuširaj se', 'Ponovi gradivo od juče', 'Usisaj sobu', 'Idi peške do prodavnice',
+  'Vis na šipki 30 sekundi', 'Pojedi nešto sa proteinom', 'Pročitaj jedan članak do kraja', 'Operi veš', 'Prošetaj bez slušalica',
+  'Boks u prazno 2 minuta', 'Pripremi užinu za sutra', 'Skiciraj jedan dizajn duksa', 'Obriši prašinu', 'Pogledaj nebo 3 minuta',
+  '40 skokova u mestu', 'Istegni kukove 3 minuta', 'Pročitaj stranu na engleskom', 'Odnesi nešto što ne koristiš', 'Porazgovaraj sa ukućanima',
+  '5 sporih zgibova', 'Legni na pod i diši 2 minuta', 'Isplaniraj sutrašnji trening', 'Zameni posteljinu', 'Uradi nešto lepo za nekog',
+  'Čučanj u mestu 60 sekundi', 'Pojedi obrok bez ekrana', 'Zapiši šta te muči', 'Pripremi odeću za sutra', 'Odšetaj do kraja ulice i nazad',
 ];
 
 // n predloga od mesta `krug`, bez onih koji su već na listi; isti krug daje iste predloge (ne skaču pri svakom crtanju).
@@ -71,7 +77,43 @@ const PORUKE = [
   'Svaka kvačica je glas za novog tebe.',
   'Stari ja bi odložio. Ti nisi.',
   'Ovako izgleda neko ko drži reč.',
+  'Ko radi, ne boji se gladi.',
+  'Polako se daleko stiže.',
+  'Gvožđe se kuje dok je vruće.',
+  'Vežba čini majstora.',
+  'Svaki početak je težak. Ovaj je iza tebe.',
+  // teniski
+  'Poen po poen. Gem po gem.',
+  'Čist forhend. Stari ja nije ni krenuo.',
+  'Brejk! Uzeo si mu servis.',
+  'Još jedan poen u tvojoj koloni.',
+  'Stari ja gleda sa klupe.',
+  'Ne gledaj semafor. Igraj sledeći poen.',
+  'Jedan poen ne dobija meč. Sto poena da.',
+  'Loptica je okrznula mrežu i prošla. Tvoj poen.',
+  'Stari ja traži tajm-aut.',
+  'Pogođena linija.',
+  'Dobar servis. Sad drži ritam.',
+  // navika i ko postaješ
+  'Nije motivacija. Navika je.',
+  'Danas si glasao za sebe.',
+  'Lakše je nastaviti nego početi ispočetka.',
+  'Uradio si ono što si rekao. To je retko.',
+  'Niko ne gleda, a ti ipak radiš.',
+  'Mali poeni prave veliki rezultat.',
+  'Fokus. Sledeća stavka.',
+  'Skrol nikad nije doneo poen.',
+  'Dok drugi skroluju, ti igraš.',
+  'Prst na kvačici, ne na ekranu.',
+  'Umor prolazi. Kvačica ostaje.',
+  'Sutrašnji ti će ti zahvaliti.',
+  'Pola posla je bilo da kreneš.',
+  'Bolje jedna urađena nego deset planiranih.',
+  'Telefon je izgubio ovaj poen.',
+  'Ritam je tvoj. Ne puštaj ga.',
 ];
+
+const trajePoruka = (tekst) => Math.min(9000, 5000 + Math.max(0, tekst.length - 30) * 70);
 
 const dva = (n) => String(n).padStart(2, '0');
 const kljuc = (d) => `${d.getFullYear()}-${dva(d.getMonth() + 1)}-${dva(d.getDate())}`;
@@ -117,6 +159,11 @@ const trajanje = (min) => {
   if (!h) return `${m} min`;
   return m ? `${h} h ${m} min` : `${h} h`;
 };
+
+// Listovi su izbačeni iz plana (2026-12-15): već učitane vežbe iz plana nestaju od danas, urađene ostaju u istoriji.
+// Dira samo vežbe iz plana (id plan-…), ne one koje je korisnik sam upisao.
+const bezListova = (training, danas) => training.map((t) =>
+  (t.id.startsWith('plan-') && /^Listovi/.test(t.text) && !(t.to <= danas) ? { ...t, to: danas } : t));
 
 // Faze se smenjuju same, preko from/to datuma vežbi. Nedelje se broje od prvog ponedeljka.
 const planStavke = (faze, danas, oznaka) => {
@@ -311,9 +358,9 @@ const ispravnoStanje = (s) => {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
-    planStavke, fazaZa, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
+    planStavke, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
   };
 }

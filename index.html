@@ -61,6 +61,7 @@
   button, label, input, summary, .tocak { touch-action: manipulation; }
   ::selection { background: var(--loptica); color: #141a06; }
   :focus-visible { outline: 2px solid var(--loptica); outline-offset: 2px; }
+  [tabindex="-1"]:focus { outline: none; } /* naslov prozora dobija fokus samo zbog čitača ekrana */
   .sprajt { position: absolute; width: 0; height: 0; overflow: hidden; }
   .ik { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .ik.mala { width: 14px; height: 14px; }
@@ -299,10 +300,14 @@
   .zapis p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .karijera { text-align: center; padding-top: 26px; }
   .znak { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--kreda); display: grid; place-items: center; flex: none; font: 800 1rem/1 var(--naslovi); letter-spacing: .02em; }
-  .avatar { display: block; width: 140px; height: 140px; margin: 0 auto 14px; border-radius: 50%; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); overflow: hidden; color: var(--kreda); }
-  .avatar .t { stroke: var(--teren); }
+  .avatar { width: 208px; height: 208px; margin: 0 auto 14px; border-radius: 50%; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); overflow: hidden; }
+  .avatar .lik { display: block; width: 100%; height: 100%; }
+  dialog .avatar { width: 180px; height: 180px; }
+  .znak .lik-predmet { width: 30px; height: 30px; }
+  .znak.zakljucan .lik-predmet { opacity: .4; filter: grayscale(1); }
+  .oprema-red { display: inline-flex; align-items: center; gap: 8px; }
+  .oprema-red .lik-predmet { width: 34px; height: 34px; flex: none; }
   .znak.zakljucan { border-color: var(--tiho); color: var(--tekst2); }
-  .znak.zakljucan .ik { width: 18px; height: 18px; }
   .staza.xp { max-width: 280px; margin: 16px auto 4px; }
   .staza.xp::before { background: rgb(244 246 242 / .2); }
   .tabelica li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--tiho); }
@@ -424,7 +429,6 @@
   <symbol id="i-start" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
   <symbol id="i-telefon" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
-  <symbol id="i-katanac" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
   <symbol id="i-video" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6v6.8l5.6-3.4z"/></symbol>
   <symbol id="i-kvacica" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-mesec" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
@@ -456,6 +460,7 @@
 <script src="zzfx.js"></script>
 <script src="izvestaj.js"></script>
 <script src="tenis.js"></script>
+<script src="lik.js"></script>
 <script>
 'use strict';
 const SKLADISTE = 'nivo-v1';
@@ -475,10 +480,8 @@ const danasKljuc = () => kljuc(new Date());
 const kratko = (k) => { const [, m, d] = k.split('-'); return `${+d}.${+m}.`; };
 const ik = (id, kl = '') => `<svg class="ik ${kl}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const znakBroj = (n) => (n < 0 ? `−${-n}` : `+${n}`);
-const inicijali = (ime) => ime.split(' ').filter((r) => r[0] === r[0].toUpperCase()).map((r) => r[0]).join('').slice(0, 2);
-const znak = (l, kl = '') => (kl === 'zakljucan'
-  ? `<span class="znak zakljucan">${ik('katanac')}</span>`
-  : `<span class="znak ${kl}" aria-hidden="true">${inicijali(l.ime)}</span>`);
+// znak nivoa: oprema tog nivoa (lik.js), u boji kad je osvojena, siva dok čeka
+const znak = (i, otkljucan) => `<span class="znak${otkljucan ? '' : ' zakljucan'}" aria-hidden="true">${predmet(i)}</span>`;
 const PEHAR = `<svg class="pehar" viewBox="0 0 120 120" aria-hidden="true">
   <path pathLength="1" d="M38 16h44v28a22 22 0 0 1-44 0z"/>
   <path pathLength="1" d="M38 26H24v5a16 16 0 0 0 17 16"/>
@@ -527,6 +530,7 @@ function dopuni(s) {
   s.kazne ??= {};
   const bezPravila = !s.skrolOd;
   s.skrolOd ??= danasKljuc(); // neupisan skrol se kažnjava od dana kad pravilo prvi put stigne
+  s.training = bezListova(s.training, danasKljuc());
   if (!s.pocetak) { // meč od ponedeljka: na nulu, pa poeni samo od tog dana
     Object.assign(s, kreniOd(s, POCETAK));
     for (let k = POCETAK; k <= danasKljuc(); k = pomeri(k, 1)) { const p = poeniDana(k, s); s.mec = dodajPoene(s.mec, p.ti, p.pro); }
@@ -801,7 +805,8 @@ function teniser(nivo, avatar = false) {
   </g>`;
 }
 
-const avatar = (n) => `<svg class="avatar" viewBox="-44 -76 88 88" aria-hidden="true"><path d="M-40 0.5 H40" stroke="currentColor" stroke-opacity=".6" stroke-width="1.6"/>${teniser(n.i, true)}</svg>`;
+// Karijera i novi nivo: detaljan teniser u bojama (lik.js); `novo` zasija opremu koja je upravo stigla.
+const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo })}</div>`;
 
 function terenSvg() {
   const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
@@ -1127,7 +1132,7 @@ const PRIKAZI = {
         ${avatar(n)}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
         <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}</p>
-        <p>${n.sledeci ? `Sledeća oprema: <b>${n.sledeci.oprema}</b>` : 'Tvoj teniser ima svu opremu.'}</p></section>
+        <p>${n.sledeci ? `<span class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></span>` : 'Tvoj teniser ima svu opremu.'}</p></section>
       ${poziv('izvestaj', 'izvestaj', 'Izveštaj nedelje', 'kao posle meča')}
       <section class="deo"><h2>Turniri <small>${pobede} ${pobede % 10 === 1 && pobede % 100 !== 11 ? 'pehar' : 'pehara'}</small></h2>
         <ul class="tabelica">
@@ -1137,11 +1142,12 @@ const PRIKAZI = {
       ${deoTenisa()}
       <section class="deo"><h2>Pravila meča</h2>${pravila()}</section>
       <section class="deo"><h2>Put</h2><ul class="tabelica">${NIVOI.map((l, i) => `
-        <li>${znak(l, i <= n.i ? '' : 'zakljucan')}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
+        <li>${znak(i, i <= n.i)}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
         </section>
       <section class="deo"><h2>Zvuk</h2>
         <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
         <div class="red"><button id="zvuk-dugme" data-akcija="zvuk">${zvuk ? 'Isključi zvuk' : 'Uključi zvuk'}</button></div></section>
+      ${deoPodsetnika()}
       <section class="deo"><h2>Kopija podataka</h2>
         <p class="sivo">Sve je sačuvano samo u ovom pregledaču. Povremeno sačuvaj kopiju.</p>
         <div class="red"><button class="raste glavno" data-akcija="izvoz">Sačuvaj kopiju</button><button class="raste" data-akcija="uvoz">Vrati kopiju</button></div>
@@ -1207,13 +1213,109 @@ function zvukServisa(ko, traje) {
   } catch {}
 }
 
+// ---------- podsetnik u 22:15–22:30: obaveštenje šalje server (api/), aplikacija samo prijavi telefon ----------
+const PODSETNIK = 'gem-podsetnik'; // van S, kao zvuk: dan kad je telefon poslednji put javljen serveru
+const iPhone = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mozePodsetnik = () => location.protocol === 'https:' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const bajtovi = (b64) => Uint8Array.from(atob(b64.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const saRokom = (obecanje, ms) => Promise.race([obecanje, new Promise((_, ne) => setTimeout(() => ne(new Error('Aplikacija još nije spremna za obaveštenja. Zatvori je i otvori ponovo.')), ms))]);
+let podsetnikRadi = false; // dok se telefon prijavljuje, dugmad čekaju
+
+function deoPodsetnika() {
+  const ugaseno = podsetnikRadi ? 'disabled' : '';
+  let opis = 'Ovaj pregledač ne prima obaveštenja.';
+  let dugmad = '';
+  if (!mozePodsetnik()) {
+    if (iPhone) opis = 'Na iPhone-u obaveštenja stižu samo kad Gem po gem otvoriš sa početnog ekrana: Safari, Deli, „Dodaj na početni ekran“, pa otvori tu ikonicu.';
+  } else if (Notification.permission === 'denied') {
+    opis = 'Obaveštenja su zabranjena. Uključi ih u podešavanjima telefona: Obaveštenja, Gem po gem.';
+  } else if (localStorage.getItem(PODSETNIK)) {
+    opis = 'Uključen. Stiže svako veče između 22:15 i 22:30, a dodir otvara Kraj dana.';
+    dugmad = `<button class="raste" data-akcija="podsetnik" data-v="proba" ${ugaseno}>Pošalji probu</button><button class="raste" data-akcija="podsetnik" data-v="iskljuci" ${ugaseno}>Isključi</button>`;
+  } else {
+    opis = 'Svako veče između 22:15 i 22:30 obaveštenje od Gem po gem: skrol, san i uspeh, pa telefon na stranu.';
+    dugmad = `<button class="raste glavno" data-akcija="podsetnik" data-v="ukljuci" ${ugaseno}>Uključi podsetnik</button>`;
+  }
+  return `<section class="deo"><h2>Podsetnik <small>uveče</small></h2><p class="sivo">${opis}</p>${dugmad ? `<div class="red">${dugmad}</div>` : ''}</section>`;
+}
+
+async function javiServeru(akcija, pretplata) {
+  const r = await fetch('/api/podsetnik', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ akcija, pretplata }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).greska || 'Server nije odgovorio. Probaj ponovo.');
+}
+
+async function podesiPodsetnik(akcija) {
+  if (podsetnikRadi) return;
+  // iPhone pita za dozvolu samo ako se pita odmah na dodir, pre bilo čega drugog
+  const dozvola = akcija === 'ukljuci' ? Notification.requestPermission() : null;
+  podsetnikRadi = true;
+  crtaj();
+  try {
+    if (dozvola && (await dozvola) !== 'granted') throw new Error('Bez dozvole za obaveštenja podsetnik ne može da stigne.');
+    const reg = await saRokom(navigator.serviceWorker.ready, 8000);
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub && akcija === 'ukljuci') {
+      const r = await fetch('/api/podsetnik', { cache: 'no-store' });
+      const { javni, greska } = await r.json().catch(() => ({}));
+      if (!javni) throw new Error(greska || 'Server nije odgovorio. Probaj ponovo.');
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bajtovi(javni) });
+    }
+    if (!sub) {
+      localStorage.removeItem(PODSETNIK);
+      throw new Error('Telefon više nije prijavljen. Uključi podsetnik ponovo.');
+    }
+    await javiServeru(akcija, sub.toJSON());
+    if (akcija === 'iskljuci') {
+      await sub.unsubscribe();
+      localStorage.removeItem(PODSETNIK);
+      poruka('Podsetnik je isključen.');
+    } else {
+      localStorage.setItem(PODSETNIK, danasKljuc());
+      poruka(akcija === 'proba' ? 'Proba je poslata. Stiže za par sekundi.' : 'Podsetnik je uključen. Za par sekundi stiže i potvrda.');
+    }
+  } catch (e) {
+    poruka(e.message);
+  }
+  podsetnikRadi = false;
+  crtaj();
+}
+
+// Jednom dnevno, tiho: server opet dobije pretplatu (ako ju je telefon promenio ili je obrisana).
+async function osveziPodsetnik() {
+  const dan = localStorage.getItem(PODSETNIK);
+  if (!dan || dan === danasKljuc() || !mozePodsetnik() || Notification.permission !== 'granted') return;
+  try {
+    const reg = await saRokom(navigator.serviceWorker.ready, 8000);
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      localStorage.removeItem(PODSETNIK);
+      if (tab === 'nivo') crtaj();
+      return;
+    }
+    await javiServeru('osvezi', sub.toJSON());
+    localStorage.setItem(PODSETNIK, danasKljuc());
+  } catch { /* bez interneta: pokušava se pri sledećem otvaranju */ }
+}
+
+// Dodir na obaveštenje: odmah „Kraj dana“. Posle ponoći je to dan koji se upravo završio.
+function otvoriKrajDana() {
+  if (ceka || posleCeremonije) return;
+  const danas = danasKljuc();
+  izabran = new Date().getHours() < 5 && pomeri(danas, -1) >= S.pocetak ? pomeri(danas, -1) : danas;
+  tab = 'danas';
+  crtaj();
+  danKraja = izabran;
+  krajDana(1);
+}
+
 // ---------- nagrade ----------
 let tajmerPoruke;
 function poruka(tekst) {
   $('poruka').textContent = tekst;
   $('poruka').classList.add('vidi');
   clearTimeout(tajmerPoruke);
-  tajmerPoruke = setTimeout(() => $('poruka').classList.remove('vidi'), 2800);
+  // dovoljno dugo da se pročita i usred štikliranja: 5 s pa još malo za duže rečenice, najviše 9 s
+  tajmerPoruke = setTimeout(() => $('poruka').classList.remove('vidi'), trajePoruka(tekst));
 }
 
 let tajmerSlavlja;
@@ -1244,7 +1346,7 @@ function prozor(html) {
 function nagradi(nivoPre) {
   const n = nivoZa(ukupnoXp(S));
   if (n.i > nivoPre && !ceka && !posleCeremonije) {
-    prozor(`${avatar(n)}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p><p>Tvoj teniser dobija: <b>${n.oprema}</b></p>
+    prozor(`${avatar(n, n.i)}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p><p class="oprema-red">${predmet(n.i)}<span>Tvoj teniser dobija: <b>${n.oprema}</b></span></p>
       <div class="red"><button class="glavno" data-akcija="zatvori">Idemo dalje</button></div>`);
     konfete();
     pusti('nivo');
@@ -1293,8 +1395,9 @@ function sazetak(s, tekst, m) {
   return `<small>Predlog</small>${m.serije}×${p.pon}${m.sek ? ' s' : ''}${p.kg ? ` · ${broj(p.kg)} kg` : ''}`;
 }
 
+// kilaža je tekst, ne type=number: iPhone sa srpskim podešavanjima kuca zarez, a broj-polje od „7,5“ napravi 75
 const redSerije = ([kg, pon], i, sek) => `<div class="red serija"><span class="sivo">${i + 1}.</span>
-  <input type="number" name="kg" value="${kg}" min="0" max="500" step="0.5" inputmode="decimal" aria-label="Kilaža" required><span>kg ×</span>
+  <input type="text" name="kg" value="${broj(kg)}" inputmode="decimal" pattern="\\d{1,3}([.,]\\d{1,2})?" title="Kilaža, npr. 7,5" aria-label="Kilaža" required autocomplete="off"><span>kg ×</span>
   <input type="number" name="pon" value="${pon}" min="0" max="999" step="1" inputmode="numeric" aria-label="${sek ? 'Sekunde' : 'Ponavljanja'}" required><span>${sek ? 's' : 'pon.'}</span></div>`;
 
 function grafikNapretka(zapisi) {
@@ -1347,9 +1450,9 @@ function sacuvajUpis(f, dalje) {
   const tekst = tekstZa(S.training.find((t) => t.id === id));
   const m = mera(tekst);
   const ime = imeVezbe(tekst);
-  const vrednosti = (naziv) => [...f.querySelectorAll(`[name=${naziv}]`)].map((i) => i.valueAsNumber);
+  const vrednosti = (naziv) => [...f.querySelectorAll(`[name=${naziv}]`)].map((i) => Math.round(parseFloat(i.value.replace(',', '.')) * 100) / 100);
   const pon = vrednosti('pon');
-  const sets = vrednosti('kg').map((kg, i) => [kg, pon[i]]).filter((x) => x[1] > 0);
+  const sets = vrednosti('kg').map((kg, i) => [kg, pon[i]]).filter((x) => Number.isFinite(x[0]) && x[1] > 0);
   if (!sets.length) return alert('Upiši bar jednu seriju sa ponavljanjima.');
   const pre = istorija(S.log, ime, izabran).flatMap((z) => z.sets);
   const rekordPao = pre.length > 0 && jeBolje(najbolja(sets), najbolja(pre));
@@ -1460,7 +1563,7 @@ const vremeSaTockica = () => {
 let danKraja = null; // dan koji se popunjava, isti i ako usput prođe ponoć
 function krajDana(korak, napomena = '') {
   const k = danKraja;
-  const glava = (naslov) => `<h1 tabindex="-1">${naslov}</h1><p class="sivo">${DANI[danUNedelji(k)]}, ${kratko(k)} · ${korak} od 3</p>${napomena ? `<p><b>${napomena}</b></p>` : ''}`;
+  const glava = (naslov) => `<h1 tabindex="-1" autofocus>${naslov}</h1><p class="sivo">${DANI[danUNedelji(k)]}, ${kratko(k)} · ${korak} od 3</p>${napomena ? `<p><b>${napomena}</b></p>` : ''}`;
   const nazad = `<button type="button" data-akcija="krajNazad" data-korak="${korak - 1}">Nazad</button>`;
   if (korak === 3) {
     prozor(`${glava('Šta je uspelo?')}
@@ -1625,7 +1728,8 @@ const AKCIJE = {
   tocak: (d) => {
     const k = [...KATEGORIJE, ...(S.aktivnosti || [])].find((x) => x.id === d.kat);
     const min = S.time[izabran]?.[d.kat] || 0;
-    prozor(`<h1>${esc(k.ime)}</h1><p class="sivo">${DANI[danUNedelji(izabran)]}, ${kratko(izabran)}</p>
+    // naslov dobija fokus, ne točkić sati: inače iPhone oko njega crta žuti okvir fokusa
+    prozor(`<h1 tabindex="-1" autofocus>${esc(k.ime)}</h1><p class="sivo">${DANI[danUNedelji(izabran)]}, ${kratko(izabran)}</p>
       ${tockoviVremena()}
       <div class="red"><button data-akcija="zatvori">Otkaži</button><button class="glavno" data-akcija="upisiVreme" data-kat="${d.kat}">Upiši</button></div>`);
     zavrtiVreme(min);
@@ -1768,6 +1872,7 @@ const AKCIJE = {
     osvezi();
   },
   igraj: () => pokreniGem(),
+  podsetnik: (d) => podesiPodsetnik(d.v),
   izvoz: () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
@@ -1913,6 +2018,12 @@ if (prviPut || noviPocetak) {
     <p class="sivo">Uveče na strani Danas otvori „Kraj dana“: skrol, san i uspeh u tri koraka. Težina se upisuje na strani Trening.</p>
     <div class="red"><button class="glavno" data-akcija="zatvori">Razumem</button></div>`);
 }
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'kraj-dana') otvoriKrajDana(); });
+if (new URLSearchParams(location.search).has('kraj')) {
+  history.replaceState(null, '', location.pathname);
+  if (!prviPut && !noviPocetak && !novaPravila) otvoriKrajDana();
+}
+osveziPodsetnik();
 // rad bez interneta, samo na pravoj adresi (https), da lokalni pregled ne pamti stare fajlove
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
