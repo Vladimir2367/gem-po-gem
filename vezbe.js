@@ -99,7 +99,7 @@ const nadjiVezbu = (tekst) =>
 
 // Zamena zadržava serije i ponavljanja, ali ne i kilažu (ne prenosi se na drugu spravu).
 const saZamenom = (tekst, novo) => {
-  let [mera] = tekst.match(/\d+×\d+( s)?( po (nozi|strani))?/) || [''];
+  let [mera] = tekst.match(/\d+×\d+(–\d+)?( s)?( po (nozi|strani))?( do otkaza)?/) || [''];
   if (novo === 'Plank') mera = mera.replace(' po strani', '');
   return `${novo} ${mera}`.trim();
 };

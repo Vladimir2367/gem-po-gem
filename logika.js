@@ -341,6 +341,9 @@ const ispravnoStanje = (s) => {
     obj(z) && typeof z.ime === 'string' && obj(z.cilj) && brojevi({ a: z.cilj.serije, b: z.cilj.pon }) &&
     Array.isArray(z.sets) && z.sets.length > 0 && z.sets.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite));
   const datum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const serija = (kg, pon) => Number.isFinite(kg) && kg >= 0 && Number.isInteger(pon) && pon > 0;
+  const rekord = (r) => obj(r) && /^r-[a-z0-9]+$/.test(r.id) && typeof r.ime === 'string' && r.ime.length > 0 && r.ime.length <= 60 &&
+    serija(r.kg, r.pon) && (r.sada === undefined || (obj(r.sada) && serija(r.sada.kg, r.sada.pon) && datum(r.sada.datum)));
   return (
     obj(s) &&
     s.v === 1 &&
@@ -366,7 +369,8 @@ const ispravnoStanje = (s) => {
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
-    (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis))))
+    (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
+    (s.rekordi === undefined || (Array.isArray(s.rekordi) && s.rekordi.length <= 30 && s.rekordi.every(rekord)))
   );
 };
 
