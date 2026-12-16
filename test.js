@@ -228,9 +228,36 @@ assert.strictEqual(N.kaRekordu({ ime: 'Zgib', kg: 0, pon: 40 }, { '2026-12-14': 
 const tegom = N.kaRekordu({ ime: 'Zgib sa tegom', kg: 75, pon: 1 }, { '2026-12-14': { a: { ime: 'Zgib sa tegom', sets: [[15, 5]], cilj, osecaj: 'taman' } } }, 75, '2026-12-16');
 assert.ok(Math.abs(tegom.udeo - (90 * (1 + 5 / 30)) / 150) < 1e-9);
 // serije po mišiću
-for (const ime of Object.keys(N.POCETNE)) assert.ok(N.grupaVezbe(ime), ime);
-assert.strictEqual(Object.values(N.GRUPE).flat().length, new Set(Object.values(N.GRUPE).flat()).size); // svaka vežba u jednoj grupi
-assert.deepStrictEqual(N.serijePoGrupi([['Kosi benč', 4], ['Zgib', 4], ['Ravni benč', 3], ['Nešto moje', 3]]), { Grudi: 7, Leđa: 4 });
+const razvrstane = N.RADE.flatMap(([, , vezbe]) => vezbe);
+for (const ime of Object.keys(V.VEZBE)) if (ime !== 'Zagrevanje') assert.ok(razvrstane.includes(ime), ime); // svaka naša vežba ima mišić
+assert.strictEqual(razvrstane.length, new Set(razvrstane).size); // i to u jednom redu
+for (const [glavni, pomocni, vezbe] of N.RADE) {
+  for (const m of [glavni, ...pomocni]) assert.ok(N.MISICI.includes(m), m);
+  assert.ok(!pomocni.includes(glavni) && vezbe.every((ime) => V.VEZBE[ime]), glavni);
+}
+assert.deepStrictEqual(N.misiciVezbe('Ravni benč'), ['Grudi', 'Triceps', 'Ramena']);
+assert.deepStrictEqual(N.misiciVezbe('Bugarski čučanj'), ['Prednja loža', 'Zadnjica', 'Zadnja loža']); // u open-exercisedb greškom „Chest“
+assert.strictEqual(N.misiciVezbe('Hip thrust')[0], 'Zadnjica'); // tamo „Other“
+// glavni broji celu seriju, pomoćni pola; vežba bez mišića se ne broji
+assert.deepStrictEqual(N.serijePoMisicu([['Kosi benč', 4], ['Zgib', 4], ['Ravni benč', 3], ['Nešto moje', 3]]), { Grudi: 7, Triceps: 3.5, Ramena: 3.5, Leđa: 4, Biceps: 2 });
+// vežba koju je sam ukucao: po poznatom početku imena (bez kvačica i velikih slova), ili po izboru
+assert.deepStrictEqual(N.misiciVezbe('kosi benc'), N.misiciVezbe('Kosi benč'));
+assert.strictEqual(N.misiciVezbe('Zgib uskim hvatom')[0], 'Leđa');
+assert.strictEqual(N.misiciVezbe('Biceps pregib bucicama sedeći')[0], 'Biceps');
+assert.strictEqual(N.misiciVezbe('Zgibovi'), undefined); // ne pogađa usred reči
+assert.strictEqual(N.misiciVezbe('Muscle up'), undefined);
+const svoji = { 'muscle up': ['Leđa', 'Triceps', 'Grudi'], [N.uprosti('Čučanj')]: ['Zadnjica'] };
+assert.deepStrictEqual(N.serijePoMisicu([['Muscle up', 3]], svoji), { Leđa: 3, Triceps: 1.5, Grudi: 1.5 });
+assert.deepStrictEqual(N.misiciVezbe('muscle UP', svoji), svoji['muscle up']);
+assert.deepStrictEqual(N.misiciVezbe('Čučanj', svoji), ['Zadnjica']); // izbor ima prednost
+// ceo plan faze 1, sabran ručno
+const nedeljaPlana = Object.values(PLAN[0].dani).flat().filter((x) => N.mera(x)).map((x) => [V.nadjiVezbu(x), N.mera(x).serije]);
+assert.deepStrictEqual(N.serijePoMisicu(nedeljaPlana), {
+  Grudi: 10, Triceps: 12.5, Ramena: 18, Leđa: 11, Biceps: 11, Podlaktice: 3, 'Prednja loža': 5, Zadnjica: 2.5, 'Zadnja loža': 5.5, 'Donja leđa': 2.5, Stomak: 6,
+});
+// izabrani mišići prolaze proveru kopije, a neispravni ne
+assert.ok(L.ispravnoStanje({ ...st, misici: svoji }));
+for (const lose of [[], { x: [] }, { x: 'Grudi' }, { x: [1] }, { x: ['Grudi', 'Grudi'] }, null]) assert.ok(!L.ispravnoStanje({ ...st, misici: lose }), JSON.stringify(lose));
 assert.strictEqual(N.predlog({ ...plank, osecaj: 'tesko' }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
 assert.strictEqual(N.predlog({ ...plank, sets: [[0, 40]] }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
 const log = { '2026-12-14': { a: { ime: 'Zgib', sets: [[0, 8]], cilj, osecaj: 'taman' } } };

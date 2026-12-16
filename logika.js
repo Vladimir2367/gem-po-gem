@@ -370,7 +370,9 @@ const ispravnoStanje = (s) => {
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
-    (s.rekordi === undefined || (Array.isArray(s.rekordi) && s.rekordi.length <= 30 && s.rekordi.every(rekord)))
+    (s.rekordi === undefined || (Array.isArray(s.rekordi) && s.rekordi.length <= 30 && s.rekordi.every(rekord))) &&
+    (s.misici === undefined || (obj(s.misici) && Object.values(s.misici).every((m) =>
+      Array.isArray(m) && m.length > 0 && m.every((x) => typeof x === 'string') && new Set(m).size === m.length)))
   );
 };
 

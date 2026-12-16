@@ -181,21 +181,43 @@ const kaRekordu = (rekord, log, telo, danas) => {
 };
 
 // ---------- serije po mišiću ----------
-// Nedeljni broj radnih serija po grupi; vežba sa više mišića ide u glavni.
-const GRUPE = {
-  Grudi: ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Sklekovi', 'Sklekovi sa podignutim nogama', 'Propadanja', 'Propadanja sa tegom', 'Propadanja na mašini'],
-  Leđa: ['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom', 'Hiperekstenzije'],
-  Ramena: ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Vojnički potisak', 'Arnold potisak', 'Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći', 'Face pull', 'Zadnje rame', 'Razvlačenje u pretklonu'],
-  Biceps: ['Biceps pregib', 'Biceps pregib bučicama', 'Čekić pregib', 'Biceps na sajli'],
-  Triceps: ['Triceps na sajli', 'Triceps iznad glave', 'Skull crusher', 'Benč uskim hvatom'],
-  Noge: ['Čučanj', 'Goblet čučanj', 'Hack čučanj', 'Potisak nogama', 'Nožna ekstenzija', 'Nožni pregib', 'Nožni pregib sedeći', 'Nožni pregib na lopti', 'Rumunsko mrtvo dizanje', 'Rumunsko dizanje bučicama', 'Hip thrust', 'Glute bridge', 'Hodajući iskorak', 'Iskorak unazad', 'Penjanje na klupu', 'Bugarski čučanj', 'Listovi', 'Listovi sedeći', 'Listovi na presi', 'Listovi sa bučicom'],
-  Stomak: ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak'],
+// Mišići i ko pomaže: po open-exercisedb (MIT, Glowupp-app). Gde tamo vežbe nema ili je pogrešno razvrstana
+// (bugarski čučanj kao „Chest“, hip thrust kao „Other“), po free-exercise-db (Unlicense), odakle su i slike.
+// Gde se te dve razilaze (ramena kod zgiba), mišić se ne broji. Stomak se ne broji kao pomoćni, a vežbe za stomak broje samo stomak: tu ostali mišići samo drže telo.
+const MISICI = ['Grudi', 'Leđa', 'Ramena', 'Biceps', 'Triceps', 'Podlaktice', 'Stomak', 'Prednja loža', 'Zadnja loža', 'Zadnjica', 'Donja leđa', 'Listovi'];
+// [glavni, pomoćni, vežbe]
+const RADE = [
+  ['Grudi', ['Triceps', 'Ramena'], ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Sklekovi', 'Sklekovi sa podignutim nogama']],
+  ['Leđa', ['Biceps'], ['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom']],
+  ['Ramena', ['Triceps'], ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Vojnički potisak', 'Arnold potisak']],
+  ['Ramena', ['Leđa'], ['Face pull']],
+  ['Ramena', [], ['Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći', 'Zadnje rame', 'Razvlačenje u pretklonu']],
+  ['Biceps', ['Podlaktice'], ['Biceps pregib', 'Biceps pregib bučicama', 'Čekić pregib', 'Biceps na sajli']],
+  ['Triceps', [], ['Triceps na sajli', 'Triceps iznad glave', 'Skull crusher']],
+  ['Triceps', ['Grudi', 'Ramena'], ['Propadanja', 'Propadanja sa tegom', 'Propadanja na mašini', 'Benč uskim hvatom']],
+  ['Prednja loža', ['Zadnjica', 'Zadnja loža', 'Donja leđa'], ['Čučanj']],
+  ['Prednja loža', ['Zadnjica', 'Zadnja loža'], ['Goblet čučanj', 'Hack čučanj', 'Potisak nogama', 'Hodajući iskorak', 'Iskorak unazad', 'Penjanje na klupu', 'Bugarski čučanj']],
+  ['Prednja loža', [], ['Nožna ekstenzija']],
+  ['Zadnja loža', [], ['Nožni pregib', 'Nožni pregib sedeći']],
+  ['Zadnja loža', ['Zadnjica'], ['Nožni pregib na lopti']],
+  ['Zadnja loža', ['Zadnjica', 'Donja leđa'], ['Rumunsko mrtvo dizanje', 'Rumunsko dizanje bučicama']],
+  ['Zadnjica', ['Zadnja loža'], ['Hip thrust', 'Glute bridge']],
+  ['Donja leđa', ['Zadnjica', 'Zadnja loža'], ['Hiperekstenzije']],
+  ['Listovi', [], ['Listovi', 'Listovi sedeći', 'Listovi na presi', 'Listovi sa bučicom']],
+  ['Stomak', [], ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak']],
+];
+// „kosi benc“ sa telefona je „Kosi benč“: bez velikih slova i kvačica.
+const uprosti = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const MISICI_VEZBI = Object.fromEntries(RADE.flatMap(([glavni, pomocni, vezbe]) => vezbe.map((ime) => [uprosti(ime), [glavni, ...pomocni]])));
+// [glavni, ...pomoćni]; `svoji` (S.misici) je ono što si sam izabrao i ima prednost. undefined: vežba još nema mišić.
+const misiciVezbe = (ime, svoji = {}) => {
+  const k = uprosti(ime);
+  const poznata = Object.keys(MISICI_VEZBI).filter((v) => k === v || k.startsWith(`${v} `)).sort((a, b) => b.length - a.length)[0];
+  return svoji[k] ?? MISICI_VEZBI[poznata];
 };
-const grupaVezbe = (ime) => Object.keys(GRUPE).find((g) => GRUPE[g].includes(ime));
-// [[ime, broj serija], ...] → { Grudi: 7, ... }; nepoznate vežbe se ne broje.
-const serijePoGrupi = (unosi) => unosi.reduce((o, [ime, n]) => {
-  const g = grupaVezbe(ime);
-  if (g) o[g] = (o[g] || 0) + n;
+// [[ime, broj serija], ...] → { Grudi: 7, Triceps: 3.5, ... }: glavni mišić broji celu seriju, pomoćni pola.
+const serijePoMisicu = (unosi, svoji) => unosi.reduce((o, [ime, n]) => {
+  misiciVezbe(ime, svoji)?.forEach((m, i) => { o[m] = (o[m] || 0) + (i ? n / 2 : n); });
   return o;
 }, {});
 
@@ -205,6 +227,6 @@ const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×
 if (typeof module !== 'undefined') {
   module.exports = {
     POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
-    jedanPut, kaRekordu, GRUPE, grupaVezbe, serijePoGrupi,
+    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu,
   };
 }
