@@ -127,10 +127,37 @@ const pregibBio = { datum: '2026-12-15', sets: [[40, 15], [40, 15], [45, 15]], c
 assert.strictEqual(N.predlog(pregibBio, { ...pregib, serije: 3 }, 'Nožni pregib sedeći', 30, '2026-12-22').kg, 50);
 assert.strictEqual(N.predlog({ ...pregibBio, osecaj: 'taman' }, pregib, 'Nožni pregib sedeći', 30, '2026-12-22').kg, 47.5);
 assert.strictEqual(kg(bio([[50, 12], [50, 12], [50, 12]])), 55); // 4 ponavljanja preko cilja, najviše +3 koraka
-// držanje: gleda se vreme, i kad je urađena serija manje (plank 2×60 s kad je cilj 3×20 s)
+// držanje: gleda se vreme; serija manje od cilja znači isto vreme u svim serijama
 const plank = { datum: '2026-12-15', sets: [[0, 60], [0, 60]], cilj: { serije: 3, pon: 20 }, osecaj: 'taman' };
 assert.strictEqual(N.predlog(plank, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 65);
-assert.strictEqual(N.predlog(plank, { serije: 3, pon: 20, sek: true }, 'Plank', 0, '2026-12-22').pon, 65);
+assert.strictEqual(N.predlog(plank, { serije: 3, pon: 20, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
+assert.strictEqual(N.predlog({ ...plank, sets: [[0, 60]] }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
+// jedna teža serija: sledeći put sve serije na njoj, ne korak preko nje
+assert.strictEqual(kg(bio([[50, 8], [50, 8], [55, 8]])), 55);
+assert.strictEqual(kg(bio([[50, 8], [50, 8], [55, 8]], 'lako')), 57.5);
+// zastoj: dva puta zaredom nije prošlo na istoj kilaži → 10% lakše; posle uspeha nema spusta
+const pao = bio([[50, 8], [50, 7], [50, 6]]);
+assert.strictEqual(N.predlog(pao, cilj, 'Kosi benč', 50, '2026-12-21', { pretprosli: { ...pao, datum: '2026-12-07' } }).kg, 45);
+assert.strictEqual(N.predlog(pao, cilj, 'Kosi benč', 50, '2026-12-21', { pretprosli: { ...bio(puno), datum: '2026-12-07' } }).kg, 50);
+// mali teg: prvo ponavljanja (7×12 → 7×14), pa teži teg kad je 3 preko cilja
+const bocno = { serije: 3, pon: 12, sek: false };
+const latBio = (sets, osecaj = 'taman') => ({ datum: '2026-12-14', sets, cilj: bocno, osecaj });
+assert.deepStrictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').pon, 14);
+assert.strictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 7);
+assert.strictEqual(N.predlog(latBio([[7, 15], [7, 15], [7, 15]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 8);
+assert.strictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]], 'lako'), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 8);
+// lakša nedelja: prethodne kalendarske nedelje bar pola od bar 4 upisa loše → 10% lakše
+const z = (osecaj, sets = [[50, 8]]) => ({ ime: 'X', sets, cilj: { serije: 1, pon: 8 }, osecaj });
+const losaNedelja = { '2026-12-14': { a: z('tesko'), b: z('taman') }, '2026-12-16': { c: z('taman', [[50, 6]]), d: z('lako') } };
+assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-21'), true);
+assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-27'), true); // nedelja je ista od ponedeljka do nedelje
+assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-20'), false); // upisi iz iste nedelje se ne računaju
+assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-28'), false);
+assert.strictEqual(N.lakaNedelja({ ...losaNedelja, '2026-12-16': { c: z('taman', [[50, 6]]) } }, '2026-12-21'), false); // 3 upisa su premalo
+assert.strictEqual(N.lakaNedelja({ ...losaNedelja, '2026-12-14': { a: z('taman'), b: z('taman') } }, '2026-12-21'), false); // 1 od 4
+assert.strictEqual(N.predlog(bio(puno), cilj, 'Kosi benč', 50, '2026-12-21', { laka: true }).kg, 45);
+assert.strictEqual(N.predlog({ ...bio(puno), datum: '2026-12-21' }, cilj, 'Kosi benč', 50, '2026-12-26', { laka: true }).kg, 50); // drugi put iste nedelje: ne spušta opet
+assert.strictEqual(N.predlog(bio([[0, 10]]), { serije: 1, pon: 10 }, 'Zgib', 0, '2026-12-21', { laka: true }).pon, 8);
 assert.strictEqual(N.predlog({ ...plank, osecaj: 'tesko' }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
 assert.strictEqual(N.predlog({ ...plank, sets: [[0, 40]] }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
 const log = { '2026-12-14': { a: { ime: 'Zgib', sets: [[0, 8]], cilj, osecaj: 'taman' } } };
