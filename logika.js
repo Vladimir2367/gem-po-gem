@@ -1,4 +1,6 @@
 'use strict';
+// ishrana.js se u pregledaču učitava pre ovog fajla; u testovima ga učitava require.
+const ISH = typeof module !== 'undefined' ? require('./ishrana.js') : ISHRANA;
 // Čista logika (datumi, XP, nivoi, vreme) – koristi je aplikacija i test.js.
 
 const XP_STAVKA = 10;
@@ -431,6 +433,8 @@ const ispravnoStanje = (s) => {
     (s.jutroSat === undefined || /^(0[5-9]|10):(00|15|30|45)$/.test(s.jutroSat)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.losDani === undefined || (Array.isArray(s.losDani) && s.losDani.every(datum))) &&
+    (s.obroci === undefined || ISH.ispravniObroci(s.obroci)) &&
+    (s.profil === undefined || ISH.ispravanProfil(s.profil)) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
