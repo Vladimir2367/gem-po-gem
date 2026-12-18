@@ -78,7 +78,7 @@ const LIK_STIL = `<style>
 
 // nivo: indeks u NIVOI; novo: indeks opreme koja je upravo stigla (dobija odsjaj); misici: 0–1.
 // umor: 0–1 od sna (umorLika u logika.js): podočnjaci, teški kapci, pognuta glava.
-function lik(nivo, { novo = -1, misici = nivo / 9, umor = 0 } = {}) {
+function lik(nivo, { novo = -1, misici = nivo / 9, umor = 0, kosa = 0 } = {}) {
   const u = lSnaga(umor);
   const ima = (i) => nivo >= i;
   const B = BOJE_OPREME;
@@ -174,13 +174,25 @@ function lik(nivo, { novo = -1, misici = nivo / 9, umor = 0 } = {}) {
     <ellipse cx="23" cy="-60.6" rx="2.9" ry="2.2" fill="${L_KOZA}" ${obris}/></g>`;
 
   const vrat = lf(6 + 2.4 * mL);
+  // kosa: 0 = tek ošišan, 1 = oko šest nedelja; svaka tačka putanje ide od stare do nove vrednosti
+  const kk = lSnaga(kosa);
+  const g = (a, b) => lf(a + (b - a) * kk);
+  const vis = lf(2.4 * kk * (ima(5) ? 0.15 : 1)); // pod kačketom vrh ne sme da viri iznad njega
+  const kosaPut = kk > 0
+    ? `M${g(-6.3, -6.2)} ${g(-98.4, -97.6)} C${g(-7.2, -7.9)} ${lf(-104.4 - vis / 2)} ${g(-4, -4.8)} ${lf(-108.8 - vis)} 1.2 ${lf(-108.8 - vis)} C${g(6.6, 7.6)} ${lf(-108.8 - vis)} ${g(8.8, 9.5)} ${lf(-105 - vis / 2)} ${g(7.8, 7.6)} ${g(-98.6, -97.2)} C${g(7.2, 7.1)} ${g(-101.4, -100.4)} ${g(6, 5.8)} ${g(-102.8, -101.8)} 4 ${g(-103.4, -102.1)} C1.6 ${g(-102, -100.9)} -2.2 ${g(-102.4, -101.4)} -4.4 ${g(-103.2, -102.2)} C${g(-5.6, -5.2)} ${g(-101.8, -100.4)} ${g(-6, -5.3)} ${g(-100.2, -98.8)} ${g(-6.3, -6.2)} ${g(-98.4, -97.6)} Z`
+    : 'M-6.3 -98.4 C-7.2 -104.4 -4 -108.8 1.2 -108.8 C6.6 -108.8 8.8 -105 7.8 -98.6 C7.2 -101.4 6 -102.8 4 -103.4 C1.6 -102 -2.2 -102.4 -4.4 -103.2 C-5.6 -101.8 -6 -100.2 -6.3 -98.4 Z';
+  // kosa iza ušiju i na potiljku viri pored vrata
+  const zaUvom = kk > 0 ? `<path d="M-5.2 -100.6 Q${g(-5.6, -6.8)} ${g(-97, -96.6)} ${g(-4.6, -5.8)} ${g(-94, -93.4)} L-3 -93.2 Z M7.2 -100.6 Q${g(7.6, 8.8)} ${g(-97, -96.6)} ${g(6.6, 7.8)} ${g(-94, -93.4)} L5 -93.2 Z" fill="${L_KOSA}"/>` : '';
+  // šiške preko trake
+  const kt = lf(Math.max(0, kk - 0.3) / 0.7);
+  const preko = kk > 0.3 && ima(1) && !ima(5) ? `<path d="M-4.4 -104 Q-3.4 ${lf(-103.4 + 2.6 * kt)} -2 ${lf(-103.6 + 3 * kt)} Q-1.4 ${lf(-103 + 1.4 * kt)} -0.2 -104.1 Q1.2 ${lf(-103.2 + 2.2 * kt)} 2.6 ${lf(-103.6 + 2.8 * kt)} Q3.2 -103 4.4 -104.2 Z" fill="${L_KOSA}"/>` : '';
   const lice = `
     <path d="M${lf(0.4 - vrat / 2)} -94.4 h${vrat} v6.4 h${-vrat} Z" fill="${L_SENKA}"/>
     ${mL > 0.4 ? `<path d="M-1.4 -93.2 L0.1 -89.4 M2.2 -93.2 L0.7 -89.4" stroke="${L_KOZA}" stroke-width=".6" stroke-linecap="round" opacity="${lf(Math.min(1, (mL - 0.4) * 1.6))}"/>` : ''}
-    <ellipse cx="-5.3" cy="-99.4" rx="1.3" ry="2" fill="${L_SENKA}"/><ellipse cx="7.3" cy="-99.4" rx="1.3" ry="2" fill="${L_SENKA}"/>
+    ${zaUvom}<ellipse cx="-5.3" cy="-99.4" rx="1.3" ry="2" fill="${L_SENKA}"/><ellipse cx="7.3" cy="-99.4" rx="1.3" ry="2" fill="${L_SENKA}"/>
     <path d="M1 -107.4 C5.6 -107.4 7.3 -104 7.1 -99.6 C6.9 -95.4 4.4 -92.6 1 -92.6 C-2.4 -92.6 -4.9 -95.4 -5.1 -99.6 C-5.3 -104 -3.6 -107.4 1 -107.4 Z" fill="${L_KOZA}" ${obris}/>
-    <path d="M-6.3 -98.4 C-7.2 -104.4 -4 -108.8 1.2 -108.8 C6.6 -108.8 8.8 -105 7.8 -98.6 C7.2 -101.4 6 -102.8 4 -103.4 C1.6 -102 -2.2 -102.4 -4.4 -103.2 C-5.6 -101.8 -6 -100.2 -6.3 -98.4 Z" fill="${L_KOSA}"/>
-    <path d="M-2.6 -106.6 Q0 -107.6 3 -106.8 M-4 -104.6 Q-2 -105.8 0.6 -105.4" stroke="#5a4335" stroke-width=".5" fill="none" stroke-linecap="round"/>
+    <path d="${kosaPut}" fill="${L_KOSA}"/>
+    <path d="M-2.6 ${lf(-106.6 - vis * 0.8)} Q0 ${lf(-107.6 - vis * 0.8)} 3 ${lf(-106.8 - vis * 0.8)} M-4 ${lf(-104.6 - vis * 0.4)} Q-2 ${lf(-105.8 - vis * 0.4)} 0.6 ${lf(-105.4 - vis * 0.4)}" stroke="#5a4335" stroke-width=".5" fill="none" stroke-linecap="round"/>
     <path d="M-2.6 -101.6 Q-1.4 -102.2 -0.2 -101.7 M2.4 -101.7 Q3.6 -102.2 4.8 -101.6" stroke="${L_KOSA}" stroke-width=".65" fill="none" stroke-linecap="round"/>
     <g class="lik-oci"><ellipse cx="-1.4" cy="-99.7" rx=".7" ry=".9" fill="#1b1410"/><ellipse cx="3.6" cy="-99.7" rx=".7" ry=".9" fill="#1b1410"/></g>
     ${u > 0.15 ? `<path d="M-2.3 -100.7 H-0.5 V-99.8 H-2.3 Z M2.7 -100.7 H4.5 V-99.8 H2.7 Z" fill="${L_KOZA}" opacity="${lf(u)}"/>
@@ -191,7 +203,7 @@ function lik(nivo, { novo = -1, misici = nivo / 9, umor = 0 } = {}) {
   const glava = `${lice}
     ${ima(5) ? '' : deo(1, `<g class="lik-krajevi"><path d="M7.4 -101.8 q4 .4 6.6 3.2 l-1.1 1 q-2.6 -2.2 -5.5 -2.4 z M7.4 -100.8 q3.4 1.4 4.6 4.8 l-1.3 .4 q-1.2 -2.8 -3.6 -3.8 z" fill="#c22a3d"/></g>
       <path d="M-6.5 -102.6 Q1 -105 8 -102.8 L8 -100.2 Q1 -102.4 -6.5 -100.1 Z" fill="${B[1]}" ${obris}/>
-      <path d="M-4 -102.6 Q1 -104 5.8 -102.8" stroke="#fff" stroke-opacity=".35" stroke-width=".5" fill="none"/>`)}
+      <path d="M-4 -102.6 Q1 -104 5.8 -102.8" stroke="#fff" stroke-opacity=".35" stroke-width=".5" fill="none"/>`)}${preko}
     ${deo(5, `<path d="M-6.8 -100.8 Q-7.6 -110.2 1 -110.4 Q9.4 -110.2 8.8 -100.6 Q1 -102.6 -6.8 -100.8 Z" fill="${B[5]}" ${obris}/>
       <path d="M1 -110.4 Q0 -105 1 -101.8 M-3.6 -108.8 Q-4.6 -105 -4.2 -101.6 M5.6 -108.8 Q6.4 -105 6 -101.4" stroke="#6447d6" stroke-width=".55" fill="none"/>
       <path d="M-6.6 -101.2 Q1.4 -103.4 9.2 -100.8 Q13 -99.6 12.4 -98 Q1.8 -99.8 -6.8 -99.6 Z" fill="#6447d6" ${obris}/>
@@ -282,18 +294,23 @@ function nogeBocno(m, { bliza, dalja, butina, list, dno, patike: [gornji, djon, 
 }
 
 // Glava iz profila (gleda nadesno). Stari ja: raščupan, umoran pogled, neobrijan.
-function glavaBocno(stari, umor = 0) {
+function glavaBocno(stari, umor = 0, kosa = 0, kapa = false) {
   const lice = 'M2.4 -57.7 C5.4 -57.8 7.2 -56.2 7.4 -54 L7.6 -53 L8.8 -51.3 Q8.9 -50.7 7.8 -50.5 L7.95 -49.9 Q7.4 -49.5 7.8 -48.9 Q7.7 -47.6 7.2 -47.3 Q6.6 -46.8 5.8 -46.9 C4.6 -47 3.4 -47.3 2.6 -47.9 C1.4 -48.4 -0.4 -49.4 -1.2 -50.8 C-1.9 -52.4 -1.9 -54.8 -0.6 -56.3 C0.2 -57.2 1.2 -57.7 2.4 -57.7 Z';
   // kod Starog ja vrh kose je neravan, kao kad se ne očešlja
-  const kosa = stari
+  const kk = lSnaga(kosa);
+  const g = (a, b) => lf(a + (b - a) * kk);
+  const vis = 1.3 * kk * (kapa ? 0.15 : 1);
+  const kosaPut = stari
     ? 'M6.9 -56 C6.8 -57 6.2 -57.6 5.6 -58 C5.9 -58.7 5.5 -59.3 4.8 -59.2 C4.4 -59.9 3.4 -60 2.8 -59.4 C2.2 -60 1 -59.9 0.6 -59.2 C-0.2 -59.5 -1.2 -59 -1.3 -58.2 C-2.1 -58 -2.6 -57.1 -2.3 -56.3 C-2.8 -55.4 -2.5 -54.4 -2.1 -53.6 C-2 -51.6 -1.4 -50.4 -0.6 -49.6 C-0.2 -50.8 0.4 -51.6 1 -53 C1.6 -53.8 2.6 -53.4 3.1 -51.2 L3.6 -51.4 C3.6 -53 3.8 -54.2 4.6 -54.8 C5.6 -55.4 6.4 -55.4 6.9 -56 Z'
-    : 'M6.9 -56 C6.4 -57.6 4.6 -58.6 2.4 -58.5 C-0.4 -58.4 -2.3 -56.6 -2.1 -53.6 C-2 -51.6 -1.4 -50.4 -0.6 -49.6 C-0.2 -50.8 0.4 -51.6 1 -53 C1.6 -53.8 2.6 -53.4 3.1 -51.2 L3.6 -51.4 C3.6 -53 3.8 -54.2 4.6 -54.8 C5.6 -55.4 6.4 -55.4 6.9 -56 Z';
+    : kk > 0
+      ? `M${g(6.9, 7.2)} ${g(-56, -55.1)} C${g(6.4, 6.8)} ${lf(-57.6 - vis * 0.6)} ${g(4.6, 4.8)} ${lf(-58.6 - vis)} ${g(2.4, 2.2)} ${lf(-58.5 - vis)} C${g(-0.4, -1.2)} ${lf(-58.4 - vis)} ${g(-2.3, -3.1)} ${lf(-56.6 - vis * 0.5)} ${g(-2.1, -2.9)} ${g(-53.6, -53.2)} C${g(-2, -2.8)} ${g(-51.6, -50.6)} ${g(-1.4, -2.2)} ${g(-50.4, -49.6)} ${g(-0.6, -1.3)} ${g(-49.6, -48.4)} C${g(-0.2, -0.5)} ${g(-50.8, -48.6)} ${g(0.4, 0.2)} ${g(-51.6, -50.4)} ${g(1, 0.9)} ${g(-53, -51.8)} C${g(1.6, 1.5)} ${g(-53.8, -52.3)} ${g(2.6, 2.6)} ${g(-53.4, -52.1)} ${g(3.1, 3.2)} ${g(-51.2, -50.6)} L${g(3.6, 3.7)} ${g(-51.4, -50.8)} C3.6 ${g(-53, -52.5)} ${g(3.8, 3.9)} ${g(-54.2, -53.8)} ${g(4.6, 4.8)} ${g(-54.8, -54.7)} C${g(5.6, 5.8)} ${g(-55.4, -55.6)} ${g(6.4, 6.6)} ${g(-55.4, -55.5)} ${g(6.9, 7.2)} ${g(-56, -55.1)} Z`
+      : 'M6.9 -56 C6.4 -57.6 4.6 -58.6 2.4 -58.5 C-0.4 -58.4 -2.3 -56.6 -2.1 -53.6 C-2 -51.6 -1.4 -50.4 -0.6 -49.6 C-0.2 -50.8 0.4 -51.6 1 -53 C1.6 -53.8 2.6 -53.4 3.1 -51.2 L3.6 -51.4 C3.6 -53 3.8 -54.2 4.6 -54.8 C5.6 -55.4 6.4 -55.4 6.9 -56 Z';
   const linija = (d, boja, w, op = 1) => `<path d="${d}" stroke="${boja}" stroke-width="${w}" fill="none" stroke-linecap="round"${op < 1 ? ` opacity="${op}"` : ''}/>`;
   return `<path d="${lice}" fill="${L_KOZA}" ${obrisT}/>
     ${stari ? '<path d="M7.8 -50.4 L7.95 -49.9 Q7.4 -49.5 7.8 -48.9 Q7.7 -47.6 7.2 -47.3 Q6.6 -46.8 5.8 -46.9 C4.6 -47 3.4 -47.3 2.6 -47.9 L3.2 -49 C4.4 -48.6 5.6 -49.4 6.4 -50.4 Z" fill="#3b2b22" opacity=".2"/>' : ''}
     <ellipse cx="1.9" cy="-51.6" rx="1.05" ry="1.55" fill="${L_KOZA}" ${obrisT}/>
     ${linija('M1.6 -52.5 Q2.4 -51.8 1.8 -50.8', L_SENKA, 0.4)}
-    <path d="${kosa}" fill="${L_KOSA}"/>
+    <path d="${kosaPut}" fill="${L_KOSA}"/>
     ${linija('M7.7 -51.1 Q8.1 -50.7 8.5 -50.9', L_SENKA, 0.35)}
     ${stari
       ? `${linija('M5.3 -53.6 Q6.3 -53.8 7.3 -53.5', L_KOSA, 0.55)}
@@ -314,7 +331,7 @@ const trofejBocno = (zlato) => `<g transform="translate(-17 0)">
   </g>`;
 
 // Tvoj teniser na terenu: ista oprema i isti mišići kao u Karijeri, samo iz profila.
-function teniserBocno(nivo, { misici = nivo / 9, umor = 0 } = {}) {
+function teniserBocno(nivo, { misici = nivo / 9, umor = 0, kosa = 0 } = {}) {
   const { grudi: mG, ledja: mL, ruke: mU, noge: mN } = lDelovi(misici);
   const u = lSnaga(umor);
   const ima = (i) => nivo >= i;
@@ -364,9 +381,11 @@ function teniserBocno(nivo, { misici = nivo / 9, umor = 0 } = {}) {
   const naocare = `<path d="M5.15 -53.5 L2.3 -52.7" stroke="#0d1117" stroke-width=".55" stroke-linecap="round"/>
     <path d="M5.1 -53.55 H8.05 Q8.05 -51.7 6.7 -51.6 Q5.25 -51.7 5.1 -53.55 Z" fill="${B[6]}" stroke="#0d1117" stroke-width=".45" stroke-linejoin="round"/>
     <path d="M5.8 -53.05 l.9 -.3" stroke="#fff" stroke-opacity=".75" stroke-width=".4" stroke-linecap="round"/>`;
+  const kt = lf(Math.max(0, lSnaga(kosa) - 0.3) / 0.7); // šiške preko trake
+  const preko = kt > 0 && ima(1) && !ima(5) ? `<path d="M3.2 -56.8 Q4.4 ${lf(-56.2 + 1.4 * kt)} 5.6 ${lf(-56.3 + 1.7 * kt)} Q6.4 ${lf(-55.9 + 0.8 * kt)} 7 -56.3 Q5 -57.2 3.2 -56.8 Z" fill="${L_KOSA}"/>` : '';
   const glava = `<path d="M0.1 -48.8 C-0.3 -47 ${lf(-0.8 - 0.9 * mL)} -45.4 ${lf(-1 - 0.9 * mL)} -44.2 L${lf(3.1 + 0.3 * mL)} -44 C2.9 -45.3 3 -46.6 3.4 -47.8 Z" fill="${L_KOZA}" ${obrisT}/>
     <path d="M3.1 -47.6 Q2.8 -46.4 3 -45.2" stroke="${L_SENKA}" stroke-width=".5" fill="none" stroke-linecap="round"/>
-    <g transform="rotate(${lf(10 * u)} 1.5 -47)">${glavaBocno(false, u)}${ima(5) ? kacket : ima(1) ? traka : ''}${ima(6) ? naocare : ''}</g>`;
+    <g transform="rotate(${lf(10 * u)} 1.5 -47)">${glavaBocno(false, u, kosa, ima(5))}${ima(5) ? kacket : ima(1) ? traka : ''}${preko}${ima(6) ? naocare : ''}</g>`;
 
   const blizaRuka = `<g transform="translate(-1 -40)"><g class="reket">
       ${reketBocno(B[0], '#2b2f38')}

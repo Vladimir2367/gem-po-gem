@@ -24,7 +24,6 @@ const STAVKE_IZVESTAJA = [
   ['San u proseku', (x) => (x.san ? trajanje(x.san) : '–'), (x) => x.san],
   ['Skrol ukupno', (x) => (x.skrol === null ? '–' : trajanje(x.skrol)), (x) => x.skrol],
   ['Novi rekordi', (x) => x.rekordi, (x) => x.rekordi],
-  ['Uspesi', (x) => x.uspesi, (x) => x.uspesi],
 ];
 const rezultatTekst = (n) => (n < 0 ? `−${-n}` : String(n));
 

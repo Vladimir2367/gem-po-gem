@@ -523,6 +523,27 @@ assert.deepStrictEqual(dize[0], { ime: 'trening', razlika: 2 });
 assert.ok(!dize.some((x) => x.ime === 'skrol do 30 min')); // skrol nije upisivan: nema poređenja
 assert.ok(L.ispravnoStanje({ ...ocenjeno, obimi: { '2026-12-01': { ruka: 38.5, struk: 80 } } }));
 for (const lose of [{ ocene: { '2026-12-01': 6 } }, { ocene: { x: 3 } }, { obimi: { '2026-12-01': { ruka: '<b>' } } }, { obimi: { '2026-12-01': 38 } }]) assert.ok(!L.ispravnoStanje({ ...ocenjeno, ...lose }), JSON.stringify(lose));
+// težina stavke: procena iz teksta (čaša vode 1, učenje 3, ostalo 2)
+assert.deepStrictEqual(['Čaša vode', 'Popij suplemente', 'Pospremi krevet', 'Uči 15 minuta', 'Teretana', 'Skiciraj jedan dizajn duksa', 'Napravi plan dana', 'Prošetaj 30 minuta', '10 sklekova'].map(L.tezinaZa), [1, 1, 1, 3, 3, 3, 2, 2, 2]);
+// poeni po težini zapamćenoj uz kvačicu; bez zapisa 1 (stari dani ostaju isti); ceo trening +3 tek od novog bodovanja
+const tez = { ...L.novoStanje('2026-12-14'), habits: [{ id: 'v', text: 'Čaša vode', from: '2026-12-14', tezina: 1 }, { id: 'u', text: 'Uči', from: '2026-12-14', tezina: 3 }],
+  training: [{ id: 't1', text: 'Kosi benč 3×5', from: '2026-12-14', day: 4 }, { id: 't2', text: 'Stigao sam u teretanu', from: '2026-12-14', day: 4 }] };
+tez.done = { '2026-12-17': { v: 'x', u: 'x' }, '2026-12-18': { v: 'x', u: 'x', t1: 'x', t2: 'x' } };
+tez.tez = { '2026-12-18': { u: 3, t1: 2 } };
+assert.strictEqual(L.poeniZaDan(tez, '2026-12-17').ti, 2); // pre zapisa težine: po 1, kao ranije
+assert.strictEqual(L.poeniZaDan(tez, '2026-12-18').ti, 1 + 3 + 2 + 1); // bez novog bodovanja nema bonusa za ceo trening
+assert.strictEqual(L.poeniZaDan({ ...tez, bodovanjeOd: '2026-12-18' }, '2026-12-18').ti, 1 + 3 + 2 + 1 + 3);
+assert.strictEqual(L.poeniZaDan({ ...tez, bodovanjeOd: '2026-12-18', done: { ...tez.done, '2026-12-18': { v: 'x', t1: 'x' } } }, '2026-12-18').ti, 1 + 2); // pola treninga: bez bonusa
+assert.strictEqual(L.ukupnoXp(tez), (2 + 7) * 10); // XP prati iste težine
+assert.ok(L.ispravnoStanje({ ...tez, bodovanjeOd: '2026-12-18', jutroV: 1, jutroSat: '06:45', sisanje: '2026-12-10' }));
+for (const lose of [{ tez: { '2026-12-18': { u: 5 } } }, { tez: { x: { u: 2 } } }, { habits: [{ id: 'a', text: 'x', tezina: 4 }] }, { habits: [{ id: 'a', text: 'x', jutro: 'da' }] },
+  { jutroSat: '04:00' }, { jutroSat: '07:10' }, { sisanje: '10.12.' }, { bodovanjeOd: 1 }]) assert.ok(!L.ispravnoStanje({ ...tez, ...lose }), JSON.stringify(lose));
+// šišanje: kosa raste 6 nedelja, dani se broje i preko prelaza na letnje vreme
+assert.strictEqual(L.kosaZa({}, '2026-12-18'), 0);
+assert.strictEqual(L.kosaZa({ sisanje: '2026-12-18' }, '2026-12-18'), 0);
+assert.strictEqual(L.kosaZa({ sisanje: '2026-11-27' }, '2026-12-18'), 0.5);
+assert.strictEqual(L.kosaZa({ sisanje: '2026-09-01' }, '2026-12-18'), 1);
+assert.strictEqual(L.danaIzmedju('2027-03-20', '2027-04-01'), 12);
 // san na liku i raspoloženje Starog ja
 assert.strictEqual(L.umorLika(L.novoStanje('2026-12-14'), '2026-12-14'), 0);
 assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12-15'), 1); // jučerašnji upis važi dok nema današnjeg
@@ -559,6 +580,18 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
     assert.strictEqual(proveriPretplatu(losa), null, JSON.stringify(losa)?.slice(0, 80));
   }
   assert.ok(porukaZaDan(new Date('2026-12-15T21:15:00Z')).tekst.length > 10);
+}).then(async () => {
+  // jutarnje obaveštenje: samo datum šišanja i vreme jutra sa telefona; podsetnik na šišanje 12., 24. dana
+  const { proveriDodatno, porukaJutra, zaJutro } = await import('./api/_podsetnik.mjs');
+  assert.deepStrictEqual(proveriDodatno({ sisanje: '2026-12-06', jutro: '06:30', ime: 'x' }), { sisanje: '2026-12-06', jutro: '06:30' });
+  assert.deepStrictEqual(proveriDodatno({ sisanje: '<b>', jutro: '04:00' }), {});
+  assert.deepStrictEqual(proveriDodatno(null), {});
+  const u7 = new Date('2026-12-18T06:00:00Z'); // 7:00 kod nas
+  assert.ok(porukaJutra({ sisanje: '2026-12-06' }, u7).tekst.includes('12 dana od šišanja'));
+  assert.ok(porukaJutra({ sisanje: '2026-11-24' }, u7).tekst.includes('24 dana od šišanja'));
+  assert.ok(!porukaJutra({ sisanje: '2026-12-05' }, u7).tekst.includes('šišanja'));
+  assert.ok(!porukaJutra({}, u7).tekst.includes('šišanja'));
+  assert.deepStrictEqual(zaJutro([{ jutro: '06:30' }, {}, { jutro: '07:00' }], '07:00'), [{}, { jutro: '07:00' }]);
 }).then(async () => {
   // zaključana kopija: ista lozinka daje isti ključ i id, svako zaključavanje nov iv, druga lozinka ne otključava
   const a = await L.izvediKljuc('tajna lozinka 1');

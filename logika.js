@@ -137,7 +137,7 @@ const ukupnoXp = (s) => {
   const od = s.pocetak || '';
   const uspehaPoDanu = {};
   s.wins.forEach((w) => { if (!od || w.date >= od) uspehaPoDanu[w.date] = (uspehaPoDanu[w.date] || 0) + 1; });
-  return Object.entries(s.done).reduce((n, [k, dan]) => (k >= od ? n + Object.keys(dan).length : n), 0) * XP_STAVKA +
+  return Object.entries(s.done).reduce((n, [k, dan]) => (k >= od ? n + Object.keys(dan).reduce((a, id) => a + (s.tez?.[k]?.[id] ?? 1), 0) : n), 0) * XP_STAVKA +
     Object.values(uspehaPoDanu).reduce((n, broj) => n + Math.min(broj, USPEHA_DNEVNO), 0) * XP_USPEH;
 };
 
@@ -253,7 +253,26 @@ const novoStanje = (danas) => ({
 const CILJ = 100;
 const TERENI = ['beton', 'trava', 'dvorana', 'sljaka'];
 const IME_TERENA = { beton: 'Beton', trava: 'Trava', dvorana: 'Dvorana', sljaka: 'Šljaka' };
-const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4 };
+const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4, ceoTrening: 3 };
+
+// Težina stavke: lako 1, srednje 2, teško 3 poena (čaša vode i učenje ne nose isto). Nova stavka dobija procenu iz teksta,
+// a menja se dodirom. Kvačica pamti težinu u trenutku štikliranja (s.tez), pa promena važi od sledeće kvačice, ne unazad.
+const TEZINE = ['', 'lako', 'srednje', 'teško'];
+const bezKvacica = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const tezinaZa = (tekst) => {
+  const t = bezKvacica(tekst);
+  if (/\buc[ie]|ucenj|ispit|kolokvij|projek|posao|programir|kodir|dizajn|skic|knjig|teretan|trening|trc|plivanj|vezbaj/.test(t)) return 3;
+  if (/\bvod[aeu]\b|\bcas[aeu]\b|\bcaj|krevet|umij|tus|zub|smece|zalij|cvece|udah|prozor|suplement|vitamin|kaf[aeu]/.test(t)) return 1;
+  return 2;
+};
+// Jutarnja lista koju svako dobije od početka (može da se menja kao i ostale stavke).
+const JUTRO = ['Napravi plan dana', 'Popij suplemente'];
+
+// Dani između dva datuma (prelaz na letnje vreme ne smeta: zaokružuje se).
+const danaIzmedju = (a, b) => Math.round((uDatum(b) - uDatum(a)) / 864e5);
+// Kosa tvog tenisera: 0 odmah posle šišanja, 1 posle šest nedelja. Podsetnik da zakažeš: na svakih 12 dana.
+const SISANJE_DANA = 12;
+const kosaZa = (s, danas) => (s.sisanje ? Math.min(1, Math.max(0, danaIzmedju(s.sisanje, danas) / 42)) : 0);
 
 const noviMec = (danas) => ({ ti: 0, pro: 0, od: danas, zatvoren: pomeri(danas, -1) });
 const poeniSkrola = (min) => Math.floor((min || 0) / 15); // svakih 15 min skrola = poen za Starog ja
@@ -263,11 +282,16 @@ const poeniVremena = (dan = {}, pauza = false) => ({
   pro: pauza ? 0 : poeniSkrola(dan.skrol),
 });
 const poeniUspeha = (wins, k) => BODOVI.uspeh * Math.min(wins.filter((w) => w.date === k).length, USPEHA_DNEVNO);
-// Poeni jednog dana bez kazni (kazne se sabiraju kad se dan završi).
+// Poeni jednog dana bez kazni (kazne se sabiraju kad se dan završi). Kvačica nosi zapamćenu težinu (s.tez), inače 1;
+// od novog bodovanja (s.bodovanjeOd) ceo odrađen trening dana nosi još 3. Stari uspesi ostaju u istoriji, novih nema.
 const poeniZaDan = (s, k) => {
   const v = poeniVremena(s.time[k], s.tajmaut?.includes(k));
   const rekorda = Object.values(s.log?.[k] || {}).filter((z) => z.rekord).length;
-  return { ti: BODOVI.tik * Object.keys(s.done[k] || {}).length + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + v.ti, pro: v.pro };
+  const u = s.done[k] || {};
+  const kvacice = Object.keys(u).reduce((n, id) => n + (s.tez?.[k]?.[id] ?? BODOVI.tik), 0);
+  const trening = s.bodovanjeOd && k >= s.bodovanjeOd ? stavkeZa(s, k).training : [];
+  const ceo = trening.length && trening.every((t) => t.id in u) ? BODOVI.ceoTrening : 0;
+  return { ti: kvacice + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro };
 };
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
@@ -356,7 +380,8 @@ const daniZaZatvaranje = (zatvoren, od, danas) => {
 const ispravnoStanje = (s) => {
   const obj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   const stavke = (a) =>
-    Array.isArray(a) && a.every((x) => obj(x) && typeof x.id === 'string' && typeof x.text === 'string');
+    Array.isArray(a) && a.every((x) => obj(x) && typeof x.id === 'string' && typeof x.text === 'string' &&
+      (x.tezina === undefined || [1, 2, 3].includes(x.tezina)) && (x.jutro === undefined || typeof x.jutro === 'boolean'));
   const brojevi = (o) => obj(o) && Object.values(o).every(Number.isFinite);
   const zapis = (z) =>
     obj(z) && typeof z.ime === 'string' && obj(z.cilj) && brojevi({ a: z.cilj.serije, b: z.cilj.pon }) &&
@@ -386,7 +411,10 @@ const ispravnoStanje = (s) => {
       (s.mec.baza === undefined || (obj(s.mec.baza) && brojevi({ a: s.mec.baza.ti, b: s.mec.baza.pro }))))) &&
     (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
-    [s.skrolOd, s.izvestaj, s.kopija].every((d) => d === undefined || datum(d)) &&
+    [s.skrolOd, s.izvestaj, s.kopija, s.bodovanjeOd, s.sisanje].every((d) => d === undefined || datum(d)) &&
+    (s.tez === undefined || (obj(s.tez) && Object.entries(s.tez).every(([k, d]) => datum(k) && obj(d) && Object.values(d).every((w) => [1, 2, 3].includes(w))))) &&
+    (s.jutroV === undefined || Number.isInteger(s.jutroV)) &&
+    (s.jutroSat === undefined || /^(0[5-9]|10):(00|15|30|45)$/.test(s.jutroSat)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
@@ -423,7 +451,7 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, TEZINE, tezinaZa, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,

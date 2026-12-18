@@ -10,7 +10,7 @@ const NAJVISE = 5; // aplikacija je za jednog čoveka: telefon i par rezervnih m
 const PREFIKS = 'pretplate/';
 
 const TEKSTOVI = [
-  'Kraj dana: skrol, san, uspeh. Tri dodira, pa telefon na stranu.',
+  'Kraj dana: skrol, san i ocena dana. Tri dodira, pa telefon na stranu.',
   'Stari ja se nada da ćeš zaboraviti Kraj dana. Ne daj mu taj poen.',
   'Upiši dan dok ga se sećaš. San od 7 sati donosi +2.',
   'Neupisan skrol je +4 za Starog ja. Upiši ga sada.',
@@ -19,6 +19,26 @@ const TEKSTOVI = [
   'Poslednji poen dana: Kraj dana.',
 ];
 export const porukaZaDan = (datum) => ({ naslov: 'Gem po gem', tekst: TEKSTOVI[Math.floor(datum.getTime() / 864e5) % TEKSTOVI.length] });
+
+// Uz pretplatu telefon šalje samo datum šišanja i vreme jutarnjeg obaveštenja; ostali podaci ostaju na telefonu.
+export const proveriDodatno = (t) => ({
+  ...(/^\d{4}-\d{2}-\d{2}$/.test(t?.sisanje || '') && { sisanje: t.sisanje }),
+  ...(/^(0[5-9]|10):(00|15|30|45)$/.test(t?.jutro || '') && { jutro: t.jutro }),
+});
+const JUTARNJI = [
+  'Dobro jutro. Jutarnja lista čeka: plan dana i suplementi. Prvi poen dana je tvoj.',
+  'Novi dan, 0 : 0. Plan dana i suplementi, pa kreće meč.',
+  'Stari ja još spava. Otvori jutarnju listu pre njega.',
+  'Prvo plan dana, pa sve ostalo. Gem po gem.',
+];
+// Jutarnja poruka; na svakih 12 dana od šišanja i podsetnik da zakažeš sledeće. Termini su od 5 do 11 h, pa je UTC datum isti kao kod nas.
+export const porukaJutra = (p, datum) => {
+  const dana = p.sisanje ? Math.round((Date.parse(datum.toISOString().slice(0, 10)) - Date.parse(p.sisanje)) / 864e5) : 0;
+  const sisanje = dana >= 12 && dana % 12 === 0 ? ` Prošlo je ${dana} dana od šišanja: zakaži sledeće.` : '';
+  return { naslov: 'Gem po gem', tekst: JUTARNJI[Math.floor(datum.getTime() / 864e5) % JUTARNJI.length] + sisanje };
+};
+// Kome ide jutarnje obaveštenje u ovom terminu (bez izbora: 07:00).
+export const zaJutro = (pretplate, termin) => pretplate.filter((p) => (p.jutro || '07:00') === termin);
 
 // Prihvata samo pravu pretplatu poznatog servisa za obaveštenja, i samo polja koja trebaju.
 export function proveriPretplatu(p) {

@@ -1,6 +1,6 @@
 // GET /api/podsetnik → { javni }; POST /api/podsetnik  { akcija: 'ukljuci' | 'proba' | 'osvezi' | 'iskljuci', pretplata }
 // Aplikacija ovde javlja pretplatu telefona; obaveštenje u 22:15–22:30 šalje api/salji.mjs.
-import { proveriPretplatu, sacuvaj, obrisi, posalji, vapid } from './_podsetnik.mjs';
+import { proveriPretplatu, proveriDodatno, sacuvaj, obrisi, posalji, vapid } from './_podsetnik.mjs';
 
 const odgovor = (status, telo) => Response.json(telo, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -27,8 +27,8 @@ export async function POST(request) {
         return odgovor(200, { ok: true });
       case 'osvezi':
       case 'ukljuci':
-        if (!(await sacuvaj(p))) return odgovor(429, { greska: 'Već ima previše uređaja.' });
-        if (telo.akcija === 'ukljuci') await posalji(p, { naslov: 'Gem po gem', tekst: 'Podsetnik je uključen. Stiže svako veče između 22:15 i 22:30.' });
+        if (!(await sacuvaj({ ...p, ...proveriDodatno(telo) }))) return odgovor(429, { greska: 'Već ima previše uređaja.' });
+        if (telo.akcija === 'ukljuci') await posalji(p, { naslov: 'Gem po gem', tekst: 'Obaveštenja su uključena: ujutru jutarnja lista, uveče Kraj dana između 22:15 i 22:30.' });
         return odgovor(200, { ok: true });
       case 'proba': {
         const stanje = await posalji(p, { naslov: 'Gem po gem', tekst: 'Ovako izgleda podsetnik. Dodir otvara Kraj dana.' });

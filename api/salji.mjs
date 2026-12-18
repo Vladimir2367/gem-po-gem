@@ -1,15 +1,20 @@
-// Svako veče (raspored „podsetnik“ u vercel.json): obaveštenje za Kraj dana na svaki prijavljen telefon.
-// Funkcija nema javnu adresu, poziva je samo Vercelov raspored.
+// Rasporedi iz vercel.json: „podsetnik“ svako veče (Kraj dana) i „jutro“ na svakih 15 min od 5:00 do 10:45,
+// a svaki telefon dobija jutarnje obaveštenje samo u terminu koji je izabrao. Funkcija nema javnu adresu, poziva je samo Vercel.
 // shortcut: retko dvostruko pokretanje rasporeda znači dva obaveštenja; pamtiti executionId ako to počne da smeta.
+// Jutarnji termini čitaju pretplate iz Blob-a oko 720 puta mesečno; besplatni plan to podnosi, ali pratiti ako se dodaju novi rasporedi.
 import { handleSchedule } from '@vercel/schedules';
-import { svePretplate, posalji, porukaZaDan } from './_podsetnik.mjs';
+import { svePretplate, posalji, porukaZaDan, porukaJutra, zaJutro } from './_podsetnik.mjs';
+
+const termin = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export const POST = handleSchedule(async (m) => {
-  // posle zastoja Vercel pušta i zakasnela pokretanja: ne budi ga posle ponoći
-  if (Date.now() - m.scheduledAt.getTime() > 45 * 60 * 1000) return console.log('preskočeno, zakasnelo', m.executionId);
-  const poruka = porukaZaDan(m.scheduledAt);
-  const pretplate = await svePretplate();
-  const ishod = await Promise.allSettled(pretplate.map((p) => posalji(p, poruka)));
+  const jutro = m.name === 'jutro';
+  // posle zastoja Vercel pušta i zakasnela pokretanja: ne budi ga u pogrešno vreme
+  if (Date.now() - m.scheduledAt.getTime() > (jutro ? 30 : 45) * 60 * 1000) return console.log('preskočeno, zakasnelo', m.name, m.executionId);
+  const sve = await svePretplate();
+  const kome = jutro ? zaJutro(sve, termin.format(m.scheduledAt)) : sve;
+  if (!kome.length) return; // većina jutarnjih termina nema nikoga
+  const ishod = await Promise.allSettled(kome.map((p) => posalji(p, jutro ? porukaJutra(p, m.scheduledAt) : porukaZaDan(m.scheduledAt))));
   ishod.filter((x) => x.status === 'rejected').forEach((x) => console.error('slanje', x.reason?.statusCode || '', x.reason?.body || x.reason?.message));
-  console.log('podsetnik', m.executionId, ishod.map((x) => x.value || 'greška').join(', ') || 'nema pretplata');
+  console.log(m.name, m.executionId, ishod.map((x) => x.value || 'greška').join(', '));
 });
