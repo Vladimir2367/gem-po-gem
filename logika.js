@@ -152,6 +152,24 @@ const umorLika = (s, danas) => {
   const san = s.time[danas]?.san || s.time[pomeri(danas, -1)]?.san;
   return san > 0 ? Math.min(1, Math.max(0, (SAN_CILJ - san) / 120)) : 0;
 };
+// Ocena dana u Kraju dana (1–5) i šta ide uz bolje dane: trening, san od 7 h, skrol do 30 min (posle 14 ocenjenih dana).
+const OCENE = ['Loš', 'Slab', 'Okej', 'Dobar', 'Odličan'];
+const staDize = (s) => {
+  const dani = Object.entries(s.ocene || {});
+  if (dani.length < 14) return null;
+  const prosek = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const trening = new Set(s.training.map((t) => t.id));
+  return [
+    ['trening', (k) => Object.keys(s.done[k] || {}).some((id) => trening.has(id))],
+    ['san od 7 sati', (k) => (s.time[k]?.san || 0) >= SAN_CILJ],
+    ['skrol do 30 min', (k) => s.time[k]?.skrol !== undefined && s.time[k].skrol <= 30],
+  ].flatMap(([ime, uz]) => {
+    const da = dani.filter(([k]) => uz(k)).map(([, o]) => o);
+    const ne = dani.filter(([k]) => !uz(k)).map(([, o]) => o);
+    return da.length >= 3 && ne.length >= 3 ? [{ ime, razlika: prosek(da) - prosek(ne) }] : []; // premalo dana na jednoj strani: nema poređenja
+  }).sort((a, b) => Math.abs(b.razlika) - Math.abs(a.razlika));
+};
+
 // Stari ja na terenu: kad vodiš bar 10, nervozan je; kad on vodi bar 10, zavalio se sa telefonom.
 const raspolozenjeStarog = (mec) => (mec.ti - mec.pro >= 10 ? 'nervozan' : mec.pro - mec.ti >= 10 ? 'zavaljen' : 'miran');
 
@@ -374,6 +392,8 @@ const ispravnoStanje = (s) => {
     (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
     (s.rekordi === undefined || (Array.isArray(s.rekordi) && s.rekordi.length <= 30 && s.rekordi.every(rekord))) &&
+    (s.ocene === undefined || (obj(s.ocene) && Object.entries(s.ocene).every(([k, o]) => datum(k) && Number.isInteger(o) && o >= 1 && o <= 5))) &&
+    (s.obimi === undefined || (obj(s.obimi) && Object.entries(s.obimi).every(([k, o]) => datum(k) && obj(o) && Object.values(o).every((x) => Number.isFinite(x) && x > 0 && x < 300)))) &&
     (s.misici === undefined || (obj(s.misici) && Object.values(s.misici).every((m) =>
       Array.isArray(m) && m.length > 0 && m.every((x) => typeof x === 'string') && new Set(m).size === m.length)))
   );
@@ -403,7 +423,7 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,

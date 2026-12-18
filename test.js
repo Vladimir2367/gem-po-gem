@@ -507,6 +507,20 @@ assert.strictEqual(N.tegovi(61), null); // ne može se složiti
 assert.deepStrictEqual(N.zagrevanje(100), [[20, 10], [50, 5], [70, 3], [85, 1]]);
 assert.deepStrictEqual(N.zagrevanje(55), [[20, 10], [27.5, 5], [37.5, 3], [47.5, 1]]);
 assert.deepStrictEqual(N.zagrevanje(30), [[20, 10], [25, 1]]); // bez serija lakših od prethodne
+// ocena dana: šta ide uz bolje dane, tek posle 14 ocena i samo kad ima bar 3 dana sa obe strane
+const ocenjeno = { ...L.novoStanje('2026-12-01'), training: [{ id: 't', text: 'Čučanj 3×5' }], ocene: {}, done: {}, time: {} };
+for (let i = 0; i < 14; i++) {
+  const k = L.pomeri('2026-12-01', i);
+  ocenjeno.ocene[k] = i % 2 ? 4 : 2;
+  if (i % 2) ocenjeno.done[k] = { t: 'x' };
+  ocenjeno.time[k] = { san: 400 + i * 5 };
+}
+assert.strictEqual(L.staDize({ ...ocenjeno, ocene: { '2026-12-01': 5 } }), null);
+const dize = L.staDize(ocenjeno);
+assert.deepStrictEqual(dize[0], { ime: 'trening', razlika: 2 });
+assert.ok(!dize.some((x) => x.ime === 'skrol do 30 min')); // skrol nije upisivan: nema poređenja
+assert.ok(L.ispravnoStanje({ ...ocenjeno, obimi: { '2026-12-01': { ruka: 38.5, struk: 80 } } }));
+for (const lose of [{ ocene: { '2026-12-01': 6 } }, { ocene: { x: 3 } }, { obimi: { '2026-12-01': { ruka: '<b>' } } }, { obimi: { '2026-12-01': 38 } }]) assert.ok(!L.ispravnoStanje({ ...ocenjeno, ...lose }), JSON.stringify(lose));
 // san na liku i raspoloženje Starog ja
 assert.strictEqual(L.umorLika(L.novoStanje('2026-12-14'), '2026-12-14'), 0);
 assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12-15'), 1); // jučerašnji upis važi dok nema današnjeg
