@@ -6,22 +6,24 @@ const KES = 'gem-po-gem';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
-// Podsetnik u 22:15–22:30 (šalje ga api/salji.mjs). iPhone traži da se svako obaveštenje i prikaže.
+// Obaveštenja šalje api/salji.mjs: ujutru jutarnja lista (cilj „jutro“), uveče Kraj dana. iPhone traži da se svako i prikaže.
 self.addEventListener('push', (e) => {
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch { /* prazno ili neispravno: običan tekst ispod */ }
   e.waitUntil(self.registration.showNotification(p.naslov || 'Gem po gem', {
-    body: p.tekst || 'Kraj dana: upiši skrol, san i uspeh.', icon: 'ikone/ikona-192.png', tag: 'kraj-dana', lang: 'sr-Latn',
+    body: p.tekst || 'Kraj dana: upiši skrol, san i ocenu dana.', icon: 'ikone/ikona-192.png', tag: p.cilj || 'kraj-dana', data: p.cilj || 'kraj-dana', lang: 'sr-Latn',
   }));
 });
 
-// Dodir na obaveštenje otvara aplikaciju na „Kraj dana“ (otvorenoj javi porukom, inače je pokreni sa ?kraj).
+// Dodir na večernje obaveštenje otvara „Kraj dana“ (otvorenoj aplikaciji javi porukom, inače je pokreni sa ?kraj);
+// jutarnje samo otvara aplikaciju, da se skrol ne upiše ujutru.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const kraj = e.notification.data !== 'jutro';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((prozori) => {
     const p = prozori[0];
-    if (!p) return self.clients.openWindow('./?kraj');
-    p.postMessage('kraj-dana');
+    if (!p) return self.clients.openWindow(kraj ? './?kraj' : './');
+    if (kraj) p.postMessage('kraj-dana');
     return p.focus();
   }));
 });

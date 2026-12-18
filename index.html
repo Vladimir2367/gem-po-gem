@@ -565,7 +565,6 @@
 <script src="zzfx.js"></script>
 <script src="izvestaj.js"></script>
 <script src="tenis.js"></script>
-<script src="sah.js"></script>
 <script src="lik.js"></script>
 <script>
 'use strict';
@@ -1140,6 +1139,12 @@ const tezinaUz = (id, k) => {
   const t = s.training.find((x) => x.id === id);
   return t ? (/\d+×\d+/.test(t.text) ? 2 : 1) : [...s.habits, ...s.tasks].find((x) => x.id === id)?.tezina ?? 1;
 };
+// Ceo trening dana (+3) se pamti uz kvačice, kao i težina: proverava se samo kad se nešto štiklira.
+const uskladiBonus = (k) => {
+  const t = stavkeDana(k).training;
+  if (t.length && t.every((x) => x.id in (S.done[k] || {}))) ((S.tez ??= {})[k] ??= {})._trening = BODOVI.ceoTrening;
+  else if (S.tez?.[k]) delete S.tez[k]._trening;
+};
 // Težina ostaje uz kvačicu: kasnija promena težine ne menja već osvojene poene.
 const zapamtiTezinu = (id, k) => {
   const w = tezinaUz(id, k);
@@ -1550,7 +1555,7 @@ async function javiPodesavanja() {
   try {
     const sub = await (await saRokom(navigator.serviceWorker.ready, 8000)).pushManager.getSubscription();
     if (sub) await javiServeru('osvezi', sub.toJSON());
-  } catch { /* bez interneta: šalje se pri sledećem otvaranju (osveziPodsetnik) */ }
+  } catch { localStorage.setItem(PODSETNIK, '2000-01-01'); } // bez interneta: osveziPodsetnik šalje pri sledećem otvaranju
 }
 
 async function javiServeru(akcija, pretplata) {
@@ -1603,7 +1608,7 @@ async function osveziPodsetnik() {
     const sub = await reg.pushManager.getSubscription();
     if (!sub) {
       localStorage.removeItem(PODSETNIK);
-      if (tab === 'nivo') crtaj();
+      if (tab === 'podesavanja') crtaj();
       return;
     }
     await javiServeru('osvezi', sub.toJSON());
@@ -2118,6 +2123,7 @@ function sacuvajUpis(f, dalje) {
   ((S.log ??= {})[izabran] ??= {})[id] = { ime, sets, cilj: { serije: m.serije, pon: m.pon, ...(m.do && { do: m.do }) }, osecaj: f.osecaj.value, ...((rekordPao || bioRekord) && { rekord: true }) };
   S.done[izabran][id] = tekst;
   if (novaKvacica) zapamtiTezinu(id, izabran);
+  uskladiBonus(izabran);
   bodovi(izabran, poeniZaDan(S, izabran).ti - poeniPre, 0);
   pusti(rekordPao && !bioRekord ? 'poen' : 'pok');
   if (rekordPao && !bioRekord) slavi = true;
@@ -2270,7 +2276,9 @@ function deoSaha() {
     <p class="sivo">Pravi protivnik, od početnika do majstora. Partija ostaje sačuvana kad zatvoriš, pa nastavljaš kad stigneš.</p>
     <button class="siroko" data-akcija="sah">Igraj šah</button></section>`;
 }
-function pokreniSah() {
+const ucitajSkriptu = (src) => new Promise((ok, ne) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ne; document.head.append(s); });
+async function pokreniSah() {
+  if (!window.Sah) try { await ucitajSkriptu('sah.js'); } catch { return poruka('Šah se nije učitao. Treba internet za prvo otvaranje.'); }
   prozor('<h1 class="vh">Šah</h1><div class="sah-mesto"></div>');
   $('prozor').classList.add('igra');
   igraSaha = Sah.pokreni($('prozor').querySelector('.sah-mesto'), { naKraj: () => {} }); // rezultat pokazuje sama tabla, a Karijera ga broji po zatvaranju
@@ -2711,6 +2719,7 @@ document.addEventListener('change', async (e) => {
       delete S.done[izabran][el.dataset.id];
       if (S.tez?.[izabran]) delete S.tez[izabran][el.dataset.id];
     }
+    uskladiBonus(izabran);
     bodovi(izabran, poeniZaDan(S, izabran).ti - pre, 0);
     if (el.checked) pusti('pok');
     if (el.checked && izabran >= S.mec.od) letiLoptica(el.getBoundingClientRect());
@@ -2721,11 +2730,11 @@ document.addEventListener('change', async (e) => {
     osvezi();
     javiPodesavanja();
     poruka(`Jutarnje obaveštenje stiže u ${el.value}.`);
-  } else if (el.id === 'sisanje-datum' && el.value && el.value <= danasKljuc()) {
+  } else if (el.id === 'sisanje-datum' && /^\d{4}-\d{2}-\d{2}$/.test(el.value) && el.value <= danasKljuc()) {
     S.sisanje = el.value;
     osvezi();
     javiPodesavanja();
-  } else if (el.id === 'datum' && el.value) {
+  } else if (el.id === 'datum' && /^\d{4}-\d{2}-\d{2}$/.test(el.value)) {
     izabran = el.value;
     crtaj();
   } else if (el.id === 'slika' && el.files[0]) {

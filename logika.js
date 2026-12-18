@@ -285,14 +285,14 @@ const poeniVremena = (dan = {}, pauza = false) => ({
 });
 const poeniUspeha = (wins, k) => BODOVI.uspeh * Math.min(wins.filter((w) => w.date === k).length, USPEHA_DNEVNO);
 // Poeni jednog dana bez kazni (kazne se sabiraju kad se dan završi). Kvačica nosi zapamćenu težinu (s.tez), inače 1;
-// od novog bodovanja (s.bodovanjeOd) ceo odrađen trening dana nosi još 3. Stari uspesi ostaju u istoriji, novih nema.
+// ceo odrađen trening nosi još 3, zapamćeno u s.tez[dan]._trening kad je štiklirana poslednja vežba (kasnije dodavanje ili
+// brisanje vežbe ne menja već osvojeno, pa se meč ne razilazi sa danom). Stari uspesi ostaju u istoriji, novih nema.
 const poeniZaDan = (s, k) => {
   const v = poeniVremena(s.time[k], s.tajmaut?.includes(k));
   const rekorda = Object.values(s.log?.[k] || {}).filter((z) => z.rekord).length;
   const u = s.done[k] || {};
   const kvacice = Object.keys(u).reduce((n, id) => n + (s.tez?.[k]?.[id] ?? BODOVI.tik), 0);
-  const trening = s.bodovanjeOd && k >= s.bodovanjeOd ? stavkeZa(s, k).training : [];
-  const ceo = trening.length && trening.every((t) => t.id in u) ? BODOVI.ceoTrening : 0;
+  const ceo = s.tez?.[k]?._trening ? BODOVI.ceoTrening : 0;
   return { ti: kvacice + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro };
 };
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });

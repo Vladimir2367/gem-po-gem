@@ -536,9 +536,12 @@ const tez = { ...L.novoStanje('2026-12-14'), habits: [{ id: 'v', text: 'Čaša v
 tez.done = { '2026-12-17': { v: 'x', u: 'x' }, '2026-12-18': { v: 'x', u: 'x', t1: 'x', t2: 'x' } };
 tez.tez = { '2026-12-18': { u: 3, t1: 2 } };
 assert.strictEqual(L.poeniZaDan(tez, '2026-12-17').ti, 2); // pre zapisa težine: po 1, kao ranije
-assert.strictEqual(L.poeniZaDan(tez, '2026-12-18').ti, 1 + 3 + 2 + 1); // bez novog bodovanja nema bonusa za ceo trening
-assert.strictEqual(L.poeniZaDan({ ...tez, bodovanjeOd: '2026-12-18' }, '2026-12-18').ti, 1 + 3 + 2 + 1 + 3);
-assert.strictEqual(L.poeniZaDan({ ...tez, bodovanjeOd: '2026-12-18', done: { ...tez.done, '2026-12-18': { v: 'x', t1: 'x' } } }, '2026-12-18').ti, 1 + 2); // pola treninga: bez bonusa
+assert.strictEqual(L.poeniZaDan(tez, '2026-12-18').ti, 1 + 3 + 2 + 1); // bonus za ceo trening tek kad je zapamćen uz kvačicu
+const ceoTrening = { ...tez, tez: { '2026-12-18': { ...tez.tez['2026-12-18'], _trening: 3 } } };
+assert.strictEqual(L.poeniZaDan(ceoTrening, '2026-12-18').ti, 1 + 3 + 2 + 1 + 3);
+assert.strictEqual(L.poeniZaDan({ ...ceoTrening, training: [] }, '2026-12-18').ti, 1 + 3 + 2 + 1 + 3); // brisanje vežbe kasnije ne menja osvojeno
+assert.strictEqual(L.ukupnoXp(ceoTrening), L.ukupnoXp(tez)); // bonus ne ulazi u XP (nije kvačica)
+assert.ok(L.ispravnoStanje(ceoTrening));
 assert.strictEqual(L.ukupnoXp(tez), (2 + 7) * 10); // XP prati iste težine
 assert.ok(L.ispravnoStanje({ ...tez, bodovanjeOd: '2026-12-18', jutroV: 1, jutroSat: '06:45', sisanje: '2026-12-10' }));
 for (const lose of [{ tez: { '2026-12-18': { u: 5 } } }, { tez: { x: { u: 2 } } }, { habits: [{ id: 'a', text: 'x', tezina: 4 }] }, { habits: [{ id: 'a', text: 'x', jutro: 'da' }] },
@@ -610,6 +613,28 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   assert.ok(!porukaJutra({ sisanje: '2026-12-05' }, u7).tekst.includes('šišanja'));
   assert.ok(!porukaJutra({}, u7).tekst.includes('šišanja'));
   assert.deepStrictEqual(zaJutro([{ jutro: '06:30' }, {}, { jutro: '07:00' }], '07:00'), [{}, { jutro: '07:00' }]);
+  assert.strictEqual(porukaJutra({}, u7).cilj, 'jutro');
+  // telefon: jutarnje obaveštenje nosi svoju oznaku; dodir na njega samo otvara aplikaciju, večernje otvara Kraj dana
+  const swObavestenja = (prozori) => {
+    const h = {}; const otvoreno = []; const poslato = []; const prikazano = [];
+    require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
+      self: { addEventListener: (v, f) => { h[v] = f; }, registration: { showNotification: async (t, o) => { prikazano.push(o); } },
+        clients: { matchAll: async () => prozori.map(() => ({ postMessage: (m) => poslato.push(m), focus: async () => {} })), openWindow: async (u) => { otvoreno.push(u); } } },
+      location: { origin: 'https://x' }, URL, Response, setTimeout, caches: {}, fetch: () => {},
+    });
+    const dogadjaj = async (vrsta, e) => { let p; h[vrsta]({ ...e, waitUntil: (x) => { p = x; } }); await p; };
+    return { h, otvoreno, poslato, prikazano, dogadjaj };
+  };
+  const t1 = swObavestenja([]);
+  await t1.dogadjaj('push', { data: { json: () => porukaJutra({}, u7) } });
+  assert.deepStrictEqual([t1.prikazano[0].tag, t1.prikazano[0].data], ['jutro', 'jutro']);
+  await t1.dogadjaj('notificationclick', { notification: { data: 'jutro', close: () => {} } });
+  await t1.dogadjaj('notificationclick', { notification: { data: 'kraj-dana', close: () => {} } });
+  assert.deepStrictEqual(t1.otvoreno, ['./', './?kraj']);
+  const t2 = swObavestenja([1]);
+  await t2.dogadjaj('notificationclick', { notification: { data: 'jutro', close: () => {} } });
+  await t2.dogadjaj('notificationclick', { notification: { data: undefined, close: () => {} } });
+  assert.deepStrictEqual([t2.otvoreno, t2.poslato], [[], ['kraj-dana']]);
 }).then(async () => {
   // zaključana kopija: ista lozinka daje isti ključ i id, svako zaključavanje nov iv, druga lozinka ne otključava
   const a = await L.izvediKljuc('tajna lozinka 1');

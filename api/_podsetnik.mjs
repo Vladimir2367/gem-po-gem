@@ -35,7 +35,7 @@ const JUTARNJI = [
 export const porukaJutra = (p, datum) => {
   const dana = p.sisanje ? Math.round((Date.parse(datum.toISOString().slice(0, 10)) - Date.parse(p.sisanje)) / 864e5) : 0;
   const sisanje = dana >= 12 && dana % 12 === 0 ? ` Prošlo je ${dana} dana od šišanja: zakaži sledeće.` : '';
-  return { naslov: 'Gem po gem', tekst: JUTARNJI[Math.floor(datum.getTime() / 864e5) % JUTARNJI.length] + sisanje };
+  return { naslov: 'Gem po gem', tekst: JUTARNJI[Math.floor(datum.getTime() / 864e5) % JUTARNJI.length] + sisanje, cilj: 'jutro' };
 };
 // Kome ide jutarnje obaveštenje u ovom terminu (bez izbora: 07:00).
 export const zaJutro = (pretplate, termin) => pretplate.filter((p) => (p.jutro || '07:00') === termin);
