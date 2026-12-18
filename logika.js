@@ -365,7 +365,7 @@ const ispravnoStanje = (s) => {
       (s.mec.baza === undefined || (obj(s.mec.baza) && brojevi({ a: s.mec.baza.ti, b: s.mec.baza.pro }))))) &&
     (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
-    [s.skrolOd, s.izvestaj].every((d) => d === undefined || datum(d)) &&
+    [s.skrolOd, s.izvestaj, s.kopija].every((d) => d === undefined || datum(d)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
@@ -376,8 +376,30 @@ const ispravnoStanje = (s) => {
   );
 };
 
+// ---------- zaključana kopija ----------
+// Iz lozinke se izvode ključ (prvih 32 bajta) i ime kopije na serveru (drugih 32): server dobija samo ime i šifrovano,
+// a iz imena ne može da dođe do ključa. Na novom telefonu je dovoljna lozinka.
+const u64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };
+const iz64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const izvediKljuc = async (lozinka) => {
+  const osnova = await crypto.subtle.importKey('raw', new TextEncoder().encode(lozinka), 'PBKDF2', false, ['deriveBits']);
+  const b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('gem-po-gem/kopija/v1'), iterations: 600000 }, osnova, 512));
+  return { kljuc: b.slice(0, 32), id: [...b.slice(32)].map((x) => x.toString(16).padStart(2, '0')).join('') };
+};
+const aes = (kljuc, upotreba) => crypto.subtle.importKey('raw', kljuc, 'AES-GCM', false, [upotreba]);
+// „iv.šifrovano“ u base64; svako slanje ima nov iv
+const zakljucaj = async (tekst, kljuc) => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return `${u64(iv)}.${u64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(kljuc, 'encrypt'), new TextEncoder().encode(tekst))))}`;
+};
+const otkljucaj = async (paket, kljuc) => {
+  const [iv, sifra] = paket.split('.').map(iz64);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, await aes(kljuc, 'decrypt'), sifra));
+};
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
     KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, snagaLika,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,

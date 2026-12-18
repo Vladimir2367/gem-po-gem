@@ -513,5 +513,49 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
     assert.strictEqual(proveriPretplatu(losa), null, JSON.stringify(losa)?.slice(0, 80));
   }
   assert.ok(porukaZaDan(new Date('2026-12-15T21:15:00Z')).tekst.length > 10);
+}).then(async () => {
+  // zaključana kopija: ista lozinka daje isti ključ i id, svako zaključavanje nov iv, druga lozinka ne otključava
+  const a = await L.izvediKljuc('tajna lozinka 1');
+  const b = await L.izvediKljuc('tajna lozinka 1');
+  assert.ok(a.id === b.id && /^[0-9a-f]{64}$/.test(a.id) && a.kljuc.length === 32);
+  const tekst = JSON.stringify({ v: 1, ime: 'Čučanj 3×8' });
+  const paket = await L.zakljucaj(tekst, a.kljuc);
+  assert.ok(/^[A-Za-z0-9+/]+={0,2}\.[A-Za-z0-9+/]+={0,2}$/.test(paket) && !paket.includes('Čučanj'));
+  assert.strictEqual(await L.otkljucaj(paket, b.kljuc), tekst);
+  assert.notStrictEqual(await L.zakljucaj(tekst, a.kljuc), paket);
+  await assert.rejects(L.otkljucaj(paket, (await L.izvediKljuc('druga lozinka 2')).kljuc));
+  const velika = new Uint8Array(300000).map((_, i) => i % 251);
+  assert.deepStrictEqual(L.iz64(L.u64(velika)), velika); // velika kopija se ne lomi na pretvaranju
+  // server odbija sve što nije ispravno, pre nego što dirne skladište
+  const { POST } = await import('./api/kopija.mjs');
+  const zahtev = (telo, zaglavlja = {}) => POST(new Request('http://x/api/kopija', { method: 'POST', headers: zaglavlja, body: typeof telo === 'string' ? telo : JSON.stringify(telo) }));
+  for (const [telo, status] of [['{', 400], [{ akcija: 'citaj', id: '../pretplate/x' }, 400], [{ akcija: 'citaj', id: 'A'.repeat(64) }, 400],
+    [{ akcija: 'cuvaj', id: 'a'.repeat(64), paket: '<b>x</b>' }, 400], [{ akcija: 'cuvaj', id: 'a'.repeat(64) }, 400], [{ akcija: 'sve', id: 'a'.repeat(64) }, 400]]) {
+    assert.strictEqual((await zahtev(telo)).status, status, JSON.stringify(telo));
+  }
+  assert.strictEqual((await zahtev({}, { 'content-length': '5000000' })).status, 413);
+  assert.ok(L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: '2026-12-18' }) && !L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: 'juče' }));
+  // service worker: spora mreža (teretana) → sačuvana verzija posle 1,5 s; bez mreže odmah; brza mreža → nova verzija ide i u keš
+  const pokreniSw = (mreza, kes) => {
+    const h = {}; const stavljeno = [];
+    require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
+      self: { addEventListener: (vrsta, f) => { h[vrsta] = f; } }, location: { origin: 'https://x' }, URL, Response, setTimeout,
+      caches: { match: async () => kes, open: async () => ({ put: async (z, o) => { stavljeno.push(o); } }) }, fetch: () => mreza,
+    });
+    let odgovor;
+    h.fetch({ request: { method: 'GET', url: 'https://x/index.html' }, respondWith: (o) => { odgovor = o; }, waitUntil: () => {} });
+    return { odgovor, stavljeno };
+  };
+  const sacuvana = new Response('stara');
+  let pocetak = Date.now();
+  assert.strictEqual(await pokreniSw(new Promise(() => {}), sacuvana).odgovor, sacuvana);
+  assert.ok(Date.now() - pocetak >= 1400 && Date.now() - pocetak < 2500, Date.now() - pocetak);
+  pocetak = Date.now();
+  assert.strictEqual(await pokreniSw(Promise.reject(new TypeError('offline')), sacuvana).odgovor, sacuvana);
+  assert.ok(Date.now() - pocetak < 200);
+  const brzo = pokreniSw(Promise.resolve(new Response('nova')), sacuvana);
+  assert.strictEqual(await (await brzo.odgovor).text(), 'nova');
+  assert.strictEqual(brzo.stavljeno.length, 1);
+  assert.strictEqual((await pokreniSw(Promise.reject(new TypeError('offline')), undefined).odgovor).type, 'error');
   console.log('Sve provere prolaze.');
 }).catch((e) => { console.error(e); process.exit(1); });

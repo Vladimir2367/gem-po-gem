@@ -138,6 +138,7 @@
   .setovi .jaci { font-weight: 800; }
   .setovi .sad { text-decoration: underline 2px var(--loptica); text-underline-offset: 5px; }
   .stari-ja { margin: 12px 0 0; text-align: center; font-size: .95rem; font-style: italic; }
+  .stari-ja.vest { font-style: normal; }
   #tabla.kratka { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 16px; }
   .kratka .igrac { flex-direction: row; align-items: center; gap: 10px; }
   .kratka .igrac.ti { justify-content: flex-end; }
@@ -306,7 +307,8 @@
   .sati span:first-child { transform: none; }
   .sati span:last-child { transform: translateX(-100%); }
   .tacka { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
-  .kat { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 10px; align-items: center; padding: 12px 0 6px; border-bottom: 1px solid var(--tiho); }
+  .kat { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--tiho); }
+  .kat .desno { display: flex; align-items: center; gap: 4px; }
   .kat .naziv { display: flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
   /* vrednost je dugme: dodir otvara točkić */
   .vrednost { background: rgb(244 246 242 / .1); border: 0; border-radius: 10px; min-height: 40px; padding: 4px 12px; font: 800 1.15rem/1 var(--naslovi); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -322,14 +324,14 @@
   .tocak:focus-visible { outline-offset: -2px; }
   .tockovi b { width: 52px; text-align: left; font: 700 1.05rem/1 var(--naslovi); }
   .kat .napomena { grid-column: 2 / -1; margin: 2px 0 0; font-size: .84rem; }
-  .kat .dugmad { grid-column: 2 / -1; display: flex; align-items: center; margin-top: 2px; }
-  .kat .dugmad button { white-space: nowrap; background: none; border: 0; border-radius: 0; min-height: 40px; padding: 0 12px; font: 700 .92rem/1 var(--naslovi); letter-spacing: .03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
-  .kat .dugmad button:first-child { padding-left: 0; }
-  .kat .dugmad button + button { border-left: 1px solid var(--tiho); }
-  .kat .dugmad .start { margin-left: auto; border: 0 !important; padding-right: 0; }
-  .kat .dugmad .start.glavno { padding: 0 14px; border-radius: 999px; }
-  .kat .dugmad .ik { width: 16px; height: 16px; }
-  @media (hover: hover) { .kat .dugmad button:not(.glavno):hover { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
+  .kat .start { white-space: nowrap; background: none; border: 0; border-radius: 0; min-height: 44px; padding: 0 12px; font: 700 .92rem/1 var(--naslovi); letter-spacing: .03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .kat .start.glavno { padding: 0 14px; border-radius: 999px; }
+  .kat .start .ik { width: 16px; height: 16px; }
+  @media (hover: hover) { .kat .start:not(.glavno):hover { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
+  .sklop > summary { list-style: none; cursor: pointer; }
+  .sklop h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .sklop > summary::-webkit-details-marker { display: none; }
+  .sklop[open] > summary small { visibility: hidden; }
   .grafikon { display: grid; grid-template-columns: 30px repeat(7, 1fr); gap: 6px; margin-top: 14px; }
   .osa { display: flex; flex-direction: column; justify-content: space-between; height: 180px; color: var(--tekst2); font-size: .72rem; }
   .stubac { background: none; border: 0; padding: 0; min-height: 0; border-radius: 4px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
@@ -492,6 +494,7 @@
   <symbol id="i-pauza" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13"/></symbol>
   <symbol id="i-vaga" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 11a4 4 0 0 1 8 0zM12 11l1.6-2.2"/></symbol>
   <symbol id="i-izvestaj" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V4M19 20v-5"/></symbol>
+  <symbol id="i-kopija" viewBox="0 0 24 24"><path d="M12 4v10.5M7.5 10 12 14.5 16.5 10M5 19.5h14"/></symbol>
   <symbol id="i-osvezi" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
   <symbol id="i-lopta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:#d9f04a;stroke:none"/><path d="M4.3 6.6c3.6 3 3.6 7.8 0 10.8M19.7 6.6c-3.6 3-3.6 7.8 0 10.8" style="fill:none;stroke:#fbfdf0;stroke-width:1.6"/></symbol>
 </svg>
@@ -653,10 +656,13 @@ function zatvoriDane() {
   return zbir;
 }
 
+let vest = ''; // jučerašnji rezultat, red ispod setova na tabli (poruka bi pokrila prvu stavku)
 function javiKraj(z) {
   const delovi = [z.pro && `Stari ja ${znakBroj(z.pro)}`, z.ti && `ti ${znakBroj(z.ti)}`].filter(Boolean);
   const skrol = z.bezSkrola ? ` Skrol nije upisan${z.bezSkrola > 1 ? ` ${z.bezSkrola} dana` : ''}.` : '';
-  if (delovi.length) poruka(`${z.dana > 1 ? 'Propušteni dani' : 'Jučerašnji dan'}: ${delovi.join(', ')}.${skrol} Danas je nova šansa.`);
+  if (!delovi.length) return;
+  vest = `${z.dana > 1 ? 'Propušteni dani' : 'Jučerašnji dan'}: ${delovi.join(', ')}.${skrol} Danas je nova šansa.`;
+  crtaj();
 }
 
 function proveriKraj() {
@@ -721,7 +727,7 @@ function tabla() {
       <tr><th scope="col">${IME_TERENA[teren]}</th>${dani.map(([k, ime]) => `<th scope="col"${k === danas ? ' class="sad" aria-current="date"' : ''}>${ime.slice(0, 2)}</th>`).join('')}</tr>
       <tr><th scope="row">Ti</th>${p.map((x, i) => celija(x, 'ti', dani[i][0])).join('')}</tr>
       <tr><th scope="row">Stari ja</th>${p.map((x, i) => celija(x, 'pro', dani[i][0])).join('')}</tr>
-    </table>${S.mec.pro > S.mec.ti ? `<p class="stari-ja">Stari ja: „${STARI_JA[Math.round(uDatum(danas).getTime() / 864e5) % STARI_JA.length]}“</p>` : ''}`;
+    </table>${vest ? `<p class="stari-ja vest">${vest}</p>` : S.mec.pro > S.mec.ti ? `<p class="stari-ja">Stari ja: „${STARI_JA[Math.round(uDatum(danas).getTime() / 864e5) % STARI_JA.length]}“</p>` : ''}`;
 }
 
 function letiLoptica(od) {
@@ -1091,7 +1097,8 @@ const PRIKAZI = {
         <span class="sivo">${s.training.length ? `${tr}/${s.training.length} odrađeno` : S.planOd ? 'dan za odmor' : 'nema plana'}</span>${ik('desno')}</button>
       ${vrh && !izvestaj ? '' : krajDanaRed('')}
       ${danasJe && trebaMerenje(S.tezina, danas) ? poziv('merenje', 'vaga', 'Nedeljno merenje', 'za vikend') : ''}
-      ${mozeTajm && !tajm ? poziv('tajmaut', 'pauza', 'Medicinski tajm-aut', 'bolest ili put') : ''}`;
+      ${mozeTajm && !tajm ? poziv('tajmaut', 'pauza', 'Medicinski tajm-aut', 'bolest ili put') : ''}
+      ${danasJe && !oblak() && razmakDana(S.kopija || S.pocetak || danas, danas) >= 7 ? poziv('izvoz', 'kopija', 'Sačuvaj kopiju', 'prošlo je 7 dana') : ''}`;
   },
 
   trening() {
@@ -1132,14 +1139,9 @@ const PRIKAZI = {
       const x = k.id.startsWith('a-') ? `<button class="x" data-akcija="obrisiAktivnost" data-id="${k.id}" aria-label="Obriši aktivnost: ${k.ime}">${ik('x')}</button>` : '';
       return `<div class="kat">
         <i class="tacka" style="background:${k.boja}"></i><span class="naziv">${k.ime}${x}</span>
-        <button class="vrednost" data-akcija="tocak" data-kat="${k.id}" aria-label="${k.ime}: ${trajanje(min)}. Promeni">${trajanje(min)}</button>
-        ${k.id === 'skrol' ? '<p class="sivo napomena">Svakih 15 min je poen za Starog ja.</p>' : ''}
-        <div class="dugmad">
-          <button data-akcija="vreme" data-kat="${k.id}" data-v="-15" aria-label="${k.ime}: oduzmi 15 minuta">−15</button>
-          <button data-akcija="vreme" data-kat="${k.id}" data-v="15" aria-label="${k.ime}: dodaj 15 minuta">+15</button>
-          <button data-akcija="vreme" data-kat="${k.id}" data-v="60" aria-label="${k.ime}: dodaj sat">+1 h</button>
-          ${danasJe || radi ? `<button data-akcija="stoperica" data-kat="${k.id}" class="start${radi ? ' glavno' : ''}" aria-label="${k.ime}: ${radi ? 'zaustavi štopericu' : 'pokreni štopericu'}">${radi ? `${ik('stop')}${trajanje(Math.floor((Date.now() - S.timer.start) / 60000))}` : `${ik('start')}Start`}</button>` : ''}
-        </div></div>`;
+        <span class="desno">${danasJe || radi ? `<button data-akcija="stoperica" data-kat="${k.id}" class="start${radi ? ' glavno' : ''}" aria-label="${k.ime}: ${radi ? 'zaustavi štopericu' : 'pokreni štopericu'}">${radi ? `${ik('stop')}${trajanje(Math.floor((Date.now() - S.timer.start) / 60000))}` : `${ik('start')}Start`}</button>` : ''}
+        <button class="vrednost" data-akcija="tocak" data-kat="${k.id}" aria-label="${k.ime}: ${trajanje(min)}. Promeni">${trajanje(min)}</button></span>
+        ${k.id === 'skrol' ? '<p class="sivo napomena">Svakih 15 min je poen za Starog ja.</p>' : ''}</div>`;
     }).join('');
 
     const dani = [...Array(7)].map((_, i) => pomeri(izabran, i - 6));
@@ -1196,18 +1198,18 @@ const PRIKAZI = {
           ${[...S.turniri].reverse().map((t) => `<li><i class="tacka" style="background:${BOJA_TERENA[t.teren]}"></i><span class="raste">${IME_TERENA[t.teren]} <span class="sivo">· ${t.pobeda ? 'pobeda' : 'poraz'}, ${kratko(t.datum)}</span></span><b>${t.ti} : ${t.pro}</b></li>`).join('')}
         </ul></section>
       ${deoTenisa()}
-      <section class="deo"><h2>Pravila meča</h2>${pravila()}</section>
-      <section class="deo"><h2>Put</h2><ul class="tabelica">${NIVOI.map((l, i) => `
+      <section class="deo"><details class="sklop"><summary><h2>Pravila meča <small>prikaži</small></h2></summary>${pravila()}</details></section>
+      <section class="deo"><details class="sklop"><summary><h2>Put <small>svih 10 nivoa</small></h2></summary><ul class="tabelica">${NIVOI.map((l, i) => `
         <li>${znak(i, i <= n.i)}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
-        </section>
+        </details></section>
       <section class="deo"><h2>Zvuk</h2>
         <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
         <div class="red"><button id="zvuk-dugme" data-akcija="zvuk">${zvuk ? 'Isključi zvuk' : 'Uključi zvuk'}</button></div></section>
       ${deoPodsetnika()}
       <section class="deo"><h2>Kopija podataka</h2>
-        <p class="sivo">Sve je sačuvano samo u ovom pregledaču. Povremeno sačuvaj kopiju.</p>
+        <p class="sivo">Sve je sačuvano samo u ovom pregledaču. ${S.kopija ? `Poslednja kopija: ${kratko(S.kopija)}` : 'Kopiju u fajl još nisi sačuvao.'}</p>
         <div class="red"><button class="raste glavno" data-akcija="izvoz">Sačuvaj kopiju</button><button class="raste" data-akcija="uvoz">Vrati kopiju</button></div>
-        <input type="file" id="fajl" accept=".json,application/json" hidden></section>`;
+        <input type="file" id="fajl" accept=".json,application/json" hidden>${deoOblaka()}</section>`;
   },
 };
 
@@ -1361,6 +1363,88 @@ function otvoriKrajDana() {
   crtaj();
   danKraja = izabran;
   krajDana(1);
+}
+
+// ---------- kopija ----------
+function vratiKopiju(s) {
+  if (!ispravnoStanje(s)) throw new Error('format');
+  if (!confirm('Kopija zamenjuje SVE trenutne podatke. Nastaviti?')) return false;
+  S = dopuni(s);
+  prikaz = { ti: S.mec.ti, pro: S.mec.pro };
+  postaviTeren();
+  osvezi();
+  poruka('Kopija je vraćena.');
+  return true;
+}
+
+// Zaključana kopija: ključ i id stoje van kopije podataka (kao gem-zvuk), jer kopija ne sme da nosi svoj ključ.
+const OBLAK = 'gem-oblak';
+const oblak = () => { try { return JSON.parse(localStorage.getItem(OBLAK)); } catch { return null; } };
+const kopijaApi = async (telo) => {
+  const r = await fetch('/api/kopija', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(telo) });
+  const o = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(o.greska || 'Server se ne javlja. Probaj ponovo malo kasnije.');
+  return o;
+};
+
+// Jednom dnevno pri otvaranju (iPhone ne pušta slanje dok se aplikacija gasi), ili odmah na dugme.
+async function posaljiOblak(odmah = false) {
+  const o = oblak();
+  if (!o || (!odmah && o.poslato === danasKljuc())) return;
+  await kopijaApi({ akcija: 'cuvaj', id: o.id, paket: await zakljucaj(JSON.stringify(S), iz64(o.kljuc)) });
+  localStorage.setItem(OBLAK, JSON.stringify({ ...o, poslato: danasKljuc() }));
+}
+
+function deoOblaka() {
+  const o = oblak();
+  return `<p><b>Zaključana kopija na serveru</b><br><span class="sivo">${o
+    ? `Uključena: šalje se sama jednom dnevno${o.poslato ? `, poslednja ${kratko(o.poslato)}` : '.'}`
+    : 'Jednom dnevno, šifrovana tvojom lozinkom još na telefonu. Server ne zna lozinku, pa bez nje kopiju ne može da otvori niko, ni ti. Na novom telefonu je dovoljna lozinka.'}</span></p>
+    <div class="red">${o ? '<button class="raste" data-akcija="oblakSada">Pošalji sada</button><button class="raste" data-akcija="oblakIskljuci">Isključi</button>'
+      : '<button class="raste" data-akcija="oblak" data-v="ukljuci">Uključi</button><button class="raste" data-akcija="oblak" data-v="vrati">Vrati sa servera</button>'}</div>`;
+}
+
+function prozorLozinke(vrsta) {
+  const nova = vrsta === 'ukljuci';
+  const polje = (ime, naslov, auto) => `<label class="polje"><span class="sivo">${naslov}</span><input type="password" name="${ime}" minlength="10" maxlength="200" autocomplete="${auto}" required></label>`;
+  prozor(`<h1 tabindex="-1" autofocus>${nova ? 'Lozinka za kopiju' : 'Vrati sa servera'}</h1>
+    <p class="sivo">${nova ? 'Najmanje 10 znakova. Sačuvaj je u Lozinkama na telefonu: bez nje se kopija ne može otvoriti.' : 'Upiši lozinku kojom je kopija zaključana. Kopija zamenjuje sve trenutne podatke.'}</p>
+    <form data-forma="lozinka" data-v="${vrsta}" class="levo">
+      <input type="text" name="korisnik" autocomplete="username" value="Gem po gem kopija" hidden>
+      ${polje('lozinka', 'Lozinka', nova ? 'new-password' : 'current-password')}${nova ? polje('ponovo', 'Još jednom', 'new-password') : ''}
+      <button class="glavno siroko">${nova ? 'Zaključaj i pošalji' : 'Otključaj'}</button>
+    </form>
+    <div class="red"><button class="akcija slaba" data-akcija="zatvori">Otkaži</button></div>`);
+}
+
+async function posaljiLozinku(f) {
+  const nova = f.dataset.v === 'ukljuci';
+  if (nova && f.lozinka.value !== f.ponovo.value) return alert('Lozinke se ne poklapaju.');
+  const dugme = f.querySelector('.glavno');
+  dugme.disabled = true;
+  dugme.textContent = 'Radim…'; // izvođenje ključa traje oko sekunde, namerno: tako se lozinka teško pogađa
+  try {
+    const { kljuc, id } = await izvediKljuc(f.lozinka.value);
+    const o = { id, kljuc: u64(kljuc) };
+    if (nova) {
+      localStorage.setItem(OBLAK, JSON.stringify(o));
+      try { await posaljiOblak(true); } catch (e) { localStorage.removeItem(OBLAK); throw e; }
+      $('prozor').close();
+      osvezi();
+      return poruka('Kopija je zaključana i poslata. Od sada ide sama, jednom dnevno.');
+    }
+    const { paket } = await kopijaApi({ akcija: 'citaj', id });
+    let s;
+    try { s = JSON.parse(await otkljucaj(paket, kljuc)); } catch { throw new Error('Kopija ne može da se otključa.'); }
+    if (!vratiKopiju(s)) return;
+    localStorage.setItem(OBLAK, JSON.stringify({ ...o, poslato: danasKljuc() }));
+    $('prozor').close();
+  } catch (e) {
+    alert(e.message === 'format' ? 'Kopija sa servera nije ispravna. Ništa nije promenjeno.' : e.message);
+  } finally {
+    dugme.disabled = false;
+    dugme.textContent = nova ? 'Zaključaj i pošalji' : 'Otključaj';
+  }
 }
 
 // ---------- nagrade ----------
@@ -2000,7 +2084,6 @@ const AKCIJE = {
   pomeri: (d) => { izabran = pomeri(izabran, +d.v); crtaj(); },
   datum: (d) => { izabran = d.v; crtaj(); },
   nadanas: () => { izabran = danasKljuc(); crtaj(); },
-  vreme: (d) => { dodajVreme(d.kat, +d.v); osvezi(); },
   tocak: (d) => {
     const k = [...KATEGORIJE, ...(S.aktivnosti || [])].find((x) => x.id === d.kat);
     const min = S.time[izabran]?.[d.kat] || 0;
@@ -2163,6 +2246,8 @@ const AKCIJE = {
   igraj: () => pokreniGem(),
   podsetnik: (d) => podesiPodsetnik(d.v),
   izvoz: () => {
+    S.kopija = danasKljuc();
+    osvezi();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }));
     a.download = `gem-po-gem-kopija-${danasKljuc()}.json`;
@@ -2170,6 +2255,18 @@ const AKCIJE = {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
   uvoz: () => $('fajl').click(),
+  oblak: (d) => prozorLozinke(d.v),
+  oblakSada: () => posaljiOblak(true).then(() => { osvezi(); poruka('Kopija je poslata.'); }, (e) => alert(e.message)),
+  oblakIskljuci: async () => {
+    if (!confirm('Isključiti zaključanu kopiju i obrisati je sa servera?')) return;
+    try {
+      const r = await fetch('/api/kopija', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ akcija: 'obrisi', id: oblak().id }) });
+      if (!r.ok) throw new Error();
+    } catch { return alert('Server se ne javlja, kopija nije obrisana. Probaj ponovo kasnije.'); }
+    localStorage.removeItem(OBLAK);
+    osvezi();
+    poruka('Zaključana kopija je isključena i obrisana.');
+  },
   zvuk: () => {
     zvuk = !zvuk;
     localStorage.setItem('gem-zvuk', zvuk ? '1' : '0');
@@ -2200,14 +2297,7 @@ document.addEventListener('change', async (e) => {
     crtaj();
   } else if (el.id === 'fajl' && el.files[0]) {
     try {
-      const s = JSON.parse(await el.files[0].text());
-      if (!ispravnoStanje(s)) throw new Error('format');
-      if (!confirm('Kopija zamenjuje SVE trenutne podatke. Nastaviti?')) return;
-      S = dopuni(s);
-      prikaz = { ti: S.mec.ti, pro: S.mec.pro };
-      postaviTeren();
-      osvezi();
-      poruka('Kopija je vraćena.');
+      vratiKopiju(JSON.parse(await el.files[0].text()));
     } catch {
       alert('Ovaj fajl nije ispravna kopija. Ništa nije promenjeno.');
     }
@@ -2232,6 +2322,7 @@ document.addEventListener('submit', (e) => {
   if (vrsta === 'log') return sacuvajUpis(e.target, e.submitter?.name === 'dalje');
   if (vrsta === 'rekord') return sacuvajRekord(e.target);
   if (vrsta === 'misici') return sacuvajMisice(e.target);
+  if (vrsta === 'lozinka') return posaljiLozinku(e.target);
   if (vrsta === 'kraj') return zavrsiKraj(e.target.tekst.value.trim());
   if (vrsta === 'tajmaut') return uzmiTajmaut(izabran, +e.target.dana.value);
   if (vrsta === 'tezina') {
@@ -2330,6 +2421,7 @@ if (new URLSearchParams(location.search).has('kraj')) {
   if (!prviPut && !noviPocetak && !novaPravila) otvoriKrajDana();
 }
 osveziPodsetnik();
+posaljiOblak().catch(() => {}); // bez mreže: proba ponovo pri sledećem otvaranju
 // rad bez interneta, samo na pravoj adresi (https), da lokalni pregled ne pamti stare fajlove
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

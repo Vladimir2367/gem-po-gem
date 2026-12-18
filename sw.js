@@ -1,6 +1,6 @@
 // Prvo mreža, pa kopija: sa internetom uvek stiže najnovija verzija aplikacije,
 // bez interneta se otvara poslednja sačuvana.
-// shortcut: na jako sporoj mreži čeka se odgovor bez vremenskog ograničenja; dodati timeout ako to zasmeta.
+// Spora mreža (teretana): posle 1,5 s otvara se sačuvana kopija, a nova verzija stiže u keš za sledeći put.
 const KES = 'gem-po-gem';
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -29,15 +29,12 @@ self.addEventListener('notificationclick', (e) => {
 self.addEventListener('fetch', (e) => {
   const zahtev = e.request;
   if (zahtev.method !== 'GET' || new URL(zahtev.url).origin !== location.origin) return; // slike vežbi idu direktno
-  e.respondWith(
-    fetch(zahtev)
-      .then((odgovor) => {
-        if (odgovor.ok) {
-          const kopija = odgovor.clone();
-          e.waitUntil(caches.open(KES).then((k) => k.put(zahtev, kopija)));
-        }
-        return odgovor;
-      })
-      .catch(() => caches.match(zahtev, { ignoreSearch: true }).then((r) => r || Response.error())),
-  );
+  const mreza = fetch(zahtev).then(async (odgovor) => {
+    if (odgovor.ok) await (await caches.open(KES)).put(zahtev, odgovor.clone());
+    return odgovor;
+  });
+  e.waitUntil(mreza.catch(() => {}));
+  e.respondWith(caches.match(zahtev, { ignoreSearch: true }).then((kes) => (kes
+    ? Promise.race([mreza.catch(() => kes), new Promise((r) => { setTimeout(r, 1500, kes); })])
+    : mreza.catch(() => Response.error()))));
 });
