@@ -961,13 +961,14 @@ const STIL = `
 .sah-plen > span { display: flex; }
 .sah-plen .sah-f { position: static; width: 19px; height: 19px; margin-right: -8px; }
 .sah-plen .sah-f:last-child { margin-right: 0; }
+.sah-plen .sah-crna { --sl: rgb(244 246 242 / .7); } /* tamna figura na tamnoj okolini: obris kredom */
 .sah-plen b { margin-left: 3px; font: 700 .9rem/1 var(--naslovi); color: var(--tekst2); font-variant-numeric: tabular-nums; }
 .sah-tabla { position: relative; aspect-ratio: 1; margin: 5px 0; outline: 2px solid rgb(244 246 242 / .55); outline-offset: 4px; }
 .sah-polja { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; isolation: isolate; }
 .sah .sah-polje { position: relative; display: block; width: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--sah-tm); cursor: pointer; transition: none; transform: none; }
 .sah .sah-polje.sah-sv { background: var(--sah-sv); }
-.sah .sah-polje.sah-zadnji { background: color-mix(in oklab, var(--sah-tm) 72%, var(--kreda)); }
-.sah .sah-polje.sah-sv.sah-zadnji { background: color-mix(in oklab, var(--sah-sv) 64%, var(--kreda)); }
+.sah .sah-polje.sah-zadnji { background: color-mix(in oklab, var(--sah-tm) 66%, var(--kreda)); }
+.sah .sah-polje.sah-sv.sah-zadnji { background: color-mix(in oklab, var(--sah-sv) 60%, var(--kreda)); }
 .sah .sah-polje.sah-izabrano { background: color-mix(in oklab, var(--sah-tm) 50%, var(--kreda)); }
 .sah .sah-polje.sah-sv.sah-izabrano { background: color-mix(in oklab, var(--sah-sv) 42%, var(--kreda)); }
 .sah .sah-polje:focus-visible { outline: 3px solid var(--loptica); outline-offset: -3px; z-index: 5; }
@@ -1219,7 +1220,7 @@ function pokreni(kontejner, opcije = {}) {
     $('[data-sah="predaj"]').disabled = !mec || !!mec.kraj;
     const kraj = !!(mec && mec.kraj) && $('.sah-novi').hidden;
     $('.sah-kraj').hidden = !kraj;
-    $('.sah-akcije').style.visibility = kraj ? 'hidden' : '';
+    $('.sah-akcije').style.visibility = $('.sah-potezi').style.visibility = kraj ? 'hidden' : ''; // ispod lista sa rezultatom
     if (kraj) prikaziKraj();
     osveziOznake();
   }
@@ -1252,7 +1253,7 @@ function pokreni(kontejner, opcije = {}) {
 
   function ispisiPoteze() {
     const ol = $('.sah-potezi');
-    if (!san.length) { ol.innerHTML = `<li class="sah-prazno">${mec && !mec.kraj ? (mec.ti ? 'Stari ja igra belim i počinje.' : 'Igraš belim, ti počinješ.') : ''}</li>`; return; }
+    if (!san.length) { ol.innerHTML = `<li class="sah-prazno">${mec && !mec.kraj && mec.pocetak === POCETAK ? (mec.ti ? 'Stari ja igra belim i počinje.' : 'Igraš belim, ti počinješ.') : ''}</li>`; return; }
     let h = '';
     san.forEach((s, i) => {
       const ply = i + prvaStrana;

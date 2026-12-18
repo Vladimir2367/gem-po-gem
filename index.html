@@ -565,6 +565,7 @@
 <script src="zzfx.js"></script>
 <script src="izvestaj.js"></script>
 <script src="tenis.js"></script>
+<script src="sah.js"></script>
 <script src="lik.js"></script>
 <script>
 'use strict';
@@ -1325,7 +1326,7 @@ const PRIKAZI = {
           <li><i class="tacka" style="background:${BOJA_TERENA[teren]}"></i><span class="raste">${IME_TERENA[teren]} <span class="sivo">· u toku</span></span><b>${S.mec.ti} : ${S.mec.pro}</b></li>
           ${[...S.turniri].reverse().map((t) => `<li><i class="tacka" style="background:${BOJA_TERENA[t.teren]}"></i><span class="raste">${IME_TERENA[t.teren]} <span class="sivo">· ${t.pobeda ? 'pobeda' : 'poraz'}, ${kratko(t.datum)}</span></span><b>${t.ti} : ${t.pro}</b></li>`).join('')}
         </ul></section>
-      ${deoTenisa()}
+      ${deoTenisa()}${deoSaha()}
       <section class="deo"><details class="sklop"><summary><h2>Put <small>svih 10 nivoa</small></h2></summary><ul class="tabelica">${NIVOI.map((l, i) => `
         <li>${znak(i, i <= n.i)}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
         </details></section>`;
@@ -1768,6 +1769,7 @@ function mozdaIgra() {
 
 $('prozor').addEventListener('close', () => {
   if (!$('prozor').open) zaustaviGem(); // signal zatvaranja stiže kasnije; nova igra ga ne sme da ugasi
+  if (!$('prozor').open && igraSaha) { igraSaha.zaustavi(); igraSaha = null; if (tab === 'nivo') crtaj(); }
   if (danKraja) { danKraja = null; osvezi(); } // „Kraj dana“ prikazuje poene tek sada
   if (!posleCeremonije) return;
   posleCeremonije = false;
@@ -2256,6 +2258,24 @@ function zavrsiKraj(tekst, ocena) {
   else poruka(`Dan upisan${delovi.length ? `: ${delovi.join(', ')}` : ''}.`);
 }
 
+// ---------- šah protiv pravog motora, 8 nivoa (sah.js) ----------
+// Partija i statistika su pod ključem gem-sah, van kopije podataka: izgubljena partija ne kvari ništa drugo.
+let igraSaha = null;
+function deoSaha() {
+  let stat = {};
+  try { stat = JSON.parse(localStorage.getItem('gem-sah'))?.stat || {}; } catch { /* bez zapisa: nula */ }
+  const pobede = Object.values(stat).reduce((n, s) => n + (s.pobede || 0), 0);
+  const najvisi = Math.max(0, ...Object.entries(stat).filter(([, s]) => s.pobede).map(([n]) => +n));
+  return `<section class="deo"><h2>Šah <small>${pobede ? `${pobede} ${mnozina(pobede, 'pobeda', 'pobede', 'pobeda')}, najviše nivo ${najvisi}` : '8 nivoa'}</small></h2>
+    <p class="sivo">Pravi protivnik, od početnika do majstora. Partija ostaje sačuvana kad zatvoriš, pa nastavljaš kad stigneš.</p>
+    <button class="siroko" data-akcija="sah">Igraj šah</button></section>`;
+}
+function pokreniSah() {
+  prozor('<h1 class="vh">Šah</h1><div class="sah-mesto"></div>');
+  $('prozor').classList.add('igra');
+  igraSaha = Sah.pokreni($('prozor').querySelector('.sah-mesto'), { naKraj: () => {} }); // rezultat pokazuje sama tabla, a Karijera ga broji po zatvaranju
+}
+
 // ---------- mini tenis: prvi gem je za probu, posle je nagrada za 5 kvačica ----------
 function deoTenisa() {
   const t = statistikaGema();
@@ -2591,6 +2611,7 @@ const AKCIJE = {
   istorija: (d) => prikaziIstoriju(d.ime),
   misici: (d) => prozorMisica(d.ime),
   pauza: (d) => pokreniPauzu(+d.v),
+  sah: () => pokreniSah(),
   obrisiObrok: (d) => {
     if (!confirm('Obrisati ovaj obrok?')) return;
     S.obroci[izabran] = S.obroci[izabran].filter((o) => o.id !== d.id);
