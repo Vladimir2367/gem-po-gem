@@ -483,18 +483,39 @@ for (let i = 0; i < 10; i++) {
 }
 assert.ok(lik(3, { novo: 3 }).includes('class="lik-novo"') && !lik(3).includes('class="lik-novo"'));
 
-// mišići rastu sa svakim XP-om (ne skaču samo na novom nivou), od 0 do 1
-assert.strictEqual(L.snagaLika(0), 0);
-assert.strictEqual(L.snagaLika(60), 1 / 9);
-assert.strictEqual(L.snagaLika(3500), 1);
-for (let xp = 0; xp < 3600; xp += 10) assert.ok(L.snagaLika(xp + 10) > L.snagaLika(xp) || L.snagaLika(xp) === 1, xp);
+// mišići od pravog treninga: deo tela po najboljoj seriji, prema punoj snazi (rekord ili dvostruka početna procena)
+const sn = (log, rekordi, svoji) => N.snagaMisica(log, rekordi, 75, svoji);
+const dan = (d, ime, sets) => ({ [d]: { [ime]: { ime, sets, cilj, osecaj: 'taman' } } });
+assert.deepStrictEqual(sn({}), { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 });
+const benc50 = dan('2026-12-14', 'Kosi benč', [[50, 8]]);
+assert.ok(Math.abs(sn(benc50).grudi - 1 / 6) < 1e-9); // početna procena je pola pune snage
+assert.strictEqual(sn({ ...benc50, ...dan('2026-12-21', 'Kosi benč', [[40, 5]]) }).grudi, sn(benc50).grudi); // loš dan ne smanjuje
+assert.ok(sn({ ...benc50, ...dan('2026-12-21', 'Kosi benč', [[55, 8]]) }).grudi > sn(benc50).grudi);
+assert.ok(sn(benc50, [{ ime: 'Kosi benč', kg: 100, pon: 5 }]).grudi > sn(benc50).grudi); // stari rekord je puna snaga
+assert.strictEqual(sn(dan('2026-12-14', 'Kosi benč', [[200, 8]])).grudi, 1); // najviše 1
+assert.ok(sn(dan('2026-12-14', 'Zgib', [[0, 12]])).ledja > 0.4); // zgib se meri sa telom
+assert.strictEqual(sn(dan('2026-12-14', 'Sklekovi', [[0, 30]])).grudi, 0); // sklek bez tega nema meru
+assert.strictEqual(sn(dan('2026-12-14', 'Biceps pregib', [[40, 8]])).ruke, 0.5); // ruke su prosek bicepsa i tricepsa
+assert.ok(Math.abs(sn(dan('2026-12-14', 'Cable fly', [[20, 12]]), [], { 'cable fly': ['Grudi'] }).grudi - 1 / 6) < 1e-9); // svoja vežba: od prvog upisa
+assert.strictEqual(sn(dan('2026-12-14', 'Nešto moje', [[20, 12]])).grudi, 0);
+// san na liku i raspoloženje Starog ja
+assert.strictEqual(L.umorLika(L.novoStanje('2026-12-14'), '2026-12-14'), 0);
+assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12-15'), 1); // jučerašnji upis važi dok nema današnjeg
+assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 360 } } }, '2026-12-15'), 0.5);
+assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 480 } } }, '2026-12-15'), 0);
+assert.deepStrictEqual([{ ti: 30, pro: 20 }, { ti: 21, pro: 12 }, { ti: 5, pro: 15 }].map(L.raspolozenjeStarog), ['nervozan', 'miran', 'zavaljen']);
 // deblja nadlaktica i šira ramena kad su mišići jači
 const nadlaktica = (s) => Number(s.match(/d="M0 0\.4 L-2\.7 5\.9" stroke="#d29b74" stroke-width="([\d.]+)"/)[1]);
 const LK = require('./lik.js');
 assert.ok(nadlaktica(LK.teniserBocno(0, { misici: 1 })) > nadlaktica(LK.teniserBocno(0, { misici: 0 })) + 1.5);
 assert.ok(lik(0, { misici: 1 }).includes('M-18.8 -88') && lik(0, { misici: 0 }).includes('M-15 -88'));
+// svaki deo tela raste za sebe; posle loše noći kapci, podočnjaci i pognuta glava
+assert.ok(nadlaktica(LK.teniserBocno(0, { misici: { ruke: 1 } })) > nadlaktica(LK.teniserBocno(0, { misici: { grudi: 1, noge: 1 } })) + 1.5);
+assert.ok(lik(0, { umor: 1 }).includes('#8c6470') && !lik(0).includes('#8c6470') && LK.teniserBocno(0, { umor: 1 }).includes('rotate(7 0 -25)'));
+assert.ok(LK.stariJaBocno('nervozan').includes('stari-znoj') && !LK.stariJaBocno('nervozan').includes('stari-ekran'));
+assert.ok(LK.stariJaBocno('zavaljen').includes('stari-ekran') && LK.stariJaBocno('zavaljen').includes('class="telo'));
 // teniseri na terenu: isti kostur kao pre (servis se okreće oko ramena), oprema po nivou, Stari ja ima telefon
-for (const crtez of [LK.teniserBocno(0), LK.teniserBocno(9), LK.stariJaBocno()]) {
+for (const crtez of [LK.teniserBocno(0), LK.teniserBocno(9), LK.stariJaBocno(), LK.stariJaBocno('nervozan')]) {
   for (const deo of ['class="telo lik-bocno"', 'translate(-1 -40)"><g class="reket"', 'translate(2 -41)"><g class="baca"']) assert.ok(crtez.includes(deo), deo);
 }
 for (let i = 0; i < 10; i++) for (const j of [2, 3, 4, 5, 6, 7, 9]) assert.strictEqual(LK.teniserBocno(i).includes(B[j]), j <= i, `teren ${i}/${j}`);

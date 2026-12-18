@@ -146,11 +146,14 @@ const nivoZa = (xp) => {
   return { ...NIVOI[i], i, sledeci: NIVOI[i + 1] || null };
 };
 
-// Mišići tvog tenisera (0–1) rastu sa svakim XP-om, ne samo na novom nivou: nivo plus deo puta do sledećeg.
-const snagaLika = (xp) => {
-  const n = nivoZa(xp);
-  return n.sledeci ? (n.i + (xp - n.xp) / (n.sledeci.xp - n.xp)) / (NIVOI.length - 1) : 1;
+// Tvoj teniser posle loše noći (0 = 7 h i više, 1 = 5 h i manje), po poslednjem upisanom snu (danas ili juče).
+// shortcut: san se upisuje uveče u Kraju dana, pa se ujutru vidi noć od pre dva dana; pitati za san ujutru ako to zasmeta.
+const umorLika = (s, danas) => {
+  const san = s.time[danas]?.san || s.time[pomeri(danas, -1)]?.san;
+  return san > 0 ? Math.min(1, Math.max(0, (SAN_CILJ - san) / 120)) : 0;
 };
+// Stari ja na terenu: kad vodiš bar 10, nervozan je; kad on vodi bar 10, zavalio se sa telefonom.
+const raspolozenjeStarog = (mec) => (mec.ti - mec.pro >= 10 ? 'nervozan' : mec.pro - mec.ti >= 10 ? 'zavaljen' : 'miran');
 
 // Zbir svih kategorija ne može preko 24 h, a nijedna ispod nule.
 const dodajMinute = (dan, kat, delta) => {
@@ -400,7 +403,7 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, snagaLika,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,

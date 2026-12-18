@@ -221,12 +221,38 @@ const serijePoMisicu = (unosi, svoji) => unosi.reduce((o, [ime, n]) => {
   return o;
 }, {});
 
+// ---------- tvoj teniser: mišići od pravog treninga ----------
+// Deo tela raste sa najboljom serijom ikad (procena za jedno ponavljanje), u odnosu na „punu snagu“ za tu vežbu:
+// tvoj stari rekord ako je upisan, inače dvostruka početna procena (POCETNE, oko 8 ponavljanja), a za svoju vežbu dvostruki prvi upis.
+// 40% pune snage je početak (0), puna snaga je 1. Najbolje ikad, pa mišići ne spadaju posle loše nedelje.
+const DELOVI = { grudi: ['Grudi'], ledja: ['Leđa'], ramena: ['Ramena'], ruke: ['Biceps', 'Triceps'], noge: ['Prednja loža', 'Zadnja loža'] };
+const snagaMisica = (log, rekordi = [], telo = 75, svoji = {}) => {
+  const sTelom = (ime) => SA_TELOM.has(ime) && !/^(Sklek|Austral)/.test(ime); // sklek i australijski dižu samo deo tela
+  const vrednost = (ime, [kg, pon]) => jedanPut(kg + (sTelom(ime) ? telo : 0), Math.min(pon, 12)); // preko 12 ponavljanja procena preteruje
+  const poVezbi = {};
+  for (const d of Object.keys(log || {}).sort()) {
+    for (const z of Object.values(log[d])) {
+      const v = Math.max(0, ...z.sets.filter(([kg]) => kg > 0 || sTelom(z.ime)).map((x) => vrednost(z.ime, x)));
+      if (v > 0) poVezbi[z.ime] = { prvi: poVezbi[z.ime]?.prvi ?? v, naj: Math.max(poVezbi[z.ime]?.naj ?? 0, v) };
+    }
+  }
+  const poMisicu = {};
+  for (const [ime, { prvi, naj }] of Object.entries(poVezbi)) {
+    const glavni = misiciVezbe(ime, svoji)?.[0];
+    const r = rekordi.find((x) => x.ime === ime && (x.kg > 0 || sTelom(ime)));
+    const osnova = POCETNE[ime] > 0 || (ime in POCETNE && sTelom(ime)) ? vrednost(ime, [POCETNE[ime], 8]) : prvi;
+    const puna = r ? vrednost(ime, [r.kg, r.pon]) : osnova * (sTelom(ime) ? 1.6 : 2);
+    if (glavni) poMisicu[glavni] = Math.max(poMisicu[glavni] || 0, Math.min(1, Math.max(0, (naj / puna - 0.4) / 0.6)));
+  }
+  return Object.fromEntries(Object.entries(DELOVI).map(([deo, m]) => [deo, m.reduce((a, x) => a + (poMisicu[x] || 0), 0) / m.length]));
+};
+
 const broj = (n) => String(n).replace('.', ',');
 const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×` : ''}${pon}${sek ? ' s' : ''}`).join(', ');
 
 if (typeof module !== 'undefined') {
   module.exports = {
     POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
-    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu,
+    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica,
   };
 }

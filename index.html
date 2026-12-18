@@ -272,6 +272,9 @@
   .brojke b { font: 800 2rem/1 var(--naslovi); color: var(--kreda); font-variant-numeric: tabular-nums; }
   .brojke b small, .misici b small { font-size: .55em; font-weight: 600; color: var(--tekst2); }
   .misici { margin-top: 10px; }
+  .brojke.snaga { grid-template-columns: repeat(5, 1fr); margin: 16px 0 4px; text-align: center; }
+  .brojke.snaga p { align-items: center; }
+  .brojke.snaga b { font-size: 1.6rem; }
   .misici li { display: grid; grid-template-columns: 88px 1fr 74px; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--tiho); font-size: .92rem; }
   .misici .traka { position: relative; height: 8px; }
   .misici .traka i { position: absolute; left: 0; top: 50%; translate: 0 -50%; }
@@ -852,13 +855,15 @@ const uSvet = (ko, fx, fy) => { const p = IGRACI[ko]; return [p.x + (p.m * fx * 
 const RUKA = [9, -30]; // lopta u ruci kojom se izbacuje
 let likNaTerenu = ''; // nivo i mišići koji su trenutno nacrtani, da se teniser ne crta ponovo bez potrebe
 
-// Teniseri na terenu su iz lik.js (isti kostur: .telo, .reket, .baca). Mišići rastu sa XP-om, ne samo sa nivoom.
-const snagaSada = () => snagaLika(ukupnoXp(S));
-const teniserTi = () => teniserBocno(nivoZa(ukupnoXp(S)).i, { misici: snagaSada() });
-const kljucLika = () => `${nivoZa(ukupnoXp(S)).i}:${Math.round(snagaSada() * 90)}`; // 90 koraka: lik se precrta otprilike svakih nekoliko kvačica
+// Teniseri na terenu su iz lik.js (isti kostur: .telo, .reket, .baca). Oprema ide po XP-u, mišići po treningu, držanje po snu,
+// a Stari ja po rezultatu. Za poen (zaIgru) oba stanu kao za igru, posle se vrate u svoje stanje.
+const snagaSada = () => snagaMisica(S.log, S.rekordi, telesna(), S.misici);
+const stanjeLika = (zaIgru = false) => ({ nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: zaIgru ? 0 : umorLika(S, danasKljuc()), stari: zaIgru ? 'miran' : raspolozenjeStarog(S.mec) });
+const teniserTi = (st) => teniserBocno(st.nivo, { misici: st.misici, umor: st.umor });
+const kljucLika = (st) => JSON.stringify({ ...st, misici: Object.values(st.misici).map((x) => Math.round(x * 90)) }); // 90 koraka po delu tela
 
 // Karijera i novi nivo: detaljan teniser u bojama (lik.js); `novo` zasija opremu koja je upravo stigla.
-const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada() })}</div>`;
+const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada(), umor: umorLika(S, danasKljuc()) })}</div>`;
 
 function terenSvg() {
   const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
@@ -879,7 +884,8 @@ function terenSvg() {
     return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${p.m * SKALA} ${SKALA})">${crtez}</g>`;
   };
   const [rx, rd, rz] = uSvet('ti', ...RUKA);
-  likNaTerenu = kljucLika();
+  const st = stanjeLika();
+  likNaTerenu = kljucLika(st);
   return `<svg id="teren" viewBox="0 0 360 206" aria-hidden="true">${LIK_TEREN_STIL}
     <defs><pattern id="mrezica" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H3M0 0V3" stroke="#08111f" stroke-opacity=".55" stroke-width=".7"/></pattern></defs>
     <path class="pod" d="${put([0, 0], [DUZ, 0], [DUZ, SIR], [0, SIR])}Z"/>
@@ -889,7 +895,7 @@ function terenSvg() {
     <path d="${mreza}" fill="#08111f" fill-opacity=".3"/><path d="${mreza}" fill="url(#mrezica)"/>
     <path d="M${tt(POLA, d1)}L${tt(POLA, d1, h)}M${tt(POLA, d2)}L${tt(POLA, d2, h)}" stroke="#08111f" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
     <path d="${traka}M180 0V${tt(POLA, d2, h).split(' ')[1]}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-    ${igrac('pro', stariJaBocno())}${igrac('ti', teniserTi())}
+    ${igrac('pro', stariJaBocno(st.stari))}${igrac('ti', teniserTi(st))}
     <circle id="lopta" r="3" style="transform: ${pomak(tacka(rx, rd, rz))}"/>
   </svg>`;
 }
@@ -912,14 +918,34 @@ function igrajPoen() {
   const ko = naCekanju;
   naCekanju = null;
   igraSe = true;
-  servis(ko).onfinish = () => { igraSe = false; osveziLikNaTerenu(); igrajPoen(); };
+  osveziLikNaTerenu(true);
+  servis(ko).onfinish = () => {
+    const dalje = () => { igraSe = false; osveziLikNaTerenu(); igrajPoen(); };
+    if (ko !== 'ti' || !slavi) return dalje();
+    slavi = false;
+    pesnica().onfinish = dalje;
+  };
 }
 
-// Nova oprema ili jači mišići i na terenu; nikad usred poena, da se servis ne prekine (stiže čim se poen odigra).
-function osveziLikNaTerenu() {
-  if (igraSe || kljucLika() === likNaTerenu) return;
-  likNaTerenu = kljucLika();
-  $('igrac-ti').innerHTML = teniserTi();
+// Oboren rekord na treningu: posle tvog poena teniser podigne pesnicu (ruka bez reketa).
+let slavi = false;
+function pesnica() {
+  const op = { duration: 1300, easing: 'cubic-bezier(.3, .7, .4, 1)' };
+  $('lopta').animate([{ opacity: 0 }, { opacity: 0 }], op); // loptica iz ruke se skloni dok slavi
+  $('igrac-ti').querySelector('.telo').animate([{ transform: 'none' }, { transform: 'translateY(-3px) rotate(-3deg)', offset: 0.25 }, { transform: 'none', offset: 0.5 },
+    { transform: 'translateY(-2px) rotate(-2deg)', offset: 0.72 }, { transform: 'none' }], op);
+  return $('igrac-ti').querySelector('.baca').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-155deg)', offset: 0.2 }, { transform: 'rotate(-120deg)', offset: 0.4 },
+    { transform: 'rotate(-155deg)', offset: 0.6 }, { transform: 'rotate(-125deg)', offset: 0.8 }, { transform: 'rotate(0deg)' }], op);
+}
+
+// Nova oprema, jači mišići, san ili rezultat i na terenu; nikad usred poena, da se servis ne prekine (stiže čim se poen odigra).
+function osveziLikNaTerenu(zaIgru = false) {
+  const st = stanjeLika(zaIgru);
+  const k = kljucLika(st);
+  if ((igraSe && !zaIgru) || k === likNaTerenu) return;
+  likNaTerenu = k;
+  $('igrac-ti').innerHTML = teniserTi(st);
+  $('igrac-pro').innerHTML = stariJaBocno(st.stari);
 }
 
 function servis(ko) {
@@ -1188,6 +1214,7 @@ const PRIKAZI = {
     const pobede = S.turniri.filter((t) => t.pobeda).length;
     return `<section class="karijera">
         ${avatar(n)}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
+        ${snaga()}
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
         <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}</p>
         <p>${n.sledeci ? `<span class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></span>` : 'Tvoj teniser ima svu opremu.'}</p></section>
@@ -1212,6 +1239,15 @@ const PRIKAZI = {
         <input type="file" id="fajl" accept=".json,application/json" hidden>${deoOblaka()}</section>`;
   },
 };
+
+// Koliko je svaki deo tela blizu pune snage (snagaMisica), i zašto je teniser pogrbljen.
+function snaga() {
+  const sn = snagaSada();
+  const imena = { grudi: 'grudi', ledja: 'leđa', ramena: 'ramena', ruke: 'ruke', noge: 'noge' };
+  const san = S.time[danasKljuc()]?.san || S.time[pomeri(danasKljuc(), -1)]?.san;
+  return `<div class="brojke snaga">${Object.keys(imena).map((d) => `<p><b>${Math.round(sn[d] * 100)}</b>${imena[d]}</p>`).join('')}</div>
+    <p class="sivo">Mišići rastu od tvojih najboljih serija na treningu, oprema od XP-a.${umorLika(S, danasKljuc()) > 0.15 ? ` Spavao si ${trajanje(san)}, zato je pogrbljen. Od 7 sati stoji uspravno.` : ''}</p>`;
+}
 
 function crtajMeni() {
   $('meni').innerHTML = TABOVI.map(([id, ikona, ime]) => `<button data-akcija="tab" data-v="${id}">${ik(ikona)}<span>${ime}</span></button>`).join('');
@@ -1823,6 +1859,7 @@ function sacuvajUpis(f, dalje) {
   S.done[izabran][id] = tekst;
   bodovi(izabran, (novaKvacica ? 1 : 0) + (rekordPao && !bioRekord ? 3 : 0), 0);
   pusti(rekordPao && !bioRekord ? 'poen' : 'pok');
+  if (rekordPao && !bioRekord) slavi = true;
   const rekordTekst = rekordPao ? `Novi rekord: ${opisSerija([najbolja(sets)], m.sek)}!${bioRekord ? '' : ' +3 poena'}` : '';
   const sledeca = dalje && sledecaZaUpis(id);
   if (sledeca) {
