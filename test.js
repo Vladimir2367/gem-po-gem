@@ -544,6 +544,19 @@ assert.strictEqual(L.kosaZa({ sisanje: '2026-12-18' }, '2026-12-18'), 0);
 assert.strictEqual(L.kosaZa({ sisanje: '2026-11-27' }, '2026-12-18'), 0.5);
 assert.strictEqual(L.kosaZa({ sisanje: '2026-09-01' }, '2026-12-18'), 1);
 assert.strictEqual(L.danaIzmedju('2027-03-20', '2027-04-01'), 12);
+// loš dan: tri urađene stvari i Stari ja ne dobija ništa za ostalo; bez tri, kazne kao inače; skrol se i dalje traži
+assert.deepStrictEqual(L.kaznaDana({ stavki: 8, stavkiUradjeno: 3, trening: 6, treningUradjeno: 0, los: true }), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.kaznaDana({ stavki: 8, stavkiUradjeno: 3, trening: 0, treningUradjeno: 0, los: true, skrolUpisan: false }), { ti: 0, pro: 4 });
+const los = { ...L.novoStanje('2026-12-14'), skrolOd: undefined, habits: [1, 2, 3, 4].map((i) => ({ id: `h${i}`, text: 'x', from: '2026-12-14' })), losDani: ['2026-12-15'] };
+assert.deepStrictEqual(L.kaznaZaDan({ ...los, done: { '2026-12-15': { h1: 'x', h2: 'x', h3: 'x' } } }, '2026-12-15'), { ti: 0, pro: 0 });
+assert.deepStrictEqual(L.kaznaZaDan({ ...los, done: { '2026-12-15': { h1: 'x', h2: 'x' } } }, '2026-12-15'), { ti: 0, pro: 4 }); // dve nisu dovoljne
+assert.ok(L.ispravnoStanje({ ...los }) && !L.ispravnoStanje({ ...los, losDani: ['juče'] }));
+// niz: dani zaredom sa kvačicom; danas bez kvačice ne prekida, tajm-aut ne prekida, rupa prekida
+const niz = { done: { '2026-12-14': { a: 1 }, '2026-12-15': { a: 1 }, '2026-12-17': { a: 1 } }, tajmaut: ['2026-12-16'] };
+assert.strictEqual(L.nizDana(niz, '2026-12-18'), 3); // 17, (16 tajm-aut), 15, 14
+assert.strictEqual(L.nizDana({ ...niz, done: { ...niz.done, '2026-12-18': { a: 1 } } }, '2026-12-18'), 4);
+assert.strictEqual(L.nizDana({ ...niz, tajmaut: [] }, '2026-12-18'), 1);
+assert.strictEqual(L.nizDana({ done: {} }, '2026-12-18'), 0);
 // san na liku i raspoloženje Starog ja
 assert.strictEqual(L.umorLika(L.novoStanje('2026-12-14'), '2026-12-14'), 0);
 assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12-15'), 1); // jučerašnji upis važi dok nema današnjeg

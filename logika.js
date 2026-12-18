@@ -311,7 +311,8 @@ const trebaMerenje = (tezina, danas) => danUNedelji(danas) >= 5 && !Object.keys(
 
 // Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening, 4 za neupisan skrol),
 // dan bez ijedne kvačice ti oduzima 10. Na dan tajm-auta nema kazni.
-const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno, skrolUpisan = true, pauza = false }) => (pauza ? { ti: 0, pro: 0 } : {
+const LOS_DAN_MINIMUM = 3;
+const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno, skrolUpisan = true, pauza = false, los = false }) => (pauza ? { ti: 0, pro: 0 } : los ? { ti: 0, pro: skrolUpisan ? 0 : BODOVI.bezSkrola } : {
   ti: stavki + trening > 0 && stavkiUradjeno + treningUradjeno === 0 ? -10 : 0,
   pro: 2 * (stavki - stavkiUradjeno) + (trening > 0 && treningUradjeno === 0 ? 10 : 0) + (skrolUpisan ? 0 : BODOVI.bezSkrola),
 });
@@ -337,7 +338,20 @@ const kaznaZaDan = (s, k) => {
   return kaznaDana({
     stavki: lista.length, stavkiUradjeno: uradjeno(lista), trening: training.length, treningUradjeno: uradjeno(training),
     skrolUpisan: !skrolFali(s, k), pauza: s.tajmaut?.includes(k),
+    // loš dan: tri urađene stvari su dovoljne, za ostalo Stari ja ne dobija ništa (skrol se i dalje upisuje)
+    los: s.losDani?.includes(k) && uradjeno([...lista, ...training]) >= LOS_DAN_MINIMUM,
   });
+};
+
+// Niz: dani zaredom sa bar jednom kvačicom. Danas se računa čim ima kvačicu, a dok nema, niz traje od juče; tajm-aut ga ne prekida.
+const nizDana = (s, danas) => {
+  let k = Object.keys(s.done[danas] || {}).length ? danas : pomeri(danas, -1);
+  let n = 0;
+  for (;;) {
+    if (Object.keys(s.done[k] || {}).length) n++;
+    else if (!s.tajmaut?.includes(k)) return n;
+    k = pomeri(k, -1);
+  }
 };
 
 // Izveštaj nedelje: brojevi za 7 dana od ponedeljka `pon`, najdalje do danas i ne pre početka.
@@ -416,6 +430,7 @@ const ispravnoStanje = (s) => {
     (s.jutroV === undefined || Number.isInteger(s.jutroV)) &&
     (s.jutroSat === undefined || /^(0[5-9]|10):(00|15|30|45)$/.test(s.jutroSat)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
+    (s.losDani === undefined || (Array.isArray(s.losDani) && s.losDani.every(datum))) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
@@ -451,7 +466,7 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, TEZINE, tezinaZa, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, tezinaZa, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,

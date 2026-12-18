@@ -1189,6 +1189,7 @@ const PRIKAZI = {
       : uvece ? krajDanaRed('na-redu') : '';
     return `${biracDana()}
       ${tajm ? `<p class="pauza-traka">${ik('pauza')}<span class="raste">Medicinski tajm-aut: Stari ja ${danasJe ? 'danas' : 'tog dana'} ne dobija ništa.${doDana > izabran ? ` Traje do ${kratko(doDana)}` : ''}</span>${mozeTajm ? '<button class="akcija slaba" data-akcija="tajmaut">Prekini</button>' : ''}</p>` : ''}
+      ${S.losDani?.includes(izabran) ? `<p class="pauza-traka">${ik('mesec')}<span class="raste">Loš dan: uradi bar ${LOS_DAN_MINIMUM} stvari i Stari ja ne dobija ništa za ostalo. ${Math.min(LOS_DAN_MINIMUM, Object.keys(u).length)} od ${LOS_DAN_MINIMUM}.</span>${danasJe ? '<button class="akcija slaba" data-akcija="losDan">Prekini</button>' : ''}</p>` : ''}
       ${danasJe ? `<button class="siroko skrol" data-akcija="skrol">${ik('telefon')}Skroluje mi se!</button>` : ''}
       ${vrh}
       <section class="deo"><h2>Jutro ${koliko(jutro, u)}</h2>
@@ -1203,6 +1204,7 @@ const PRIKAZI = {
       ${vrh && !izvestaj ? '' : krajDanaRed('')}
       ${danasJe && trebaMerenje(S.tezina, danas) ? poziv('merenje', 'vaga', 'Nedeljno merenje', 'za vikend') : ''}
       ${danasJe && S.sisanje && danaIzmedju(S.sisanje, danas) >= SISANJE_DANA ? poziv('tab', 'makaze', 'Zakaži šišanje', `prošlo je ${danaIzmedju(S.sisanje, danas)} dana`, '', 'data-v="podesavanja"') : ''}
+      ${danasJe && !tajm && !S.losDani?.includes(danas) ? poziv('losDan', 'mesec', 'Loš dan', 'tri stvari su dovoljne') : ''}
       ${mozeTajm && !tajm ? poziv('tajmaut', 'pauza', 'Medicinski tajm-aut', 'bolest ili put') : ''}
       ${danasJe && danUNedelji(danas) >= 5 && razmakDana(obimi().at(-1)?.[0] || '2000-01-01', danas) >= 28 ? poziv('obimi', 'vaga', 'Obimi', 'jednom mesečno') : ''}
       ${danasJe && !oblak() && razmakDana(S.kopija || S.pocetak || danas, danas) >= 7 ? poziv('izvoz', 'kopija', 'Sačuvaj kopiju', 'prošlo je 7 dana') : ''}`;
@@ -1297,7 +1299,7 @@ const PRIKAZI = {
         ${avatar(n)}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
         ${snaga()}${staTeDize()}
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
-        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}</p>
+        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'} · niz ${nizDana(S, danasKljuc())} ${mnozina(nizDana(S, danasKljuc()), 'dan', 'dana', 'dana')}</p>
         <p>${n.sledeci ? `<span class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></span>` : 'Tvoj teniser ima svu opremu.'}</p></section>
       ${poziv('tab', 'zupcanik', 'Podešavanja', 'obaveštenja, šišanje, kopija', '', 'data-v="podesavanja"')}
       ${poziv('izvestaj', 'izvestaj', 'Izveštaj nedelje', 'kao posle meča')}
@@ -1660,7 +1662,9 @@ function nagradi(nivoPre) {
     pusti('nivo');
     return;
   }
-  poruka(nasumicno(PORUKE));
+  const k = danasKljuc();
+  const n = nizDana(S, k);
+  poruka(Object.keys(S.done[k] || {}).length === 1 && n > 1 ? `Niz: ${n} ${mnozina(n, 'dan', 'dana', 'dana')} zaredom. Nastavi.` : nasumicno(PORUKE));
 }
 
 // Mini tenis (tenis.js) kao nagrada: svaka 5. štiklirana stavka u danu, jednom po pragu.
@@ -2499,6 +2503,14 @@ const AKCIJE = {
   istorija: (d) => prikaziIstoriju(d.ime),
   misici: (d) => prozorMisica(d.ime),
   pauza: (d) => pokreniPauzu(+d.v),
+  // Loš dan (samo danas): manji cilj umesto odustajanja, pa niz i navika ostaju.
+  losDan: () => {
+    const k = danasKljuc();
+    const ima = S.losDani?.includes(k);
+    S.losDani = ima ? S.losDani.filter((d) => d !== k) : [...(S.losDani || []), k];
+    osvezi();
+    poruka(ima ? 'Pun dan opet važi.' : `Dešava se. Danas su ${LOS_DAN_MINIMUM} stvari dovoljne: počni od najlakše.`);
+  },
   tezina: (d) => {
     const st = (d.vrsta === 'tasks' ? S.tasks[izabran] : S.habits).find((x) => x.id === d.id);
     st.tezina = ((st.tezina ?? 1) % 3) + 1;
