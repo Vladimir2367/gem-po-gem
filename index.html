@@ -915,12 +915,14 @@ let likNaTerenu = ''; // nivo i mišići koji su trenutno nacrtani, da se tenise
 // Teniseri na terenu su iz lik.js (isti kostur: .telo, .reket, .baca). Oprema ide po XP-u, mišići po treningu, držanje po snu,
 // a Stari ja po rezultatu. Za poen (zaIgru) oba stanu kao za igru, posle se vrate u svoje stanje.
 const snagaSada = () => snagaMisica(S.log, S.rekordi, telesna(), S.misici);
-const stanjeLika = (zaIgru = false) => ({ nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: zaIgru ? 0 : umorLika(S, danasKljuc()), stari: zaIgru ? 'miran' : raspolozenjeStarog(S.mec), kosa: kosaZa(S, danasKljuc()) });
+// Kosa na crtežu ide do 0,55: puna dužina iz lik.js izgleda kao duga frizura, a šest nedelja kratke kose je otprilike pola toga.
+const kosaSada = () => 0.55 * kosaZa(S, danasKljuc());
+const stanjeLika = (zaIgru = false) => ({ nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: zaIgru ? 0 : umorLika(S, danasKljuc()), stari: zaIgru ? 'miran' : raspolozenjeStarog(S.mec), kosa: kosaSada() });
 const teniserTi = (st) => teniserBocno(st.nivo, { misici: st.misici, umor: st.umor, kosa: st.kosa });
 const kljucLika = (st) => JSON.stringify({ ...st, misici: Object.values(st.misici).map((x) => Math.round(x * 90)) }); // 90 koraka po delu tela
 
 // Karijera i novi nivo: detaljan teniser u bojama (lik.js); `novo` zasija opremu koja je upravo stigla.
-const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaZa(S, danasKljuc()) })}</div>`;
+const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() })}</div>`;
 
 function terenSvg() {
   const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
@@ -1663,8 +1665,8 @@ function nagradi(nivoPre) {
     return;
   }
   const k = danasKljuc();
-  const n = nizDana(S, k);
-  poruka(Object.keys(S.done[k] || {}).length === 1 && n > 1 ? `Niz: ${n} ${mnozina(n, 'dan', 'dana', 'dana')} zaredom. Nastavi.` : nasumicno(PORUKE));
+  const niz = nizDana(S, k);
+  poruka(Object.keys(S.done[k] || {}).length === 1 && niz > 1 ? `Niz: ${niz} ${mnozina(niz, 'dan', 'dana', 'dana')} zaredom. Nastavi.` : nasumicno(PORUKE));
 }
 
 // Mini tenis (tenis.js) kao nagrada: svaka 5. štiklirana stavka u danu, jednom po pragu.

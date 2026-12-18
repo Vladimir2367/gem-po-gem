@@ -3,6 +3,9 @@
 const assert = require('node:assert');
 const L = require('./logika.js');
 
+// skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
+for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
+
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
 assert.strictEqual(L.pomeri('2026-03-01', -1), '2026-02-28');
