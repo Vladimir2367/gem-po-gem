@@ -235,11 +235,12 @@ for (const [glavni, pomocni, vezbe] of N.RADE) {
   for (const m of [glavni, ...pomocni]) assert.ok(N.MISICI.includes(m), m);
   assert.ok(!pomocni.includes(glavni) && vezbe.every((ime) => V.VEZBE[ime]), glavni);
 }
-assert.deepStrictEqual(N.misiciVezbe('Ravni benč'), ['Grudi', 'Triceps', 'Ramena']);
+assert.deepStrictEqual(N.misiciVezbe('Ravni benč'), ['Grudi', 'Triceps', 'Prednje rame']);
+assert.deepStrictEqual(N.misiciVezbe('Lateralno podizanje'), ['Bočno rame']);
 assert.deepStrictEqual(N.misiciVezbe('Bugarski čučanj'), ['Prednja loža', 'Zadnjica', 'Zadnja loža']); // u open-exercisedb greškom „Chest“
 assert.strictEqual(N.misiciVezbe('Hip thrust')[0], 'Zadnjica'); // tamo „Other“
 // glavni broji celu seriju, pomoćni pola; vežba bez mišića se ne broji
-assert.deepStrictEqual(N.serijePoMisicu([['Kosi benč', 4], ['Zgib', 4], ['Ravni benč', 3], ['Nešto moje', 3]]), { Grudi: 7, Triceps: 3.5, Ramena: 3.5, Leđa: 4, Biceps: 2 });
+assert.deepStrictEqual(N.serijePoMisicu([['Kosi benč', 4], ['Zgib', 4], ['Ravni benč', 3], ['Nešto moje', 3]]), { Grudi: 7, Triceps: 3.5, 'Prednje rame': 3.5, Leđa: 4, Biceps: 2 });
 // vežba koju je sam ukucao: po poznatom početku imena (bez kvačica i velikih slova), ili po izboru
 assert.deepStrictEqual(N.misiciVezbe('kosi benc'), N.misiciVezbe('Kosi benč'));
 assert.strictEqual(N.misiciVezbe('Zgib uskim hvatom')[0], 'Leđa');
@@ -253,7 +254,7 @@ assert.deepStrictEqual(N.misiciVezbe('Čučanj', svoji), ['Zadnjica']); // izbor
 // ceo plan faze 1, sabran ručno
 const nedeljaPlana = Object.values(PLAN[0].dani).flat().filter((x) => N.mera(x)).map((x) => [V.nadjiVezbu(x), N.mera(x).serije]);
 assert.deepStrictEqual(N.serijePoMisicu(nedeljaPlana), {
-  Grudi: 10, Triceps: 12.5, Ramena: 18, Leđa: 11, Biceps: 11, Podlaktice: 3, 'Prednja loža': 5, Zadnjica: 2.5, 'Zadnja loža': 5.5, 'Donja leđa': 2.5, Stomak: 6,
+  Grudi: 10, Triceps: 12.5, 'Prednje rame': 8, 'Bočno rame': 9.5, 'Zadnje rame': 2, Leđa: 11, Biceps: 11, Podlaktice: 3, 'Prednja loža': 5, Zadnjica: 2.5, 'Zadnja loža': 5.5, 'Donja leđa': 2.5, Stomak: 6,
 });
 // izabrani mišići prolaze proveru kopije, a neispravni ne
 assert.ok(L.ispravnoStanje({ ...st, misici: svoji }));
@@ -498,6 +499,14 @@ assert.strictEqual(sn(dan('2026-12-14', 'Sklekovi', [[0, 30]])).grudi, 0); // sk
 assert.strictEqual(sn(dan('2026-12-14', 'Biceps pregib', [[40, 8]])).ruke, 0.5); // ruke su prosek bicepsa i tricepsa
 assert.ok(Math.abs(sn(dan('2026-12-14', 'Cable fly', [[20, 12]]), [], { 'cable fly': ['Grudi'] }).grudi - 1 / 6) < 1e-9); // svoja vežba: od prvog upisa
 assert.strictEqual(sn(dan('2026-12-14', 'Nešto moje', [[20, 12]])).grudi, 0);
+// šipka: tegovi po strani i zagrevanje
+assert.deepStrictEqual(N.tegovi(60), [20]);
+assert.deepStrictEqual(N.tegovi(102.5), [25, 15, 1.25]);
+assert.deepStrictEqual(N.tegovi(20), []);
+assert.strictEqual(N.tegovi(61), null); // ne može se složiti
+assert.deepStrictEqual(N.zagrevanje(100), [[20, 10], [50, 5], [70, 3], [85, 1]]);
+assert.deepStrictEqual(N.zagrevanje(55), [[20, 10], [27.5, 5], [37.5, 3], [47.5, 1]]);
+assert.deepStrictEqual(N.zagrevanje(30), [[20, 10], [25, 1]]); // bez serija lakših od prethodne
 // san na liku i raspoloženje Starog ja
 assert.strictEqual(L.umorLika(L.novoStanje('2026-12-14'), '2026-12-14'), 0);
 assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12-15'), 1); // jučerašnji upis važi dok nema današnjeg

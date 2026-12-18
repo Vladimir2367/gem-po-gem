@@ -184,17 +184,19 @@ const kaRekordu = (rekord, log, telo, danas) => {
 // Mišići i ko pomaže: po open-exercisedb (MIT, Glowupp-app). Gde tamo vežbe nema ili je pogrešno razvrstana
 // (bugarski čučanj kao „Chest“, hip thrust kao „Other“), po free-exercise-db (Unlicense), odakle su i slike.
 // Gde se te dve razilaze (ramena kod zgiba), mišić se ne broji. Stomak se ne broji kao pomoćni, a vežbe za stomak broje samo stomak: tu ostali mišići samo drže telo.
-const MISICI = ['Grudi', 'Leđa', 'Ramena', 'Biceps', 'Triceps', 'Podlaktice', 'Stomak', 'Prednja loža', 'Zadnja loža', 'Zadnjica', 'Donja leđa', 'Listovi'];
+// Rame je podeljeno na tri glave: benč puni prednje, a za širinu ramena radi bočno (lateralno podizanje).
+const MISICI = ['Grudi', 'Leđa', 'Prednje rame', 'Bočno rame', 'Zadnje rame', 'Biceps', 'Triceps', 'Podlaktice', 'Stomak', 'Prednja loža', 'Zadnja loža', 'Zadnjica', 'Donja leđa', 'Listovi'];
 // [glavni, pomoćni, vežbe]
 const RADE = [
-  ['Grudi', ['Triceps', 'Ramena'], ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Sklekovi', 'Sklekovi sa podignutim nogama']],
+  ['Grudi', ['Triceps', 'Prednje rame'], ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Sklekovi', 'Sklekovi sa podignutim nogama']],
   ['Leđa', ['Biceps'], ['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom']],
-  ['Ramena', ['Triceps'], ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Vojnički potisak', 'Arnold potisak']],
-  ['Ramena', ['Leđa'], ['Face pull']],
-  ['Ramena', [], ['Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći', 'Zadnje rame', 'Razvlačenje u pretklonu']],
+  ['Prednje rame', ['Triceps', 'Bočno rame'], ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Vojnički potisak', 'Arnold potisak']],
+  ['Bočno rame', [], ['Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći']],
+  ['Zadnje rame', ['Leđa'], ['Face pull']],
+  ['Zadnje rame', [], ['Zadnje rame', 'Razvlačenje u pretklonu']],
   ['Biceps', ['Podlaktice'], ['Biceps pregib', 'Biceps pregib bučicama', 'Čekić pregib', 'Biceps na sajli']],
   ['Triceps', [], ['Triceps na sajli', 'Triceps iznad glave', 'Skull crusher']],
-  ['Triceps', ['Grudi', 'Ramena'], ['Propadanja', 'Propadanja sa tegom', 'Propadanja na mašini', 'Benč uskim hvatom']],
+  ['Triceps', ['Grudi', 'Prednje rame'], ['Propadanja', 'Propadanja sa tegom', 'Propadanja na mašini', 'Benč uskim hvatom']],
   ['Prednja loža', ['Zadnjica', 'Zadnja loža', 'Donja leđa'], ['Čučanj']],
   ['Prednja loža', ['Zadnjica', 'Zadnja loža'], ['Goblet čučanj', 'Hack čučanj', 'Potisak nogama', 'Hodajući iskorak', 'Iskorak unazad', 'Penjanje na klupu', 'Bugarski čučanj']],
   ['Prednja loža', [], ['Nožna ekstenzija']],
@@ -225,7 +227,7 @@ const serijePoMisicu = (unosi, svoji) => unosi.reduce((o, [ime, n]) => {
 // Deo tela raste sa najboljom serijom ikad (procena za jedno ponavljanje), u odnosu na „punu snagu“ za tu vežbu:
 // tvoj stari rekord ako je upisan, inače dvostruka početna procena (POCETNE, oko 8 ponavljanja), a za svoju vežbu dvostruki prvi upis.
 // 40% pune snage je početak (0), puna snaga je 1. Najbolje ikad, pa mišići ne spadaju posle loše nedelje.
-const DELOVI = { grudi: ['Grudi'], ledja: ['Leđa'], ramena: ['Ramena'], ruke: ['Biceps', 'Triceps'], noge: ['Prednja loža', 'Zadnja loža'] };
+const DELOVI = { grudi: ['Grudi'], ledja: ['Leđa'], ramena: ['Prednje rame', 'Bočno rame', 'Zadnje rame'], ruke: ['Biceps', 'Triceps'], noge: ['Prednja loža', 'Zadnja loža'] };
 const snagaMisica = (log, rekordi = [], telo = 75, svoji = {}) => {
   const sTelom = (ime) => SA_TELOM.has(ime) && !/^(Sklek|Austral)/.test(ime); // sklek i australijski dižu samo deo tela
   const vrednost = (ime, [kg, pon]) => jedanPut(kg + (sTelom(ime) ? telo : 0), Math.min(pon, 12)); // preko 12 ponavljanja procena preteruje
@@ -248,11 +250,27 @@ const snagaMisica = (log, rekordi = [], telo = 75, svoji = {}) => {
 };
 
 const broj = (n) => String(n).replace('.', ',');
+
+// ---------- šipka: zagrevanje i tegovi ----------
+// Olimpijska šipka je 20 kg; Smit mašina i sprave nisu ovde, jer im težina zavisi od teretane.
+const SIPKA = new Set(['Ravni benč', 'Kosi benč', 'Čučanj', 'Rumunsko mrtvo dizanje', 'Vojnički potisak', 'Veslanje šipkom', 'Benč uskim hvatom']);
+const PLOCE = [25, 20, 15, 10, 5, 2.5, 1.25];
+// Tegovi na jednoj strani šipke za ukupnu kilažu (60 → [20]); null kad se ne može složiti.
+const tegovi = (kg) => {
+  let ostalo = (kg - 20) / 2;
+  const na = [];
+  for (const p of PLOCE) while (ostalo >= p - 1e-9) { na.push(p); ostalo -= p; }
+  return kg >= 20 && ostalo < 1e-9 ? na : null;
+};
+// Serije za zagrevanje pre radne: prazna šipka, pa 50, 70 i 85% (zaokruženo na 2,5 kg), bez onih koje bi bile lakše od prethodne.
+const zagrevanje = (kg) => [[20, 10], [0.5, 5], [0.7, 3], [0.85, 1]]
+  .map(([x, pon]) => [x === 20 ? 20 : Math.round((kg * x) / 2.5) * 2.5, pon])
+  .reduce((sve, s) => (s[0] >= 20 && s[0] < kg && !(s[0] <= sve.at(-1)?.[0]) ? [...sve, s] : sve), []);
 const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×` : ''}${pon}${sek ? ' s' : ''}`).join(', ');
 
 if (typeof module !== 'undefined') {
   module.exports = {
     POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
-    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica,
+    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica, SIPKA, tegovi, zagrevanje,
   };
 }

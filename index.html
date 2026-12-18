@@ -423,6 +423,8 @@
   .kako-anim img + img { position: absolute; inset: 0; background: #fff; animation: smena 1.8s steps(1) infinite; }
   @keyframes smena { 0% { opacity: 0; } 50% { opacity: 1; } }
   .serija { justify-content: center; margin-top: 6px; }
+  .odbroj { margin: 0; font: 800 1.15rem/1.4 var(--naslovi); font-variant-numeric: tabular-nums; color: var(--loptica); }
+  .odbroj:empty { display: none; }
   .serija input { width: 84px; text-align: center; }
   fieldset { border: 0; padding: 0; margin: 14px 0 0; }
   fieldset legend { margin: 0 auto 6px; }
@@ -1825,11 +1827,13 @@ function prikaziUpis(id, obavestenje = '') {
   const rekord = ranije.length ? najbolja(ranije.flatMap((z) => z.sets)) : null;
   prozor(`${obavestenje ? `<p><b>${obavestenje}</b></p>` : ''}<h1 tabindex="-1" autofocus>${esc(ime)}</h1>
     <p><b>Predlog: ${opisPredloga(m, p)}</b><br><span class="sivo">${p.razlog}</span></p>
+    ${SIPKA.has(ime) && tegovi(p.kg)?.length ? `<p class="sivo">Po strani šipke: ${tegovi(p.kg).map(broj).join(' + ')} kg. Zagrevanje: ${zagrevanje(p.kg).map(([kg, pon]) => `${broj(kg)}×${pon}`).join(', ')}.</p>` : ''}
+    <p class="odbroj" role="timer" aria-live="off"></p>
     ${prosli ? `<p class="sivo">Prošli put (${kratko(prosli.datum)}): ${opisSerija(prosli.sets, m.sek)}<br>Rekord: ${opisSerija([rekord], m.sek)}</p>` : ''}
     <p class="sivo">${m.do ? `Sve serije do otkaza (raspon ${m.pon}–${m.do}): upiši koliko si stigao.` : 'Upiši šta je stvarno urađeno.'} Kod bučica upiši kilažu jedne.</p>
     <form data-forma="log" data-id="${esc(id)}" data-pon="${m.pon}"${m.do ? ' data-raspon="1"' : ''}${zapis ? ' data-rucno="1"' : ''}>
       <div id="serije">${sets.map((x, i) => redSerije(x, i, m.sek)).join('')}</div>
-      <div class="red"><button type="button" class="akcija" data-akcija="serija" data-v="-1">− serija</button><button type="button" class="akcija" data-akcija="serija" data-v="1">+ serija</button></div>
+      <div class="red"><button type="button" class="akcija" data-akcija="serija" data-v="-1">− serija</button><button type="button" class="akcija" data-akcija="serija" data-v="1">+ serija</button><button type="button" class="akcija jaka" data-akcija="pauza" data-v="${m.do || m.sek ? 90 : 150}">Pauza ${m.do || m.sek ? '1:30' : '2:30'}</button></div>
       <fieldset><legend class="sivo">Kako je prošlo?</legend><div class="segmenti ishodi">${ISHODI
         .map(([v, t]) => `<label><input type="radio" name="osecaj" value="${v}" ${v === (zapis?.osecaj ?? 'taman') ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>
       ${sledecaZaUpis(id)
@@ -2264,6 +2268,7 @@ const AKCIJE = {
   rekord: (d) => prozorRekorda(d.id),
   istorija: (d) => prikaziIstoriju(d.ime),
   misici: (d) => prozorMisica(d.ime),
+  pauza: (d) => pokreniPauzu(+d.v),
   obrisiRekord: (d) => {
     const r = S.rekordi?.find((x) => x.id === d.id);
     if (!r || !confirm(`Obrisati rekord za „${r.ime}“? Treninzi ostaju upisani.`)) return;
@@ -2341,6 +2346,26 @@ document.addEventListener('change', async (e) => {
     el.value = '';
   }
 });
+
+// ---------- pauza između serija ----------
+// Dugme posle svake serije: 2:30 posle glavne vežbe, 1:30 posle vežbe do otkaza ili držanja.
+// Ekran se za to vreme ne gasi (gde telefon to dozvoljava), a kraj se čuje i piše u prozoru.
+let pauzaDo = 0, budan = null;
+const kucaPauza = setInterval(() => {
+  if (!pauzaDo) return;
+  const ostalo = Math.ceil((pauzaDo - Date.now()) / 1000);
+  document.querySelectorAll('.odbroj').forEach((el) => { el.textContent = ostalo > 0 ? `Pauza ${Math.floor(ostalo / 60)}:${String(ostalo % 60).padStart(2, '0')}` : 'Pauza je gotova: sledeća serija.'; });
+  if (ostalo > 0) return;
+  pauzaDo = 0;
+  pusti('poen');
+  if (!$('prozor').open) poruka('Pauza je gotova: sledeća serija.');
+  budan?.release().catch(() => {});
+  budan = null;
+}, 250);
+function pokreniPauzu(sekundi) {
+  pauzaDo = Date.now() + sekundi * 1000;
+  if (!budan) navigator.wakeLock?.request('screen').then((b) => { budan = b; }, () => {});
+}
 
 // Upis serija: „Nisam uspeo“ se bira sam kad ponavljanja ne stignu do cilja (do otkaza: ni najbolja serija), dok ishod ne izabereš ručno.
 document.addEventListener('change', (e) => { if (e.target.name === 'osecaj' && e.target.form?.dataset.forma === 'log') e.target.form.dataset.rucno = '1'; });
