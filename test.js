@@ -499,6 +499,8 @@ assert.strictEqual(sn(dan('2026-12-14', 'Sklekovi', [[0, 30]])).grudi, 0); // sk
 assert.strictEqual(sn(dan('2026-12-14', 'Biceps pregib', [[40, 8]])).ruke, 0.5); // ruke su prosek bicepsa i tricepsa
 assert.ok(Math.abs(sn(dan('2026-12-14', 'Cable fly', [[20, 12]]), [], { 'cable fly': ['Grudi'] }).grudi - 1 / 6) < 1e-9); // svoja vežba: od prvog upisa
 assert.strictEqual(sn(dan('2026-12-14', 'Nešto moje', [[20, 12]])).grudi, 0);
+// staro „Ramena“ u svojim vežbama postaje prednje rame, bez duplikata
+assert.deepStrictEqual(N.bezRamena({ a: ['Ramena', 'Triceps'], b: ['Grudi', 'Ramena', 'Prednje rame'] }), { a: ['Prednje rame', 'Triceps'], b: ['Grudi', 'Prednje rame'] });
 // šipka: tegovi po strani i zagrevanje
 assert.deepStrictEqual(N.tegovi(60), [20]);
 assert.deepStrictEqual(N.tegovi(102.5), [25, 15, 1.25]);
@@ -580,16 +582,21 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   assert.strictEqual((await zahtev({}, { 'content-length': '5000000' })).status, 413);
   assert.ok(L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: '2026-12-18' }) && !L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: 'juče' }));
   // service worker: spora mreža (teretana) → sačuvana verzija posle 1,5 s; bez mreže odmah; brza mreža → nova verzija ide i u keš
-  const pokreniSw = (mreza, kes) => {
-    const h = {}; const stavljeno = [];
+  // jedan service worker za više zahteva (pamti odluku stranice); mreza i kes se zadaju za svaki zahtev
+  const noviSw = (punKes = false) => {
+    const h = {}; const stavljeno = []; let mreza, kes;
     require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
       self: { addEventListener: (vrsta, f) => { h[vrsta] = f; } }, location: { origin: 'https://x' }, URL, Response, setTimeout,
-      caches: { match: async () => kes, open: async () => ({ put: async (z, o) => { stavljeno.push(o); } }) }, fetch: () => mreza,
+      caches: { match: async () => kes, open: async () => { if (punKes) throw new Error('QuotaExceededError'); return { put: async (z, o) => { stavljeno.push(o); } }; } }, fetch: () => mreza,
     });
-    let odgovor;
-    h.fetch({ request: { method: 'GET', url: 'https://x/index.html' }, respondWith: (o) => { odgovor = o; }, waitUntil: () => {} });
-    return { odgovor, stavljeno };
+    return { stavljeno, trazi: (url, mode, m, k) => {
+      [mreza, kes] = [m, k];
+      let odgovor;
+      h.fetch({ request: { method: 'GET', url: `https://x/${url}`, mode }, respondWith: (o) => { odgovor = o; }, waitUntil: () => {} });
+      return odgovor;
+    } };
   };
+  const pokreniSw = (mreza, kes) => { const sw = noviSw(); return { odgovor: sw.trazi('', 'navigate', mreza, kes), stavljeno: sw.stavljeno }; };
   const sacuvana = new Response('stara');
   let pocetak = Date.now();
   assert.strictEqual(await pokreniSw(new Promise(() => {}), sacuvana).odgovor, sacuvana);
@@ -601,5 +608,17 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   assert.strictEqual(await (await brzo.odgovor).text(), 'nova');
   assert.strictEqual(brzo.stavljeno.length, 1);
   assert.strictEqual((await pokreniSw(Promise.reject(new TypeError('offline')), undefined).odgovor).type, 'error');
+  // strana iz keša (spora mreža) → i skripte iz keša, i kad mreža za njih stigne brzo; strana sa mreže → skripte sa mreže
+  const sporo = noviSw();
+  await sporo.trazi('', 'navigate', new Promise(() => {}), sacuvana);
+  const staraSkripta = new Response('stara skripta');
+  assert.strictEqual(await sporo.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova skripta')), staraSkripta), staraSkripta);
+  const brzaMreza = noviSw();
+  await brzaMreza.trazi('', 'navigate', Promise.resolve(new Response('nova strana')), sacuvana);
+  assert.strictEqual(await (await brzaMreza.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova skripta')), staraSkripta)).text(), 'nova skripta');
+  // pun keš ne kvari odgovor sa mreže
+  const pun = noviSw(true);
+  const odg = pun.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova')), undefined);
+  assert.strictEqual(await (await odg).text(), 'nova');
   console.log('Sve provere prolaze.');
 }).catch((e) => { console.error(e); process.exit(1); });

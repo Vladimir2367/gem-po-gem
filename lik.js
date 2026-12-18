@@ -1,7 +1,7 @@
 'use strict';
 // Tvoj teniser: spreda u Karijeri, iz profila na terenu (strana Danas), i Stari ja na terenu.
 // Oprema stiže sa nivoima kao u NIVOI (logika.js) i svaka ima svoju boju, da se nov nivo vidi na prvi pogled.
-// Mišići (0–1) rastu sa XP-om (snagaLika u logika.js): šira ramena, deblje ruke, grudi, vrat, butine i listovi; struk ostaje isti.
+// Mišići (0–1, po delovima tela) rastu od treninga (snagaMisica u napredak.js): šira ramena, deblje ruke, grudi, vrat, butine i listovi; struk ostaje isti.
 // Ništa ne liči na stvarnu osobu. Pokreti: samo transform i opacity, a uz „smanji pokrete“ sve stoji.
 
 // reket, traka, znojnica, pruga, patike, kačket, naočare, torba, loptica, pehar

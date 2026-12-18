@@ -26,15 +26,25 @@ self.addEventListener('notificationclick', (e) => {
   }));
 });
 
+// Odluka pada jednom po otvaranju, na samoj stranici: ako je ona došla iz keša, i skripte idu iz keša,
+// da se posle objave ne pomešaju stara strana i nove skripte (ili obrnuto).
+let izKesa = false;
 self.addEventListener('fetch', (e) => {
   const zahtev = e.request;
   if (zahtev.method !== 'GET' || new URL(zahtev.url).origin !== location.origin) return; // slike vežbi idu direktno
   const mreza = fetch(zahtev).then(async (odgovor) => {
-    if (odgovor.ok) await (await caches.open(KES)).put(zahtev, odgovor.clone());
+    if (odgovor.ok) await caches.open(KES).then((k) => k.put(zahtev, odgovor.clone())).catch(() => {}); // pun keš ne sme da pokvari odgovor
     return odgovor;
   });
   e.waitUntil(mreza.catch(() => {}));
-  e.respondWith(caches.match(zahtev, { ignoreSearch: true }).then((kes) => (kes
-    ? Promise.race([mreza.catch(() => kes), new Promise((r) => { setTimeout(r, 1500, kes); })])
-    : mreza.catch(() => Response.error()))));
+  e.respondWith(caches.match(zahtev, { ignoreSearch: true }).then((kes) => {
+    if (!kes) return mreza.catch(() => Response.error());
+    if (zahtev.mode !== 'navigate') return izKesa ? kes : mreza.catch(() => kes);
+    let odluceno = false;
+    const odluci = (iz, odgovor) => { if (!odluceno) { odluceno = true; izKesa = iz; } return odgovor; };
+    return Promise.race([
+      mreza.then((o) => odluci(false, o), () => odluci(true, kes)),
+      new Promise((r) => { setTimeout(() => r(odluci(true, kes)), 1500); }),
+    ]);
+  }));
 });

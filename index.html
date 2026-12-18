@@ -597,6 +597,7 @@ function ucitaj() {
     if (ispravnoStanje(s)) return s;
   } catch { /* ispod */ }
   localStorage.setItem(`${SKLADISTE}-ostecena-${Date.now()}`, sirovo);
+  localStorage.removeItem('gem-oblak'); // prazno stanje ne sme da pregazi kopiju na serveru; vraća se sa „Vrati sa servera“
   alert('Sačuvani podaci ne mogu da se pročitaju. Stara kopija je sklonjena na stranu, a aplikacija kreće prazna.');
   return novoStanje(danasKljuc());
 }
@@ -608,6 +609,7 @@ function dopuni(s) {
   const bezPravila = !s.skrolOd;
   s.skrolOd ??= danasKljuc(); // neupisan skrol se kažnjava od dana kad pravilo prvi put stigne
   s.training = bezListova(s.training, danasKljuc());
+  if (s.misici) s.misici = bezRamena(s.misici);
   if (s.planOd && s.planV !== PLAN_VERZIJA) { // plan.js je izmenjen: nova verzija ulazi u već učitan plan
     const danas = danasKljuc();
     const radjenDanas = Object.keys(s.done[danas] || {}).some((id) => id.startsWith('plan-')); // današnji trening ostaje kakav je bio
@@ -674,8 +676,7 @@ let vest = ''; // jučerašnji rezultat, red ispod setova na tabli (poruka bi po
 function javiKraj(z) {
   const delovi = [z.pro && `Stari ja ${znakBroj(z.pro)}`, z.ti && `ti ${znakBroj(z.ti)}`].filter(Boolean);
   const skrol = z.bezSkrola ? ` Skrol nije upisan${z.bezSkrola > 1 ? ` ${z.bezSkrola} dana` : ''}.` : '';
-  if (!delovi.length) return;
-  vest = `${z.dana > 1 ? 'Propušteni dani' : 'Jučerašnji dan'}: ${delovi.join(', ')}.${skrol} Danas je nova šansa.`;
+  vest = delovi.length ? `${z.dana > 1 ? 'Propušteni dani' : 'Jučerašnji dan'}: ${delovi.join(', ')}.${skrol} Danas je nova šansa.` : '';
   crtaj();
 }
 
@@ -823,6 +824,8 @@ function uskladiTablu() {
   if (ceka) setTimeout(ceremonija, mirno ? 50 : 800);
 }
 
+// iPhone pušta govor tek ako je prvi put pokrenut dodirom: prvi dodir u aplikaciji izgovori prazan tekst.
+document.addEventListener('click', () => window.speechSynthesis?.speak(new SpeechSynthesisUtterance(' ')), { once: true });
 // Sudija na kraju turnira, glasom telefona i na engleskom, kao na Vimbldonu; kad je zvuk isključen, ćuti.
 const sudija = (tekst) => {
   if (!zvuk || !window.speechSynthesis) return;
@@ -1453,7 +1456,7 @@ const oblak = () => { try { return JSON.parse(localStorage.getItem(OBLAK)); } ca
 const kopijaApi = async (telo) => {
   const r = await fetch('/api/kopija', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(telo) });
   const o = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(o.greska || 'Server se ne javlja. Probaj ponovo malo kasnije.');
+  if (!r.ok) throw Object.assign(new Error(o.greska || 'Server se ne javlja. Probaj ponovo malo kasnije.'), { status: r.status });
   return o;
 };
 
@@ -1497,6 +1500,9 @@ async function posaljiLozinku(f) {
     const { kljuc, id } = await izvediKljuc(f.lozinka.value);
     const o = { id, kljuc: u64(kljuc) };
     if (nova) {
+      // na novom telefonu „Uključi“ sa starom lozinkom ne sme tiho da pregazi kopiju praznim podacima
+      const postoji = await kopijaApi({ akcija: 'citaj', id }).then(() => true, (g) => { if (g.status === 404) return false; throw g; });
+      if (postoji && !confirm('Za ovu lozinku na serveru već postoji kopija. Zameniti je podacima sa ovog telefona? (Da je vratiš na ovaj telefon, izaberi Otkaži, pa „Vrati sa servera“.)')) return;
       localStorage.setItem(OBLAK, JSON.stringify(o));
       try { await posaljiOblak(true); } catch (e) { localStorage.removeItem(OBLAK); throw e; }
       $('prozor').close();
@@ -2094,12 +2100,13 @@ function sacuvajObime(f) {
 }
 
 // Slike napretka ostaju samo na ovom telefonu (IndexedDB): ne idu u kopiju podataka ni na server.
-const bazaSlika = () => new Promise((ok, ne) => {
+let veza;
+const bazaSlika = () => (veza ??= new Promise((ok, ne) => {
   const r = indexedDB.open('gem-slike', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('slike');
   r.onsuccess = () => ok(r.result);
-  r.onerror = () => ne(r.error);
-});
+  r.onerror = () => { veza = null; ne(r.error); };
+}));
 const slike = async (nacin, ...arg) => {
   const db = await bazaSlika();
   return new Promise((ok, ne) => {
@@ -2114,19 +2121,25 @@ async function smanji(fajl) {
   const k = Math.min(1, 1080 / Math.max(img.width, img.height));
   const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((ok) => { c.toBlob(ok, 'image/jpeg', 0.85); });
+  return new Promise((ok, ne) => { c.toBlob((b) => (b ? ok(b) : ne(new Error('slika'))), 'image/jpeg', 0.85); });
 }
-let adreseSlika = [];
-async function prikaziSlike() {
-  const mesto = $('slike-napretka');
-  if (!mesto) return;
+// Prikazane slike se pamte (crtaj ide na svaki dodir); nove adrese tek kad se slike promene, stare se oslobađaju.
+let prikazane = { kljucevi: null, adrese: [], html: '' }, crtanjeSlika = 0;
+async function prikaziSlike(promenjeno = false) {
+  if (!$('slike-napretka')) return;
+  const ovo = ++crtanjeSlika;
   const kljucevi = (await slike('getAllKeys').catch(() => [])).sort();
-  adreseSlika.forEach(URL.revokeObjectURL);
   const izbor = [...new Set([kljucevi[0], kljucevi.at(-1)])].filter(Boolean);
-  adreseSlika = await Promise.all(izbor.map(async (k) => URL.createObjectURL(await slike('get', k))));
-  mesto.innerHTML = izbor.length ? `<div class="slike">${izbor.map((k, i) => `<figure><img src="${adreseSlika[i]}" alt="Slika napretka, ${kratko(k)}"><figcaption class="sivo">${i ? 'sada, ' : izbor.length > 1 ? 'pre, ' : ''}${kratko(k)}</figcaption></figure>`).join('')}</div>
-    <button class="akcija slaba" data-akcija="obrisiSliku" data-v="${izbor.at(-1)}">Obriši sliku od ${kratko(izbor.at(-1))}</button>` : '';
+  if (promenjeno || izbor.join() !== prikazane.kljucevi) {
+    const adrese = await Promise.all(izbor.map(async (k) => URL.createObjectURL(await slike('get', k)))).catch(() => []);
+    if (ovo !== crtanjeSlika) return adrese.forEach(URL.revokeObjectURL); // u međuvremenu je krenulo novije crtanje
+    prikazane.adrese.forEach(URL.revokeObjectURL);
+    prikazane = { kljucevi: izbor.join(), adrese, html: izborHtml(izbor, adrese) };
+  }
+  if (ovo === crtanjeSlika && $('slike-napretka')) $('slike-napretka').innerHTML = prikazane.html;
 }
+const izborHtml = (izbor, adreseSlika) => (izbor.length && adreseSlika.length ? `<div class="slike">${izbor.map((k, i) => `<figure><img src="${adreseSlika[i]}" alt="Slika napretka, ${kratko(k)}"><figcaption class="sivo">${i ? 'sada, ' : izbor.length > 1 ? 'pre, ' : ''}${kratko(k)}</figcaption></figure>`).join('')}</div>
+    <button class="akcija slaba" data-akcija="obrisiSliku" data-v="${izbor.at(-1)}">Obriši sliku od ${kratko(izbor.at(-1))}</button>` : '');
 function deoTela() {
   const z = obimi();
   const [prvi, posl] = [z[0]?.[1], z.at(-1)?.[1]];
@@ -2481,7 +2494,7 @@ document.addEventListener('change', async (e) => {
   } else if (el.id === 'slika' && el.files[0]) {
     try {
       await slike('put', await smanji(el.files[0]), danasKljuc());
-      prikaziSlike();
+      prikaziSlike(true); // ista dan, nova slika: isti ključ, nova adresa
       poruka('Slika je sačuvana na ovom telefonu.');
     } catch {
       alert('Slika nije sačuvana. Probaj drugu.');
@@ -2514,7 +2527,7 @@ const kucaPauza = setInterval(() => {
 }, 250);
 function pokreniPauzu(sekundi) {
   pauzaDo = Date.now() + sekundi * 1000;
-  if (!budan) navigator.wakeLock?.request('screen').then((b) => { budan = b; }, () => {});
+  if (!budan || budan.released) navigator.wakeLock?.request('screen').then((b) => { budan = b; }, () => {});
 }
 
 // Upis serija: „Nisam uspeo“ se bira sam kad ponavljanja ne stignu do cilja (do otkaza: ni najbolja serija), dok ishod ne izabereš ručno.

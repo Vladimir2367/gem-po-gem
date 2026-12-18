@@ -208,6 +208,8 @@ const RADE = [
   ['Listovi', [], ['Listovi', 'Listovi sedeći', 'Listovi na presi', 'Listovi sa bučicom']],
   ['Stomak', [], ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak']],
 ];
+// Do 2026-12-18 rame je bilo jedna grupa „Ramena“: u svojim vežbama postaje prednje rame (benč, potisak), bez duplikata.
+const bezRamena = (svoji) => Object.fromEntries(Object.entries(svoji).map(([k, m]) => [k, [...new Set(m.map((x) => (x === 'Ramena' ? 'Prednje rame' : x)))]]));
 // „kosi benc“ sa telefona je „Kosi benč“: bez velikih slova i kvačica.
 const uprosti = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const MISICI_VEZBI = Object.fromEntries(RADE.flatMap(([glavni, pomocni, vezbe]) => vezbe.map((ime) => [uprosti(ime), [glavni, ...pomocni]])));
@@ -271,6 +273,6 @@ const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×
 if (typeof module !== 'undefined') {
   module.exports = {
     POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
-    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica, SIPKA, tegovi, zagrevanje,
+    jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica, bezRamena, SIPKA, tegovi, zagrevanje,
   };
 }
