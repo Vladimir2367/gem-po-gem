@@ -278,6 +278,22 @@ const kosaZa = (s, danas) => (s.sisanje ? Math.min(1, Math.max(0, danaIzmedju(s.
 
 const noviMec = (danas) => ({ ti: 0, pro: 0, od: danas, zatvoren: pomeri(danas, -1) });
 const poeniSkrola = (min) => Math.floor((min || 0) / 15); // svakih 15 min skrola = poen za Starog ja
+// Zamka za skrol: iPhone Prečica javlja svako otvaranje Instagrama, TikToka… Prva tri u danu su besplatna (poruke, posao),
+// svako sledeće je poen za Starog ja, najviše 10 dnevno. Isto pravilo piše u api/zamka.mjs (tekst obaveštenja).
+const ZAMKA = { slobodno: 3, najvise: 10 };
+const poeniZamke = (n = 0) => Math.min(ZAMKA.najvise, Math.max(0, n - ZAMKA.slobodno));
+// Plan spavanja: koliko sna (min) i kad ustaješ; krevet je ustajanje minus san, i može da padne pre ponoći.
+const SAN_CILJEVI = [420, 450, 480, 510];
+const uMinute = (t) => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+const uSat = (m) => { const x = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+const krevetZa = (san) => uSat(uMinute(san.ustajanje) - san.cilj);
+// Niz noći sa bar 7 h (san se upisuje na dan posle noći): od danas, ili od juče dok jutros još nije upisan.
+const nizSna = (s, danas) => {
+  let n = 0;
+  let k = s.time[danas]?.san ? danas : pomeri(danas, -1);
+  while ((s.time[k]?.san || 0) >= SAN_CILJ) { n++; k = pomeri(k, -1); }
+  return n;
+};
 // Poeni iz upisanog vremena jednog dana. Na dan tajm-auta Stari ja ne dobija ništa.
 const poeniVremena = (dan = {}, pauza = false) => ({
   ti: dan.san >= SAN_CILJ ? BODOVI.san : 0,
@@ -288,12 +304,13 @@ const poeniUspeha = (wins, k) => BODOVI.uspeh * Math.min(wins.filter((w) => w.da
 // ceo odrađen trening nosi još 3, zapamćeno u s.tez[dan]._trening kad je štiklirana poslednja vežba (kasnije dodavanje ili
 // brisanje vežbe ne menja već osvojeno, pa se meč ne razilazi sa danom). Stari uspesi ostaju u istoriji, novih nema.
 const poeniZaDan = (s, k) => {
-  const v = poeniVremena(s.time[k], s.tajmaut?.includes(k));
+  const pauza = s.tajmaut?.includes(k);
+  const v = poeniVremena(s.time[k], pauza);
   const rekorda = Object.values(s.log?.[k] || {}).filter((z) => z.rekord).length;
   const u = s.done[k] || {};
   const kvacice = Object.keys(u).reduce((n, id) => n + (s.tez?.[k]?.[id] ?? BODOVI.tik), 0);
   const ceo = s.tez?.[k]?._trening ? BODOVI.ceoTrening : 0;
-  return { ti: kvacice + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro };
+  return { ti: kvacice + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro + (pauza ? 0 : poeniZamke(s.zamka?.[k])) };
 };
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
@@ -433,6 +450,10 @@ const ispravnoStanje = (s) => {
     (s.jutroSat === undefined || /^(0[5-9]|10):(00|15|30|45)$/.test(s.jutroSat)) &&
     (s.tajmaut === undefined || (Array.isArray(s.tajmaut) && s.tajmaut.every(datum))) &&
     (s.losDani === undefined || (Array.isArray(s.losDani) && s.losDani.every(datum))) &&
+    (s.zamka === undefined || (obj(s.zamka) && Object.entries(s.zamka).every(([k, n]) => datum(k) && Number.isInteger(n) && n >= 0 && n < 1000))) &&
+    (s.zamkaDo === undefined || Number.isFinite(s.zamkaDo)) &&
+    (s.san === undefined || (obj(s.san) && SAN_CILJEVI.includes(s.san.cilj) && /^(0[4-9]|1[01]):(00|15|30|45)$/.test(s.san.ustajanje))) &&
+    (s.spava === undefined || Number.isFinite(s.spava)) &&
     (s.obroci === undefined || ISH.ispravniObroci(s.obroci)) &&
     (s.profil === undefined || ISH.ispravanProfil(s.profil)) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
@@ -473,6 +494,6 @@ if (typeof module !== 'undefined') {
     KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, tezinaZa, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
-    STARI_JA, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
+    STARI_JA, ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
   };
 }

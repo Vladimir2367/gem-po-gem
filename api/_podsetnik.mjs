@@ -20,11 +20,23 @@ const TEKSTOVI = [
 ];
 export const porukaZaDan = (datum) => ({ naslov: 'Gem po gem', tekst: TEKSTOVI[Math.floor(datum.getTime() / 864e5) % TEKSTOVI.length] });
 
-// Uz pretplatu telefon šalje samo datum šišanja i vreme jutarnjeg obaveštenja; ostali podaci ostaju na telefonu.
+// Uz pretplatu telefon šalje samo datum šišanja, vreme jutarnjeg obaveštenja i vreme kreveta; ostali podaci ostaju na telefonu.
 export const proveriDodatno = (t) => ({
   ...(/^\d{4}-\d{2}-\d{2}$/.test(t?.sisanje || '') && { sisanje: t.sisanje }),
   ...(/^(0[5-9]|10):(00|15|30|45)$/.test(t?.jutro || '') && { jutro: t.jutro }),
+  ...(/^([01]\d|2[0-3]):(00|15|30|45)$/.test(t?.krevet || '') && { krevet: t.krevet }),
 });
+
+// Pola sata pre kreveta (raspored „san“ ide na 15 min od 21:00 do 1:45, pa stiže za krevet od 21:30 do 2:15).
+const minus30 = (t) => { const m = (+t.slice(0, 2) * 60 + +t.slice(3, 5) - 30 + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+export const zaSan = (pretplate, termin) => pretplate.filter((p) => p.krevet && minus30(p.krevet) === termin);
+const SAN = [
+  'Krevet u {k}. Spusti telefon, Stari ja ne spava kad ti skroluješ.',
+  'Pola sata do kreveta. Mišići rastu dok spavaš, ne dok skroluješ.',
+  'Krevet u {k}: Kraj dana, pa „Idem na spavanje“.',
+  'Još 30 minuta. Sedam sati sna je +2, a jutro bez umora je trening više.',
+];
+export const porukaSna = (p, datum) => ({ naslov: 'Gem po gem', tekst: SAN[Math.floor(datum.getTime() / 864e5) % SAN.length].replace('{k}', p.krevet), cilj: 'san' });
 const JUTARNJI = [
   'Dobro jutro. Jutarnja lista čeka: plan dana i suplementi. Prvi poen dana je tvoj.',
   'Novi dan, 0 : 0. Plan dana i suplementi, pa kreće meč.',

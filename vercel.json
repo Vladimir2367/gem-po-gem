@@ -19,6 +19,11 @@
       "schedule": "*/15 5-10 * * *",
       "timezone": "Europe/Belgrade",
       "function": "api/salji"
+    },
+    "san": {
+      "schedule": "*/15 0-1,21-23 * * *",
+      "timezone": "Europe/Belgrade",
+      "function": "api/salji"
     }
   }
 }

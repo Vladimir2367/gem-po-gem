@@ -1,7 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Izvor ikonice za početni ekran: tvrda podloga, servis-linija sa T i loptica. PNG-ovi se prave iz ovog fajla. -->
-  <rect width="512" height="512" fill="#2457a6"/>
-  <path d="M0 338H512M256 338V512" fill="none" stroke="#f4f6f2" stroke-width="16"/>
-  <circle cx="256" cy="190" r="108" fill="#d9f04a"/>
-  <path d="M172.8 131.7c38.9 32.4 38.9 84.2 0 116.6M339.2 131.7c-38.9 32.4-38.9 84.2 0 116.6" fill="none" stroke="#fbfdf0" stroke-width="17"/>
+  <!-- Izvor ikonice za početni ekran: servisno polje u perspektivi, loptica u vazduhu iznad servis-linije. PNG-ovi se prave iz ovog fajla. -->
+  <defs>
+    <linearGradient id="teren" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b62bb"/><stop offset="1" stop-color="#1d4a91"/></linearGradient>
+    <radialGradient id="lopta" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#eeff86"/><stop offset=".55" stop-color="#d9f04a"/><stop offset="1" stop-color="#aec42a"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#teren)"/>
+  <path d="M40 512 112 318H400l72 194M256 318V512" fill="none" stroke="#f4f6f2" stroke-width="14" stroke-linejoin="miter"/>
+  <ellipse cx="266" cy="344" rx="62" ry="11" fill="#081530" opacity=".3"/>
+  <circle cx="256" cy="178" r="102" fill="url(#lopta)"/>
+  <path d="M177.4 123c36.7 30.6 36.7 79.4 0 110M334.6 123c-36.7 30.6-36.7 79.4 0 110" fill="none" stroke="#fbfdf0" stroke-width="15" stroke-linecap="round"/>
 </svg>

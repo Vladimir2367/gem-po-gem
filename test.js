@@ -6,7 +6,7 @@ const L = require('./logika.js');
 // skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
 for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
 
-for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -635,6 +635,10 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   await t2.dogadjaj('notificationclick', { notification: { data: 'jutro', close: () => {} } });
   await t2.dogadjaj('notificationclick', { notification: { data: undefined, close: () => {} } });
   assert.deepStrictEqual([t2.otvoreno, t2.poslato], [[], ['kraj-dana']]);
+  // pred spavanje: samo otvara aplikaciju (Danas nudi „Idem na spavanje“), ne Kraj dana
+  const t3 = swObavestenja([]);
+  await t3.dogadjaj('notificationclick', { notification: { data: 'san', close: () => {} } });
+  assert.deepStrictEqual(t3.otvoreno, ['./']);
 }).then(async () => {
   // zaključana kopija: ista lozinka daje isti ključ i id, svako zaključavanje nov iv, druga lozinka ne otključava
   const a = await L.izvediKljuc('tajna lozinka 1');

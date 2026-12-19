@@ -16,10 +16,10 @@ self.addEventListener('push', (e) => {
 });
 
 // Dodir na večernje obaveštenje otvara „Kraj dana“ (otvorenoj aplikaciji javi porukom, inače je pokreni sa ?kraj);
-// jutarnje samo otvara aplikaciju, da se skrol ne upiše ujutru.
+// jutarnje i ono pred spavanje samo otvaraju aplikaciju.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const kraj = e.notification.data !== 'jutro';
+  const kraj = !['jutro', 'san'].includes(e.notification.data);
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((prozori) => {
     const p = prozori[0];
     if (!p) return self.clients.openWindow(kraj ? './?kraj' : './');
