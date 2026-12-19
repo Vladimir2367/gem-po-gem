@@ -567,6 +567,44 @@
   #gem-poruka { min-height: 2.9em; margin: 8px 20px 0; font-size: .92rem; }
   .x.gem-x { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 8px; width: 44px; min-height: 44px; color: var(--kreda); }
 
+  /* režim treninga: ceo ekran, brojevi za ruke sa magnezijumom; dugmad dole, pod palcem */
+  dialog#teretana { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: calc(8px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; background: var(--okolina); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; text-align: left; }
+  dialog#teretana[open] { display: flex; flex-direction: column; }
+  .t-vrh, .t-traka, .t-telo, .t-dno { width: 100%; max-width: 480px; margin-inline: auto; }
+  .t-vrh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+  .t-vrh .x { margin-left: -10px; color: var(--kreda); }
+  .t-vrh .akcija { margin-right: -10px; }
+  .t-traka { position: relative; height: 2px; margin-top: 4px; background: rgb(244 246 242 / .2); }
+  .t-traka::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--kreda); transition: width .6s var(--izlaz); }
+  .t-telo { flex: 1; min-height: 0; overflow-y: auto; padding-top: 26px; }
+  .t-naslov { display: flex; align-items: flex-start; gap: 8px; }
+  .t-naslov h1 { flex: 1; font: 800 2.3rem/1 var(--naslovi); }
+  .t-naslov .info { margin: -4px -8px 0 0; }
+  .t-naslov + .sivo { margin-top: 10px; }
+  .t-vest { margin: 0 0 18px; font-weight: 700; }
+  .t-brojevi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0 14px; }
+  .t-brojevi.jedan { grid-template-columns: 1fr; }
+  .t-broj { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px 10px; background: var(--ploca); border-radius: 22px; }
+  .t-broj > span { color: var(--tekst2); font: 700 .9rem/1 var(--naslovi); letter-spacing: .02em; }
+  .t-broj input { width: 100%; min-height: 0; padding: 4px 0; background: none; border: 0; border-radius: 10px; text-align: center; font: 800 4.4rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
+  .t-korak { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .t-korak button { min-height: 50px; padding: 0; font: 700 1.7rem/1 var(--naslovi); }
+  .t-serije { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
+  .t-serije li { padding: 7px 12px; border-radius: 999px; background: rgb(244 246 242 / .08); font: 700 .98rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
+  .t-serije .sivo { font: 400 .85rem system-ui, -apple-system, sans-serif; }
+  .t-dno { display: grid; gap: 10px; padding-top: 12px; }
+  .t-glavno { min-height: 62px; border-radius: 18px; font-size: 1.15rem; }
+  .t-ishodi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .t-ishodi button { min-height: 46px; padding: 4px 2px; font-size: .88rem; line-height: 1.15; }
+  .t-dno .akcija { justify-self: center; }
+  .t-odmor { display: flex; flex-direction: column; justify-content: center; text-align: center; padding-bottom: 8vh; }
+  .t-sat { margin: 6px 0 0; font: 800 7rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
+  .t-pad { height: 3px; margin: 22px auto 0; width: min(280px, 80%); background: rgb(244 246 242 / .2); }
+  .t-pad i { display: block; height: 100%; background: var(--loptica); transition: width .25s linear; }
+  .t-sledece { margin-top: 34px; }
+  .t-sledece-ime { margin: 4px 0 0; font: 800 1.35rem/1.2 var(--naslovi); }
+  .kreni { min-height: 54px; margin-top: 18px; border-radius: 16px; font-size: 1.05rem; }
+  .kreni .ik { width: 20px; height: 20px; fill: currentColor; }
   #poruka { position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(90px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 28px)); margin: 0 auto; padding: 12px 16px; border-radius: 18px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(10px) scale(.97); translate: 0 var(--dno, 0px); transition: opacity .25s, transform .4s var(--izlaz); }
   #poruka.vidi { opacity: 1; transform: none; }
   .leti { position: fixed; z-index: 30; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; }
@@ -643,6 +681,7 @@
 </div>
 <div id="poruka" role="status"></div>
 <dialog id="prozor" aria-label="Prozor"></dialog>
+<dialog id="teretana" aria-label="Režim treninga"></dialog>
 <datalist id="vezbe-lista"></datalist>
 <div id="slavlje" popover="manual" aria-hidden="true"></div>
 
@@ -1378,6 +1417,7 @@ const PRIKAZI = {
         const n = d.filter((t) => t.id in (S.done[k] || {})).length;
         return `<button class="${k === danas ? 'sad' : ''}" data-akcija="datum" data-v="${k}" aria-pressed="${k === izabran}" aria-label="${ime}${d.length ? `, ${n} od ${d.length}` : ', odmor'}"><b>${ime.slice(0, 3)}</b>${d.length ? `${n}/${d.length}` : '–'}</button>`;
       }).join('')}</div>
+      ${izabran === danas && s.training.some((t) => !(t.id in u)) ? `<button class="siroko glavno kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>` : ''}
       <section class="deo">${glavaDela('Vežbe', koliko(s.training, u), s.training.length ? 'training' : '')}
         ${faza ? `<details class="faza"><summary><b>${faza.ime}</b> <span class="sivo">· kako se trenira</span></summary><p class="sivo">${faza.opis}</p></details>` : ''}
         ${s.training.length ? lista(s.training, 'training', sled, uredjuje === 'training') : S.planOd ? sledeciTrening(izabran) : '<p class="sivo prazno">Upiši vežbe za ovaj dan u nedelji. Ponavljaju se svake nedelje.</p>'}
@@ -2013,6 +2053,7 @@ function mozdaIgra() {
 
 $('prozor').addEventListener('close', () => {
   $('prozor').classList.remove('list');
+  if (T && $('teretana').open) crtajTeretanu();
   if (!$('prozor').open) zaustaviGem(); // signal zatvaranja stiže kasnije; nova igra ga ne sme da ugasi
   if (!$('prozor').open && igraSaha) { igraSaha.zaustavi(); igraSaha = null; if (tab === 'nivo') crtaj(); }
   if (danKraja) { danKraja = null; osvezi(); } // „Kraj dana“ prikazuje poene tek sada
@@ -2344,30 +2385,36 @@ function prikaziUpis(id, obavestenje = '') {
   $('prozor').scrollTop = 0;
 }
 
+// Jedna vežba u dnevnik: serije, kvačica, poeni i rekord (iz prozora za upis i iz režima treninga).
+function upisiVezbu(id, sets, osecaj, k = izabran) {
+  const tekst = tekstZa(S.training.find((t) => t.id === id), k);
+  const m = meraZa(tekst);
+  const ime = imeVezbe(tekst);
+  const pre = istorija(S.log, ime, k).flatMap((z) => z.sets);
+  const rekordPao = pre.length > 0 && jeBolje(najbolja(sets), najbolja(pre));
+  const bioRekord = Boolean(S.log?.[k]?.[id]?.rekord); // +3 samo jednom po vežbi u danu
+  const poeniPre = poeniZaDan(S, k).ti;
+  const novaKvacica = !(id in (S.done[k] ||= {}));
+  ((S.log ??= {})[k] ??= {})[id] = { ime, sets, cilj: { serije: m.serije, pon: m.pon, ...(m.do && { do: m.do }) }, osecaj, ...((rekordPao || bioRekord) && { rekord: true }) };
+  S.done[k][id] = tekst;
+  if (novaKvacica) zapamtiTezinu(id, k);
+  uskladiBonus(k);
+  const poeni = poeniZaDan(S, k).ti - poeniPre;
+  bodovi(k, poeni, 0);
+  pusti(rekordPao && !bioRekord ? 'poen' : 'pok');
+  if (rekordPao && !bioRekord) slavi = true;
+  return { novaKvacica, rekordPao, poeni, ime, rekordTekst: rekordPao ? `Novi rekord: ${opisSerija([najbolja(sets)], m.sek)}!${bioRekord ? '' : ' +3 poena'}` : '' };
+}
+
 function sacuvajUpis(f, dalje) {
   const id = f.dataset.id;
   const snagaPre = snagaSada();
-  const tekst = tekstZa(S.training.find((t) => t.id === id));
-  const m = meraZa(tekst);
-  const ime = imeVezbe(tekst);
   const vrednosti = (naziv) => [...f.querySelectorAll(`[name=${naziv}]`)].map((i) => Math.round(parseFloat(i.value.replace(',', '.')) * 100) / 100);
   const pon = vrednosti('pon');
   const sets = vrednosti('kg').map((kg, i) => [kg, pon[i]]).filter((x) => Number.isFinite(x[0]) && x[1] > 0);
   if (!sets.length) return alert('Upiši bar jednu seriju sa ponavljanjima.');
-  const pre = istorija(S.log, ime, izabran).flatMap((z) => z.sets);
-  const rekordPao = pre.length > 0 && jeBolje(najbolja(sets), najbolja(pre));
-  const bioRekord = Boolean(S.log?.[izabran]?.[id]?.rekord); // +3 samo jednom po vežbi u danu
   const nivoPre = nivoZa(ukupnoXp(S)).i;
-  const poeniPre = poeniZaDan(S, izabran).ti;
-  const novaKvacica = !(id in (S.done[izabran] ||= {}));
-  ((S.log ??= {})[izabran] ??= {})[id] = { ime, sets, cilj: { serije: m.serije, pon: m.pon, ...(m.do && { do: m.do }) }, osecaj: f.osecaj.value, ...((rekordPao || bioRekord) && { rekord: true }) };
-  S.done[izabran][id] = tekst;
-  if (novaKvacica) zapamtiTezinu(id, izabran);
-  uskladiBonus(izabran);
-  bodovi(izabran, poeniZaDan(S, izabran).ti - poeniPre, 0);
-  pusti(rekordPao && !bioRekord ? 'poen' : 'pok');
-  if (rekordPao && !bioRekord) slavi = true;
-  const rekordTekst = rekordPao ? `Novi rekord: ${opisSerija([najbolja(sets)], m.sek)}!${bioRekord ? '' : ' +3 poena'}` : '';
+  const { novaKvacica, rekordPao, rekordTekst } = upisiVezbu(id, sets, f.osecaj.value);
   const sledeca = dalje && sledecaZaUpis(id);
   if (sledeca) {
     osvezi();
@@ -2386,6 +2433,139 @@ function sacuvajUpis(f, dalje) {
   if (novaKvacica) mozdaIgra();
   const sve = stavkeDana(izabran).training.filter((t) => meraZa(tekstZa(t)));
   if (novaKvacica && !$('prozor').open && sve.every((t) => S.log?.[izabran]?.[t.id])) krajTreninga(snagaPre); // samo kad je poslednja vežba prvi put upisana
+}
+
+// ---------- režim treninga: ceo ekran, jedna serija u isto vreme ----------
+// Napola urađena vežba i odmor stoje van podataka (gem-teretana), kao šah: posle zatvaranja aplikacije trening se nastavlja.
+// Šta je gotovo zna S.done (vežba sa serijama se upiše tek posle poslednje serije), pa ovde stoji samo tekuća vežba.
+const TERETANA = 'gem-teretana';
+let T = null; // { dan, id, tekst, sets: [[kg, pon, osecaj]], kg, pon, preskocene, snagaPre, odmor: { do, ukupno }, vest }
+let budanTrening = null;
+const sacuvajT = () => (T ? localStorage.setItem(TERETANA, JSON.stringify(T)) : localStorage.removeItem(TERETANA));
+const ucitajT = () => { try { const t = JSON.parse(localStorage.getItem(TERETANA)); return t?.dan === danasKljuc() ? t : null; } catch { return null; } };
+const RANG_ISHODA = ['lako', 'taman', 'tesko', 'nije', 'bol']; // za celu vežbu važi najteža serija
+const satOdmora = (sek) => `${Math.floor(sek / 60)}:${String(sek % 60).padStart(2, '0')}`;
+
+// sledeći korak: prva neurađena stavka; preskočene dolaze na kraju
+const korakTreninga = () => {
+  const ne = stavkeDana(T.dan).training.filter((t) => !(t.id in (S.done[T.dan] || {})));
+  return ne.find((t) => t.id === T.id) || ne.find((t) => !T.preskocene.includes(t.id)) || ne[0] || null;
+};
+function pripremiKorak() {
+  const st = korakTreninga();
+  if (!st) return null;
+  const tekst = tekstZa(st, T.dan);
+  if (T.id !== st.id || (T.tekst !== tekst && !T.sets.length)) { // nova vežba, ili zamena pre prve serije
+    const m = meraZa(tekst);
+    const p = m && predlogZa(st, tekst, m, T.dan);
+    Object.assign(T, { id: st.id, tekst, sets: [], kg: p?.kg ?? 0, pon: p?.pon ?? 0 });
+    sacuvajT();
+  }
+  return st;
+}
+
+function pokreniTeretanu() {
+  izabran = danasKljuc();
+  T = ucitajT() || { dan: izabran, id: null, sets: [], kg: 0, pon: 0, preskocene: [], snagaPre: snagaSada() };
+  if (T.odmor?.do > Date.now()) pokreniPauzu(Math.ceil((T.odmor.do - Date.now()) / 1000));
+  else T.odmor = null;
+  crtajTeretanu();
+  if (!T) return; // sve je već urađeno: crtanje je odmah pokazalo kraj treninga
+  $('teretana').showModal();
+  navigator.wakeLock?.request('screen').then((b) => { budanTrening = b; }, () => {}); // ekran ostaje upaljen dok traje trening
+}
+
+function crtajTeretanu() {
+  const d = $('teretana');
+  const st = pripremiKorak();
+  if (!st) return zavrsiTeretanu();
+  const sve = stavkeDana(T.dan).training;
+  const gotovo = sve.filter((t) => t.id in (S.done[T.dan] || {})).length;
+  const m = meraZa(T.tekst);
+  const ime = m ? imeVezbe(T.tekst) : T.tekst;
+  const info = nadjiVezbu(T.tekst) ? `<button class="info" data-akcija="vezba" data-id="${esc(st.id)}" aria-label="Kako se radi: ${esc(ime)}">${ik('info')}</button>` : '';
+  const vrh = `<div class="t-vrh"><button class="x" data-akcija="teretanaZatvori" aria-label="Zatvori, trening se pamti">${ik('x')}</button>
+      <span class="sivo">Vežba ${Math.min(gotovo + 1, sve.length)} od ${sve.length}</span><button class="akcija slaba" data-akcija="teretanaKraj">Završi</button></div>
+    <div class="t-traka" style="--p:${(gotovo / sve.length) * 100}%"></div>`;
+  const vest = T.vest ? `<p class="t-vest">${T.vest}</p>` : '';
+  if (T.odmor) {
+    const sledece = m && T.sets.length ? `Serija ${T.sets.length + 1} od ${m.serije}: ${opisSerija([[T.kg, T.pon]], m.sek)}${m.sek ? '' : ' pon.'}` : esc(ime);
+    const ostalo = Math.max(0, Math.ceil((T.odmor.do - Date.now()) / 1000));
+    d.innerHTML = `${vrh}<div class="t-telo t-odmor">${vest}<p class="sivo">Odmor</p>
+        <p class="t-sat" role="timer" aria-live="off">${satOdmora(ostalo)}</p>
+        <div class="t-pad"><i style="width:${(ostalo / T.odmor.ukupno) * 100}%"></i></div>
+        <p class="sivo t-sledece">Sledeće</p><p class="t-sledece-ime">${sledece}</p></div>
+      <div class="t-dno"><button class="glavno t-glavno" data-akcija="teretanaDalje">Kreni odmah</button>
+        <button data-akcija="teretanaOdmor">+30 s</button></div>`;
+    return;
+  }
+  if (!m) { // korak bez serija: dolazak, zagrevanje
+    d.innerHTML = `${vrh}<div class="t-telo">${vest}<div class="t-naslov"><h1 tabindex="-1">${esc(ime)}</h1>${info}</div></div>
+      <div class="t-dno"><button class="glavno t-glavno" data-akcija="teretanaGotovo">Gotovo</button>
+        <button class="akcija slaba" data-akcija="teretanaPreskoci">Preskoči</button></div>`;
+    return;
+  }
+  const prosli = istorija(S.log, ime, T.dan).at(-1);
+  const kgPolje = !m.sek;
+  const saTelom = SA_TELOM.has(ime);
+  const sipka = SIPKA.has(ime) && tegovi(T.kg)?.length ? `Po strani šipke: ${tegovi(T.kg).map(broj).join(' + ')} kg${T.sets.length ? '' : `. Zagrevanje: ${zagrevanje(T.kg).map(([kg, pon]) => `${broj(kg)}×${pon}`).join(', ')}`}.` : '';
+  const broj2 = (ime2, vrednost, natpis, mod) => `<div class="t-broj"><span>${natpis}</span>
+      <input name="t-${ime2}" value="${broj(vrednost)}" inputmode="${ime2 === 'kg' ? 'decimal' : 'numeric'}" aria-label="${natpis}" autocomplete="off">
+      <div class="t-korak"><button data-akcija="teretanaBroj" data-v="${ime2}" data-smer="-1" aria-label="${natpis} manje">−</button><button data-akcija="teretanaBroj" data-v="${ime2}" data-smer="1" aria-label="${natpis} više">+</button></div></div>`;
+  d.innerHTML = `${vrh}<div class="t-telo">${vest}
+      <div class="t-naslov"><h1 tabindex="-1">${esc(ime)}</h1>${info}</div>
+      <p class="sivo">Serija ${T.sets.length + 1} od ${m.serije} · ${m.do ? `${m.pon}–${m.do} do otkaza` : `cilj ${m.pon}${m.sek ? ' s' : ''}`}</p>
+      <div class="t-brojevi${kgPolje ? '' : ' jedan'}">${kgPolje ? broj2('kg', T.kg, saTelom ? 'kg dodatno' : 'kg', 1) : ''}${broj2('pon', T.pon, m.sek ? 'sekundi' : 'ponavljanja', 1)}</div>
+      ${sipka ? `<p class="sivo">${sipka}</p>` : ''}
+      ${prosli ? `<p class="sivo">Prošli put (${kratko(prosli.datum)}): ${opisSerija(prosli.sets, m.sek)}</p>` : ''}
+      ${T.sets.length ? `<ol class="t-serije">${T.sets.map(([kg, pon, o]) => `<li>${opisSerija([[kg, pon]], m.sek)} <span class="sivo">${imeIshoda(o).toLowerCase()}</span></li>`).join('')}</ol>` : ''}</div>
+    <div class="t-dno"><button class="glavno t-glavno" data-akcija="teretanaSerija" data-v="taman">Uspeo</button>
+      <div class="t-ishodi">${['lako', 'tesko', 'nije', 'bol'].map((v) => `<button data-akcija="teretanaSerija" data-v="${v}">${imeIshoda(v)}</button>`).join('')}</div>
+      ${T.sets.length ? '<button class="akcija slaba" data-akcija="teretanaVezbaKraj">Završi ovu vežbu</button>' : '<button class="akcija slaba" data-akcija="teretanaPreskoci">Preskoči, vraća se na kraju</button>'}</div>`;
+}
+
+// odmor u režimu treninga kuca isti sat kao pauza u prozoru za upis
+function odmorTeretane(ostalo) {
+  if (!T?.odmor || !$('teretana').open) return;
+  document.querySelectorAll('.t-sat').forEach((el) => { el.textContent = satOdmora(ostalo); });
+  document.querySelectorAll('.t-pad i').forEach((el) => { el.style.width = `${(ostalo / T.odmor.ukupno) * 100}%`; });
+}
+function krajOdmora() {
+  if (!T) return;
+  T.odmor = null;
+  T.vest = '';
+  sacuvajT();
+  if ($('teretana').open) crtajTeretanu();
+}
+function odmor(sekundi) {
+  T.odmor = { do: Date.now() + sekundi * 1000, ukupno: sekundi };
+  pokreniPauzu(sekundi);
+}
+
+function zavrsiVezbuTeretane() {
+  const m = meraZa(T.tekst);
+  const nivoPre = nivoZa(ukupnoXp(S)).i;
+  const osecaj = T.sets.every(([, , o]) => o === 'lako') ? 'lako' : RANG_ISHODA[Math.max(1, ...T.sets.map(([, , o]) => RANG_ISHODA.indexOf(o)))];
+  const r = upisiVezbu(T.id, T.sets.map(([kg, pon]) => [kg, pon]), osecaj, T.dan);
+  T.vest = r.rekordTekst || `${esc(r.ime)} je upisan${r.poeni > 0 ? `: +${r.poeni} ${r.poeni === 1 ? 'poen' : 'poena'}` : ''}.`;
+  T.id = null;
+  T.sets = [];
+  if (korakTreninga()) odmor(m.do || m.sek ? 90 : 150);
+  sacuvajT();
+  osvezi();
+  crtajTeretanu();
+  if (r.rekordPao) konfete();
+  nagradi(nivoPre);
+}
+
+function zavrsiTeretanu(rano = false) {
+  const snagaPre = T?.snagaPre;
+  T = null;
+  sacuvajT();
+  pauzaDo = 0;
+  $('teretana').close();
+  osvezi();
+  if (snagaPre && Object.keys(S.log?.[danasKljuc()] || {}).length && (!rano || !$('prozor').open)) krajTreninga(snagaPre);
 }
 
 // ---------- vežbe ----------
@@ -2937,6 +3117,65 @@ const AKCIJE = {
   uvoz: () => $('fajl').click(),
   oblak: (d) => prozorLozinke(d.v),
   vidzet: (d) => radiVidzet(d.v),
+  teretana: () => pokreniTeretanu(),
+  teretanaZatvori: () => $('teretana').close(),
+  teretanaKraj: () => {
+    if (korakTreninga() && !confirm('Završiti trening? Neurađene vežbe ostaju na listi za danas.')) return;
+    if (T.sets.length) zavrsiVezbuTeretane();
+    zavrsiTeretanu(true);
+  },
+  teretanaBroj: (d) => {
+    const polje = $('teretana').querySelector(`[name=t-${d.v}]`);
+    const sek = meraZa(T.tekst)?.sek;
+    const korak = d.v === 'kg' ? (T.kg >= 20 || SIPKA.has(imeVezbe(T.tekst)) ? 2.5 : 1) : sek ? 5 : 1;
+    T[d.v] = Math.max(0, Math.round((T[d.v] + korak * d.smer) * 100) / 100);
+    polje.value = broj(T[d.v]);
+    sacuvajT();
+    if (d.v === 'kg') crtajTeretanu(); // tegovi po strani se menjaju sa kilažom
+  },
+  teretanaSerija: (d) => {
+    if (!(T.pon > 0)) return alert('Upiši koliko si uradio.');
+    T.sets.push([T.kg, T.pon, d.v]);
+    T.vest = '';
+    pusti('pok');
+    const m = meraZa(T.tekst);
+    if (T.sets.length >= m.serije) return zavrsiVezbuTeretane();
+    odmor(m.do || m.sek ? 90 : 150);
+    sacuvajT();
+    crtajTeretanu();
+  },
+  teretanaVezbaKraj: () => zavrsiVezbuTeretane(),
+  teretanaGotovo: () => {
+    const k = T.dan;
+    const nivoPre = nivoZa(ukupnoXp(S)).i;
+    const pre = poeniZaDan(S, k).ti;
+    (S.done[k] ??= {})[T.id] = T.tekst;
+    zapamtiTezinu(T.id, k);
+    uskladiBonus(k);
+    bodovi(k, poeniZaDan(S, k).ti - pre, 0);
+    pusti('pok');
+    T.vest = '';
+    T.id = null;
+    sacuvajT();
+    osvezi();
+    crtajTeretanu();
+    nagradi(nivoPre);
+  },
+  teretanaPreskoci: () => {
+    T.preskocene = [...T.preskocene.filter((x) => x !== T.id), T.id];
+    T.id = null;
+    T.vest = '';
+    sacuvajT();
+    crtajTeretanu();
+  },
+  teretanaDalje: () => { pauzaDo = 0; krajOdmora(); },
+  teretanaOdmor: () => {
+    pauzaDo += 30000;
+    T.odmor.do += 30000;
+    T.odmor.ukupno += 30;
+    sacuvajT();
+    odmorTeretane(Math.ceil((T.odmor.do - Date.now()) / 1000));
+  },
   pod: (d) => { tab = 'podesavanja'; podStrana = d.v; uredjuje = dodaje = null; crtaj(); scrollTo(0, 0); },
   oblakSada: () => posaljiOblak(true).then(() => { osvezi(); poruka('Kopija je poslata.'); }, (e) => alert(e.message)),
   oblakIskljuci: async () => {
@@ -3026,10 +3265,11 @@ const kucaPauza = setInterval(() => {
   if (!pauzaDo) return;
   const ostalo = Math.ceil((pauzaDo - Date.now()) / 1000);
   document.querySelectorAll('.odbroj').forEach((el) => { el.textContent = ostalo > 0 ? `Pauza ${Math.floor(ostalo / 60)}:${String(ostalo % 60).padStart(2, '0')}` : 'Pauza je gotova: sledeća serija.'; });
-  if (ostalo > 0) return;
+  if (ostalo > 0) return odmorTeretane(ostalo);
   pauzaDo = 0;
   pusti('poen');
-  if (!$('prozor').open) poruka('Pauza je gotova: sledeća serija.');
+  if (T?.odmor) krajOdmora();
+  else if (!$('prozor').open) poruka('Pauza je gotova: sledeća serija.');
   budan?.release().catch(() => {});
   budan = null;
 }, 250);
@@ -3039,6 +3279,13 @@ function pokreniPauzu(sekundi) {
 }
 
 // Upis serija: „Nisam uspeo“ se bira sam kad ponavljanja ne stignu do cilja (do otkaza: ni najbolja serija), dok ishod ne izabereš ručno.
+document.addEventListener('input', (e) => {
+  const n = e.target.name;
+  if (!T || (n !== 't-kg' && n !== 't-pon')) return;
+  const v = parseFloat(e.target.value.replace(',', '.'));
+  if (Number.isFinite(v) && v >= 0 && v < 1000) { T[n.slice(2)] = Math.round(v * 100) / 100; sacuvajT(); }
+});
+$('teretana').addEventListener('close', () => { budanTrening?.release().catch(() => {}); budanTrening = null; osvezi(); });
 document.addEventListener('change', (e) => { if (e.target.name === 'osecaj' && e.target.form?.dataset.forma === 'log') e.target.form.dataset.rucno = '1'; });
 document.addEventListener('input', (e) => {
   const f = e.target.form;
