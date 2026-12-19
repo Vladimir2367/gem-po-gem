@@ -39,6 +39,9 @@
     color-scheme: dark;
     --teren: #2457a6; --okolina: #0d1b33; --tekst2: #a7b6cf;
     --kreda: #f4f6f2; --loptica: #d9f04a; --tiho: rgb(244 246 242 / .17);
+    /* panel: parče terena u tami oko njega; sve grupe na strani su ovog tona */
+    --ploca: color-mix(in oklab, var(--teren) 17%, var(--okolina));
+    --crta: rgb(244 246 242 / .1);
     --naslovi: "Sofia Sans Condensed", "Arial Narrow", sans-serif;
     --izlaz: cubic-bezier(.16, 1, .3, 1);
     --opruga: cubic-bezier(.34, 1.56, .64, 1);
@@ -73,8 +76,8 @@
   h1, h2 { margin: 0; text-wrap: balance; }
   h1 { font: 800 1.6rem/1.08 var(--naslovi); letter-spacing: .005em; }
   /* velika slova samo na semaforu (imena, setovi, mali semafor); ostali natpisi su obična rečenica */
-  h2 { font: 800 1.42rem/1.1 var(--naslovi); }
-  h2 small { font-weight: 600; font-size: .95rem; color: var(--tekst2); }
+  h2 { font: 800 1.22rem/1.15 var(--naslovi); letter-spacing: .005em; }
+  h2 small { font-weight: 600; font-size: .9rem; color: var(--tekst2); letter-spacing: .01em; }
   p { margin: 8px 0; }
   a { color: var(--kreda); text-underline-offset: 3px; }
   .sivo { color: var(--tekst2); font-size: .9rem; }
@@ -82,16 +85,17 @@
   .raste { flex: 1; min-width: 0; }
 
   button, input, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; background: rgb(244 246 242 / .07); border: 1.5px solid rgb(244 246 242 / .3); border-radius: 12px; min-height: 44px; padding: 8px 14px; transition: background-color .15s, transform .2s var(--opruga); }
+  /* dugme je ispuna bez okvira; okvir kredom nosi samo ono što je stvarno istaknuto */
+  button { cursor: pointer; background: rgb(244 246 242 / .09); border: 0; border-radius: 14px; min-height: 44px; padding: 8px 16px; font-weight: 600; transition: background-color .15s, transform .2s var(--opruga); }
   button:active { transform: scale(.96); }
-  button.glavno { background: var(--kreda); color: var(--okolina); border-color: var(--kreda); font-weight: 700; }
-  @media (hover: hover) { button:hover { background: rgb(244 246 242 / .14); } button.glavno:hover { background: #fff; } }
+  button.glavno { background: var(--kreda); color: var(--okolina); font-weight: 700; }
+  @media (hover: hover) { button:hover { background: rgb(244 246 242 / .15); } button.glavno:hover { background: #fff; } }
   .ikona { width: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   .malo { min-height: 40px; padding: 6px 12px; font-size: .88rem; flex: none; }
-  .siroko { width: 100%; margin-top: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; }
-  input, textarea { background: rgb(0 0 0 / .24); border: 1.5px solid rgb(244 246 242 / .22); border-radius: 12px; min-height: 44px; padding: 8px 12px; min-width: 0; transition: border-color .15s; }
-  input:focus, textarea:focus { border-color: var(--kreda); }
-  select { font: inherit; color: inherit; background: rgb(0 0 0 / .24); border: 1.5px solid rgb(244 246 242 / .22); border-radius: 12px; min-height: 44px; padding: 0 12px; }
+  .siroko { width: 100%; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  input, textarea { background: rgb(0 0 0 / .22); border: 1px solid rgb(244 246 242 / .1); border-radius: 12px; min-height: 44px; padding: 8px 12px; min-width: 0; transition: border-color .15s; }
+  input:focus, textarea:focus { border-color: rgb(244 246 242 / .7); }
+  select { font: inherit; color: inherit; background: rgb(0 0 0 / .22); border: 1px solid rgb(244 246 242 / .1); border-radius: 12px; min-height: 44px; padding: 0 12px; }
   /* težina stavke: tri crtice kao signal, pune koliko poena nosi */
   .napor { flex: none; display: grid; place-items: center; width: 36px; min-height: 44px; padding: 0; background: none; border: 0; border-radius: 0; }
   .napor span { display: flex; align-items: flex-end; gap: 3px; height: 14px; }
@@ -100,11 +104,30 @@
   .napor i:nth-child(2) { height: 10px; }
   .napor i:nth-child(3) { height: 14px; }
   .napor[data-w="1"] i:nth-child(1), .napor[data-w="2"] i:nth-child(-n+2), .napor[data-w="3"] i { background: var(--kreda); }
+  /* van uređivanja težina je samo znak, i to samo kad nosi više od poena */
+  span.napor { width: 30px; opacity: .55; }
   @media (hover: hover) { .napor:hover { background: none; } }
   .nazad { margin-top: 14px; }
   .nazad .akcija { display: inline-flex; align-items: center; gap: 4px; padding-left: 0; }
   .nazad .ik { width: 18px; height: 18px; }
-  .naslov-strane { margin: 4px 0 0; font: 800 2.2rem/1.05 var(--naslovi); }
+  .naslov-strane { margin: 6px 0 0; font: 800 2.4rem/.95 var(--naslovi); }
+  .podnaslov { margin: 6px 0 0; font-size: .95rem; }
+  .datum-polje { position: relative; display: flex; align-items: center; justify-content: center; }
+  .datum-polje input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .oblak-naslov { margin-top: 22px; }
+  .naslov-vrh { margin-top: 26px; }
+  .podstrana > .deo:first-child { margin-top: 10px; padding-top: 0; border-top: 0; }
+  /* izbor polja vidžeta: red sa prekidačem, kao u podešavanjima iPhone-a */
+  .izbor-polja li { border-bottom: 1px solid var(--crta); }
+  .izbor-polja li:last-child { border-bottom: 0; }
+  .izbor-polja label { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+  .izbor-polja input[type=checkbox] { width: 46px; height: 28px; border-radius: 999px; border-width: 1.5px; background: rgb(0 0 0 / .25); position: relative; }
+  .izbor-polja input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 21px; height: 21px; border-radius: 50%; background: var(--kreda); transition: translate .25s var(--izlaz); }
+  .izbor-polja input[type=checkbox]:checked { background: var(--kreda); }
+  .izbor-polja input[type=checkbox]:checked::after { background: var(--okolina); translate: 18px 0; }
+  .uputstvo ol { margin: 6px 0 0; padding-left: 1.3em; }
+  .uputstvo li { margin: 8px 0; }
+  textarea.skripta { margin-top: 12px; font: .72rem/1.35 ui-monospace, Menlo, monospace; text-align: left; -webkit-user-select: text; user-select: text; }
   /* ishrana: četiri kruga kao krugovi rekorda; pojedeno je kreda, višak preko cilja boja skrola */
   .prstenovi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 10px; text-align: center; }
   .prsten svg { display: block; width: 100%; max-width: 78px; margin: 0 auto 4px; overflow: visible; }
@@ -115,7 +138,7 @@
   .prsten b { display: block; font: 700 .86rem/1.2 var(--naslovi); }
   .prsten span { display: block; font-size: .8rem; color: var(--tekst2); font-variant-numeric: tabular-nums; }
   .prsten.previse span { color: #f08ab4; }
-  .obroci li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--tiho); padding: 2px 0; }
+  .obroci li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--crta); padding: 2px 0; }
   .obroci .raste { padding: 8px 0; overflow-wrap: anywhere; }
   .obroci small { flex: none; color: var(--tekst2); font-variant-numeric: tabular-nums; }
   ::placeholder { color: var(--tekst2); opacity: 1; }
@@ -141,6 +164,9 @@
   #teren .kreda { fill: none; stroke: var(--kreda); stroke-opacity: .88; stroke-width: 1.8; stroke-linejoin: round; }
   #lopta { fill: var(--loptica); }
   .kratka #teren { display: none; }
+  #tabla.skriven { display: none; }
+  #tabla.kratka { cursor: pointer; }
+  #tabla.skriven + #prikaz { padding-top: env(safe-area-inset-top); }
   .puna .rezultat { grid-area: 1 / 1; align-self: start; }
   .rezultat { position: relative; display: grid; grid-template-columns: 1fr 2px 1fr; column-gap: 18px; }
   .puna .staze { margin-top: 2px; }
@@ -171,7 +197,7 @@
   .setovi .sad { text-decoration: underline 2px var(--loptica); text-underline-offset: 5px; }
   .stari-ja { margin: 12px 0 0; text-align: center; font-size: .95rem; font-style: italic; }
   .stari-ja.vest { font-style: normal; }
-  #tabla.kratka { padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 16px; }
+  #tabla.kratka { padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: 14px; }
   .kratka .igrac { flex-direction: row; align-items: center; gap: 10px; }
   .kratka .igrac.ti { justify-content: flex-end; }
   .kratka .igrac.pro { flex-direction: row-reverse; justify-content: flex-end; }
@@ -185,18 +211,41 @@
   #mini i { width: 2px; align-self: stretch; background: var(--kreda); }
 
   /* ---------- dan ---------- */
-  .datum { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; margin-top: 20px; }
-  .dan { text-align: center; min-width: 0; }
-  .dan b { display: block; font: 800 1.45rem/1.1 var(--naslovi); }
-  .dan b small { font-weight: 600; font-size: .95rem; color: var(--tekst2); }
-  .dan input { width: 100%; max-width: 200px; margin-top: 2px; min-height: 36px; padding: 4px 8px; text-align: center; background: none; border-color: transparent; color: var(--tekst2); }
-  .nadanas { display: block; margin: 6px auto 0; }
-  .skrol { min-height: 54px; font-weight: 700; border-color: var(--kreda); }
+  /* naslov strane je dan: veliki dan u nedelji, datum ispod; dodir na naslov otvara kalendar */
+  .glava { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 24px; }
+  .naslov-dana { position: relative; min-width: 0; }
+  .naslov-dana h1 { font: 800 2.4rem/.95 var(--naslovi); letter-spacing: -.005em; }
+  .naslov-dana span { display: block; margin-top: 6px; color: var(--tekst2); font-size: .95rem; }
+  .naslov-dana input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+  .strelice { display: flex; gap: 8px; flex: none; padding-bottom: 2px; }
+  .strelice button { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  .strelice .ik { width: 20px; height: 20px; }
+  .strelice .nadanas { width: auto; padding: 0 14px; border-radius: 999px; font: 700 .92rem/1 var(--naslovi); letter-spacing: .02em; }
+  .skrol { min-height: 52px; margin-top: 18px; background: none; box-shadow: inset 0 0 0 1.5px rgb(244 246 242 / .6); border-radius: 16px; font-weight: 700; }
+  @media (hover: hover) { .skrol:hover { background: rgb(244 246 242 / .06); } }
 
-  .deo { margin-top: 28px; padding-top: 14px; border-top: 2px solid var(--kreda); }
-  .deo > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  ul { list-style: none; margin: 6px 0 10px; padding: 0; }
-  li.stavka { position: relative; display: flex; align-items: center; gap: 4px; padding-left: 20px; border-bottom: 1px solid var(--tiho); }
+  /* šta radiš stoji na otvorenom terenu ispod kredne linije; kuda ideš je grupa redova u panelu */
+  .deo { margin-top: 34px; padding-top: 12px; border-top: 2px solid rgb(244 246 242 / .5); }
+  .redovi { margin-top: 22px; background: var(--ploca); border-radius: 20px; }
+  .deo + .redovi, .glava + .redovi { margin-top: 30px; }
+  .deo > h2, .glava-dela { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .glava-dela h2 small { margin-left: 3px; }
+  /* akcija u naslovu je kreda; napomena je sitan sivi tekst, da se vidi šta se dodiruje */
+  .glava-dela .akcija { min-height: 44px; margin: -12px -10px -12px 0; color: var(--kreda); font-weight: 700; }
+  h2 small { font: 400 .85rem/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tekst2); letter-spacing: 0; }
+  .grupa { margin: 34px 2px 0; font: 700 .95rem/1 var(--naslovi); color: var(--tekst2); letter-spacing: .02em; }
+  .grupa + .deo, .grupa + .redovi { margin-top: 10px; }
+  ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  li.stavka { position: relative; display: flex; align-items: center; gap: 4px; padding-left: 20px; border-bottom: 1px solid var(--crta); }
+  li.stavka:last-child { border-bottom: 0; }
+  /* red „Dodaj“: isti ritam kao stavka, plus stoji gde i kvačica */
+  .dodaj { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; margin-top: 2px; padding: 0 0 0 20px; background: none; border-radius: 0; border-top: 1px solid var(--crta); color: var(--tekst2); font-weight: 600; text-align: left; }
+  .dodaj .ik { width: 26px; height: 22px; }
+  ul:empty + .dodaj, .prazno + .dodaj { border-top: 0; }
+  @media (hover: hover) { .dodaj:hover { background: none; color: var(--kreda); } }
+  .prazno { margin: 10px 0 4px 20px; }
+  .vest-dana { margin: 10px 0 0; }
+  .gotovo-dodaj { display: block; margin: 8px -10px -4px auto; }
   li.stavka label { flex: 1; display: flex; gap: 14px; align-items: center; padding: 12px 0; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
   input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; min-height: 0; padding: 0; margin: 0; border: 2px solid var(--kreda); border-radius: 7px; background: transparent; flex: none; cursor: pointer; transition: background-color .2s, transform .25s var(--opruga); }
   input[type=checkbox]:checked { background: var(--kreda) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1220' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 18px no-repeat; }
@@ -227,20 +276,39 @@
   li.vezba label { flex-basis: 100%; padding-bottom: 4px; }
   .dno { display: flex; flex: 1; align-items: center; gap: 6px; padding: 0 0 12px 40px; }
   .dno .sivo { flex: 1; color: var(--kreda); font-variant-numeric: tabular-nums; }
-  .dno .sivo small { display: block; margin-bottom: 1px; font: 600 .8rem/1.3 var(--naslovi); color: var(--tekst2); }
-  .veza { justify-content: flex-start; text-align: left; margin-top: 28px; }
-  .veza .sivo { font-size: .88rem; }
-  .veza + .veza, .veza.na-redu { margin-top: 10px; }
+  .dno .upis { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-left: -8px; padding: 0 8px; background: none; border-radius: 10px; text-align: left; font-weight: 400; color: var(--tekst2); font-variant-numeric: tabular-nums; }
+  .dno .upis b { flex: none; color: var(--kreda); font-weight: 700; font-size: .92rem; }
+  .dno .upis.upisano { color: var(--kreda); }
+  .info { flex: none; width: 40px; min-height: 40px; padding: 0; display: grid; place-items: center; background: none; color: var(--tekst2); }
+  .info .ik { width: 20px; height: 20px; }
+  .kat + .dodaj { border-top: 0; }
+  /* red koji vodi dalje: sam je panel, a u grupi (.redovi) deli panel sa ostalima */
+  .veza { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; margin-top: 14px; padding: 8px 14px 8px 16px; background: var(--ploca); border-radius: 18px; text-align: left; }
+  .veza > .raste { flex: 1 0 auto; font-weight: 600; }
+  .veza .sivo { flex: 0 1 auto; min-width: 0; font-size: .88rem; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .veza > .ik:last-child { width: 18px; height: 18px; color: var(--tekst2); }
+  .veza + .veza { margin-top: 10px; }
+  .redovi { overflow: hidden; }
+  .redovi .veza { margin: 0; background: none; border-radius: 0; }
+  .redovi .veza + .veza { background: linear-gradient(var(--crta), var(--crta)) 54px 0 / 100% 1px no-repeat; }
+  .redovi .veza:active { transform: none; background-color: rgb(244 246 242 / .06); }
+  @media (hover: hover) { .redovi .veza:hover { background-color: rgb(244 246 242 / .05); } }
+  .deo .veza { background: rgb(244 246 242 / .06); }
+  dialog .redovi { margin-top: 16px; background: none; border-radius: 0; border-block: 1px solid var(--crta); }
+  .redovi .veza:focus-visible { outline-offset: -3px; border-radius: 14px; }
+  dialog.list { margin: auto auto calc(14px + env(safe-area-inset-bottom)); text-align: left; }
+  .tiho-red { color: var(--tekst2); }
+  .tiho-red > .raste { font-weight: 400; }
   /* žuta loptica: ovo je sledeće na redu, kao kod stavki */
-  .veza.na-redu::before { content: ""; width: 11px; height: 11px; flex: none; border-radius: 50%; background: var(--loptica); box-shadow: 0 2px 6px rgb(0 0 0 / .4); }
+  .veza.na-redu::before { content: ""; width: 11px; height: 11px; flex: none; margin-right: -4px; border-radius: 50%; background: var(--loptica); box-shadow: 0 2px 6px rgb(0 0 0 / .4); }
   button:disabled { opacity: .5; cursor: default; }
-  .pauza-traka { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 8px 0; border-block: 2px solid var(--kreda); font-size: .92rem; }
+  .pauza-traka { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; padding: 10px 10px 10px 16px; border-radius: 18px; background: var(--ploca); box-shadow: inset 0 0 0 1.5px rgb(244 246 242 / .5); font-size: .92rem; }
   /* izveštaj nedelje: statistika kao na TV-u, levo ova nedelja, desno ona pre */
   dialog .rezultat { margin-top: 18px; }
   dialog .broj { font: 800 3.6rem/.92 var(--naslovi); font-variant-numeric: tabular-nums; margin-top: 6px; }
   dialog .igrac.pro .broj { font-weight: 600; }
   .statistika { width: 100%; margin-top: 14px; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
-  .statistika th, .statistika td { padding: 8px 0; border-bottom: 1px solid var(--tiho); }
+  .statistika th, .statistika td { padding: 8px 0; border-bottom: 1px solid var(--crta); }
   .statistika thead th { border-bottom: 2px solid var(--kreda); font: 600 .85rem/1 var(--naslovi); color: var(--tekst2); }
   .statistika thead th:first-child, .statistika td:first-child { text-align: left; }
   .statistika thead th:last-child, .statistika td:last-child { text-align: right; }
@@ -260,13 +328,12 @@
   .tezina text.v { fill: var(--kreda); font: 800 13px var(--naslovi); }
 
   /* nedelja kao red setova na semaforu: kreda gore, bez kutija (dole je već linija sekcije) */
-  .nedelja { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 16px; border-top: 2px solid var(--kreda); }
-  .nedelja button { background: none; border: 0; border-radius: 0; padding: 8px 0 9px; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font: 600 .82rem/1.1 var(--naslovi); color: var(--tekst2); font-variant-numeric: tabular-nums; }
+  .nedelja { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 16px; padding: 4px; background: var(--ploca); border-radius: 18px; }
+  .nedelja button { background: none; border-radius: 14px; padding: 8px 0 9px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font: 600 .82rem/1.1 var(--naslovi); color: var(--tekst2); font-variant-numeric: tabular-nums; }
   .nedelja button b { font-weight: 800; font-size: .98rem; color: var(--kreda); }
-  /* traka kao pozadina, ne inset senka: senka ostavlja tanku uspravnu crtu na ivici u Chromium-u */
-  .nedelja button[aria-pressed=true] { color: var(--kreda); background: linear-gradient(var(--kreda), var(--kreda)) bottom / 100% 4px no-repeat; }
+  .nedelja button[aria-pressed=true] { color: var(--kreda); background: rgb(244 246 242 / .13); }
   .nedelja button.sad b { text-decoration: underline 2px var(--loptica); text-underline-offset: 4px; }
-  @media (hover: hover) { .nedelja button:hover { background-color: rgb(244 246 242 / .06); } }
+  @media (hover: hover) { .nedelja button:hover { background-color: rgb(244 246 242 / .07); } }
   .akcija { background: none; border: 0; border-radius: 0; min-height: 40px; padding: 0 10px; font: 700 .98rem/1 var(--naslovi); letter-spacing: .01em; flex: none; }
   .akcija + .akcija { border-left: 1px solid var(--tiho); }
   .akcija.jaka { text-decoration: underline 2px var(--kreda); text-underline-offset: 5px; }
@@ -274,11 +341,14 @@
   @media (hover: hover) { .akcija:hover { background: none; color: var(--kreda); text-decoration: underline 2px; text-underline-offset: 5px; } }
   .faza { margin: 10px 0 0; }
   .faza summary { padding: 6px 0; cursor: pointer; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details:not(.sklop) > summary::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 2px 9px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; rotate: 45deg; opacity: .7; }
+  details[open]:not(.sklop) > summary::after { rotate: 225deg; margin-bottom: -2px; }
   .faza p { margin: 6px 0 0; }
   /* Trening: plan dana ili napredak (isti segmenti kao u upisu) */
-  .pogled { margin-top: 14px; }
-  .segmenti button { background: none; border: 0; border-radius: 0; min-height: 44px; padding: 0 6px; font-size: .95rem; }
-  .segmenti button + button { border-left: 1px solid rgb(244 246 242 / .3); }
+  .pogled { margin-top: 20px; }
+  .segmenti button { background: none; border-radius: 11px; min-height: 38px; padding: 0 6px; font-size: .95rem; font-weight: 600; color: var(--tekst2); }
   .segmenti button[aria-pressed=true] { background: var(--kreda); color: var(--okolina); font-weight: 700; }
   .segmenti button:active { transform: none; }
   .ishodi label { padding: 4px 2px; font-size: .86rem; line-height: 1.15; text-align: center; }
@@ -307,13 +377,13 @@
   .brojke.snaga { grid-template-columns: repeat(5, 1fr); margin: 16px 0 4px; text-align: center; }
   .brojke.snaga p { align-items: center; }
   .brojke.snaga b { font-size: 1.6rem; }
-  .misici li { display: grid; grid-template-columns: 88px 1fr 74px; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--tiho); font-size: .92rem; }
+  .misici li { display: grid; grid-template-columns: 88px 1fr 74px; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--crta); font-size: .92rem; }
   .misici .traka { position: relative; height: 8px; }
   .misici .traka i { position: absolute; left: 0; top: 50%; translate: 0 -50%; }
   .misici .plan { height: 2px; background: rgb(244 246 242 / .3); }
   .misici .ura { height: 6px; background: var(--kreda); }
   .misici b { font: 800 1.1rem/1 var(--naslovi); text-align: right; font-variant-numeric: tabular-nums; }
-  .vezbe-lista li { border-bottom: 1px solid var(--tiho); }
+  .vezbe-lista li { border-bottom: 1px solid var(--crta); }
   .vezbe-lista button { display: flex; width: 100%; align-items: center; gap: 10px; background: none; border: 0; border-radius: 0; padding: 11px 0; min-height: 0; text-align: left; }
   .vezbe-lista .raste { display: flex; flex-direction: column; gap: 3px; }
   .vezbe-lista .sivo { font-size: .86rem; font-variant-numeric: tabular-nums; }
@@ -328,7 +398,7 @@
   dialog details { margin-top: 12px; }
   .program { text-align: left; }
   .program h2 { margin: 18px 0 0; }
-  .program li { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--tiho); }
+  .program li { display: flex; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--crta); }
   .program li .sivo { font-size: .88rem; }
   .program li small { flex: none; font-variant-numeric: tabular-nums; }
   .slike { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin: 12px 0 6px; }
@@ -346,11 +416,12 @@
   .sati span:first-child { transform: none; }
   .sati span:last-child { transform: translateX(-100%); }
   .tacka { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
-  .kat { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--tiho); }
+  .kat { display: grid; grid-template-columns: 12px 1fr auto; column-gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--crta); }
   .kat .desno { display: flex; align-items: center; gap: 4px; }
   .kat .naziv { display: flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
   /* vrednost je dugme: dodir otvara točkić */
-  .vrednost { background: rgb(244 246 242 / .1); border: 0; border-radius: 10px; min-height: 40px; padding: 4px 12px; font: 800 1.15rem/1 var(--naslovi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vrednost { background: none; border-radius: 10px; min-height: 44px; min-width: 64px; padding: 4px 6px; text-align: right; font: 800 1.15rem/1 var(--naslovi); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vrednost.nula { color: var(--tekst2); font-weight: 600; }
   /* točkić kao tajmer na iPhone-u: traka označava izabrano, brojevi se vrte na valjku (skripta ih savija) */
   .tockovi { position: relative; display: flex; justify-content: center; align-items: center; margin: 16px 0 4px; }
   .tockovi::before { content: ""; position: absolute; inset: 80px 0 auto; height: 40px; border-radius: 10px; background: rgb(244 246 242 / .1); pointer-events: none; }
@@ -363,7 +434,7 @@
   .tocak:focus-visible { outline-offset: -2px; }
   .tockovi b { width: 52px; text-align: left; font: 700 1.05rem/1 var(--naslovi); }
   .kat .napomena { grid-column: 2 / -1; margin: 2px 0 0; font-size: .84rem; }
-  .kat .start { white-space: nowrap; background: none; border: 0; border-radius: 0; min-height: 44px; padding: 0 12px; font: 700 .92rem/1 var(--naslovi); letter-spacing: .03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .kat .start { white-space: nowrap; background: none; border: 0; border-radius: 999px; min-height: 44px; min-width: 44px; padding: 0 10px; justify-content: center; font: 700 .92rem/1 var(--naslovi); letter-spacing: .03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
   .kat .start.glavno { padding: 0 14px; border-radius: 999px; }
   .kat .start .ik { width: 16px; height: 16px; }
   @media (hover: hover) { .kat .start:not(.glavno):hover { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
@@ -391,9 +462,15 @@
   /* ---------- dnevnik, karijera ---------- */
   .unos { display: grid; gap: 8px; margin-top: 12px; }
   .unos button { justify-self: end; min-width: 120px; }
-  .zapis { padding: 10px 0; border-bottom: 1px solid var(--tiho); }
+  .zapis { padding: 10px 0; border-bottom: 1px solid var(--crta); }
   .zapis p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .karijera { text-align: center; padding-top: 26px; }
+  /* karijera: lik levo, nivo desno, kao kartica igrača u programu turnira */
+  .karijera-red { display: flex; align-items: center; gap: 16px; }
+  .karijera-red > div { min-width: 0; }
+  .karijera .avatar { width: 108px; height: 108px; margin: 0; flex: none; box-shadow: 0 0 0 3px var(--ploca), 0 0 0 4.5px rgb(244 246 242 / .35); }
+  .karijera h2 { margin-top: 3px; font-size: 1.55rem; line-height: 1.05; }
+  .karijera .karijera-red p { margin: 5px 0 0; }
+  .karijera .oprema-red { margin-top: 12px; }
   .znak { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--kreda); display: grid; place-items: center; flex: none; font: 800 1rem/1 var(--naslovi); letter-spacing: .02em; }
   .avatar { width: 208px; height: 208px; margin: 0 auto 14px; border-radius: 50%; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); overflow: hidden; }
   .avatar .lik { display: block; width: 100%; height: 100%; }
@@ -403,17 +480,18 @@
   .oprema-red { display: inline-flex; align-items: center; gap: 8px; }
   .oprema-red .lik-predmet { width: 34px; height: 34px; flex: none; }
   .znak.zakljucan { border-color: var(--tiho); color: var(--tekst2); }
-  .staza.xp { max-width: 280px; margin: 16px auto 4px; }
+  .staza.xp { margin: 16px 0 2px; }
   .staza.xp::before { background: rgb(244 246 242 / .2); }
-  .tabelica li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--tiho); }
+  .tabelica li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--crta); }
+  .tabelica li:last-child, .misici li:last-child, .vezbe-lista li:last-child, .obroci li:last-child, .zapis:last-child { border-bottom: 0; }
   .tabelica b { font: 800 1.15rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
   .pravila { text-align: left; }
-  .pravila li { display: grid; grid-template-columns: 3.1em 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--tiho); }
+  .pravila li { display: grid; grid-template-columns: 3.1em 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--crta); }
   .pravila li > b { font: 800 1.15rem/1.25 var(--naslovi); }
 
   /* ---------- stakleni meni ---------- */
   /* --dno: koliko je dno vidljivog ekrana pomereno od dna stranice (iPhone posle tastature), računa ga skripta */
-  #dok { position: fixed; z-index: 10; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(460px, calc(100% - 20px)); height: 66px; margin: 0 auto; translate: 0 var(--dno, 0px); }
+  #dok { position: fixed; z-index: 10; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(400px, calc(100% - 28px)); height: 64px; margin: 0 auto; translate: 0 var(--dno, 0px); }
   /* dok kucaš na telefonu, meni se skloni: tastatura bi ga pokrila ili pomerila */
   @media (pointer: coarse) {
     :root:has(:is(textarea, input:not([type=checkbox], [type=radio], [type=file])):focus) #dok { visibility: hidden; }
@@ -425,9 +503,9 @@
     border: 1px solid rgb(255 255 255 / .16);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 -1px 0 rgb(0 0 0 / .2), 0 14px 34px rgb(0 0 0 / .38);
   }
-  #sociva { position: absolute; z-index: 1; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 18px; transform: translateX(calc(var(--i, 0) * 100%)); background: rgb(244 246 242 / .12); border: 1px solid rgb(255 255 255 / .24); box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), inset 0 -2px 3px rgb(0 0 0 / .22), 0 5px 14px rgb(0 0 0 / .25); -webkit-backdrop-filter: blur(2px) saturate(2) brightness(1.18); backdrop-filter: blur(2px) saturate(2) brightness(1.18); }
+  #sociva { position: absolute; z-index: 1; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 4); border-radius: 18px; transform: translateX(calc(var(--i, 0) * 100%)); background: rgb(244 246 242 / .12); border: 1px solid rgb(255 255 255 / .24); box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), inset 0 -2px 3px rgb(0 0 0 / .22), 0 5px 14px rgb(0 0 0 / .25); -webkit-backdrop-filter: blur(2px) saturate(2) brightness(1.18); backdrop-filter: blur(2px) saturate(2) brightness(1.18); }
   .tecno #sociva { backdrop-filter: url(#sociva-f) saturate(2) brightness(1.18); }
-  #meni { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(5, 1fr); height: 100%; padding: 6px; }
+  #meni { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); height: 100%; padding: 6px; }
   #meni button { background: none; border: 0; border-radius: 18px; min-height: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--tekst2); font: 700 .76rem/1 var(--naslovi); letter-spacing: .03em; transition: color .3s; }
   #meni button:active { transform: none; }
   #meni button[aria-current=page] { color: var(--kreda); }
@@ -464,12 +542,11 @@
   .serija input { width: 84px; text-align: center; }
   fieldset { border: 0; padding: 0; margin: 14px 0 0; }
   fieldset legend { margin: 0 auto 6px; }
-  .segmenti { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1.5px solid rgb(244 246 242 / .3); border-radius: 12px; overflow: hidden; }
-  .segmenti label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 4px; cursor: pointer; font-size: .92rem; }
-  .segmenti label + label { border-left: 1px solid rgb(244 246 242 / .3); }
+  /* segmenti kao na iPhone-u: udubljena staza, izabrano je kreda */
+  .segmenti { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; background: rgb(0 0 0 / .26); border-radius: 14px; }
+  .segmenti label { position: relative; display: grid; place-items: center; min-height: 40px; padding: 0 4px; border-radius: 11px; cursor: pointer; font-size: .92rem; }
   /* izbor mišića: isti segmenti, u tri kolone */
   .izbor { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
-  .izbor label { border: 0 solid rgb(244 246 242 / .3); border-width: 1px 0 0 1px; margin: -1px 0 0 -1px; }
   fieldset input { position: absolute; opacity: 0; pointer-events: none; }
   .segmenti label:has(:checked) { background: var(--kreda); color: var(--okolina); font-weight: 700; }
   fieldset label:has(:focus-visible) { outline: 2px solid var(--loptica); outline-offset: 2px; }
@@ -539,6 +616,18 @@
   <symbol id="i-zupcanik" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.3 3.5h3.4l.5 2.3 1.9.8 2-1.3 2.4 2.4-1.3 2 .8 1.9 2.3.5v3.4l-2.3.5-.8 1.9 1.3 2-2.4 2.4-2-1.3-1.9.8-.5 2.3h-3.4l-.5-2.3-1.9-.8-2 1.3-2.4-2.4 1.3-2-.8-1.9-2.3-.5v-3.4l2.3-.5.8-1.9-1.3-2 2.4-2.4 2 1.3 1.9-.8z"/></symbol>
   <symbol id="i-makaze" viewBox="0 0 24 24"><circle cx="6.5" cy="17" r="2.8"/><circle cx="17.5" cy="17" r="2.8"/><path d="M8.6 15.2 17 4M15.4 15.2 7 4"/></symbol>
   <symbol id="i-osvezi" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-dan" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></symbol>
+  <symbol id="i-tanjir" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></symbol>
+  <symbol id="i-reket" viewBox="0 0 24 24"><ellipse cx="14.5" cy="9.5" rx="5.5" ry="6.5" transform="rotate(40 14.5 9.5)"/><path d="M10.4 13.6 4 20M11.7 6.6l5.7 5.7M14.5 4.6l4.4 4.4"/></symbol>
+  <symbol id="i-sah" viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.6"/><path d="M10.2 8.6c-.2 3.2-1.6 6-3 8.4h9.6c-1.4-2.4-2.8-5.2-3-8.4M6.5 20.5h11M7.2 17h9.6"/></symbol>
+  <symbol id="i-mec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M4.6 6.8c3.2 2.8 3.2 7.6 0 10.4M19.4 6.8c-3.2 2.8-3.2 7.6 0 10.4"/></symbol>
+  <symbol id="i-teren" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="1"/><path d="M5 12h14M7.5 2.5v19M16.5 2.5v19M7.5 7.2h9M7.5 16.8h9M12 7.2v9.6"/></symbol>
+  <symbol id="i-metar" viewBox="0 0 24 24"><circle cx="10" cy="11" r="6.5"/><circle cx="10" cy="11" r="1.6"/><path d="M10 17.5h10.5v-3M14 17.5v-2M17.2 17.5v-2"/></symbol>
+  <symbol id="i-oblak" viewBox="0 0 24 24"><path d="M7.5 18.5h9.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.3A3.4 3.4 0 0 0 7.5 18.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
+  <symbol id="i-zvono" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5h4"/></symbol>
+  <symbol id="i-zvucnik" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-4v13L8 14.5H4.5zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-vidzet" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="17" height="7.5" rx="2"/></symbol>
   <symbol id="i-lopta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" style="fill:#d9f04a;stroke:none"/><path d="M4.3 6.6c3.6 3 3.6 7.8 0 10.8M19.7 6.6c-3.6 3-3.6 7.8 0 10.8" style="fill:none;stroke:#fbfdf0;stroke-width:1.6"/></symbol>
 </svg>
 
@@ -566,14 +655,17 @@
 <script src="izvestaj.js"></script>
 <script src="tenis.js"></script>
 <script src="lik.js"></script>
+<script src="vidzet.js"></script>
 <script>
 'use strict';
 const SKLADISTE = 'nivo-v1';
 // shortcut: datum je upisan u kod (jednokratno vraćanje rezultata za podatke bez `pocetak`); za sledeće vraćanje napraviti dugme.
 const POCETAK = '2026-12-14';
 const DANI = ['Ponedeljak', 'Utorak', 'Sreda', 'Četvrtak', 'Petak', 'Subota', 'Nedelja'];
-const tabMenija = (t) => (t === 'podesavanja' ? 'nivo' : t); // podešavanja nemaju svoje dugme u meniju, deo su Karijere
-const TABOVI = [['danas', 'danas', 'Danas'], ['trening', 'trening', 'Trening'], ['vreme', 'vreme', 'Vreme'], ['dnevnik', 'dnevnik', 'Dnevnik'], ['nivo', 'pehar', 'Karijera']];
+// strane bez svog dugmeta u meniju pripadaju jednom od četiri dela
+const tabMenija = (t) => ({ podesavanja: 'nivo', dnevnik: 'nivo', ishrana: 'danas' }[t] || t);
+const TABOVI = [['danas', 'dan', 'Danas'], ['trening', 'trening', 'Trening'], ['vreme', 'vreme', 'Vreme'], ['nivo', 'mec', 'Meč']];
+const MESECI = ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'];
 const BOJA_TERENA = { beton: '#2457a6', trava: '#376f33', dvorana: '#8c2b3b', sljaka: '#b04a24' };
 const OKOLINA = { beton: '#0d1b33', trava: '#0e2414', dvorana: '#1a1216', sljaka: '#24130d' };
 const NA_TERENU = { beton: 'na betonu', trava: 'na travi', dvorana: 'u dvorani', sljaka: 'na šljaci' };
@@ -607,6 +699,8 @@ dopuni(S);
 let tab = 'danas';
 let izabran = danasKljuc();
 let treningPogled = 'dan'; // strana Trening: 'dan' (plan dana) ili 'napredak' (pregled)
+let uredjuje = null; // grupa u kojoj se vide brisanje i težine (jutro, habits, tasks, training)
+let dodaje = null; // grupa u kojoj je otvoreno polje za novu stavku
 let poslednjiDanas = izabran;
 let prikaz = { ti: S.mec.ti, pro: S.mec.pro }; // brojevi na tabli; kasne za S.mec dok loptica leti
 let ceka = null; // završen turnir koji čeka ceremoniju
@@ -769,7 +863,7 @@ function tabla() {
       <div class="igrac pro"><span class="ime">Stari ja</span><b class="broj" data-rez="pro"><span>${prikaz.pro}</span></b></div>
     </div>
     <div class="staze" aria-hidden="true">${staza('ti')}${staza('pro')}<span class="cilj">${CILJ}</span></div>`;
-  if (tab !== 'danas') return rez;
+  if (tab !== 'nivo') return rez;
   const danas = danasKljuc();
   const pon = pomeri(danas, -danUNedelji(danas));
   const dani = DANI.map((ime, i) => [pomeri(pon, i), ime]);
@@ -1105,7 +1199,7 @@ function servis(ko) {
 }
 
 // ---------- liste ----------
-function lista(stavke, vrsta, sled) {
+function lista(stavke, vrsta, sled, uredi = false) {
   const uradjeno = S.done[izabran] || {};
   const buducnost = izabran > danasKljuc();
   return `<ul>${stavke.map((s) => {
@@ -1118,12 +1212,15 @@ function lista(stavke, vrsta, sled) {
         <input type="checkbox" switch id="c-${esc(s.id)}" data-id="${esc(s.id)}" data-text="${esc(tekst)}" ${s.id in uradjeno ? 'checked' : ''} ${buducnost ? 'disabled' : ''}>
         <span>${s.id === sled ? '<span class="vh">Sledeće: </span>' : ''}<span class="tekst">${s.time ? `<b>${esc(s.time)}</b> ` : ''}${esc(tekst)}</span></span>
       </label>`;
-    const kako = trening && nadjiVezbu(tekst) ? `<button class="akcija slaba" data-akcija="vezba" data-id="${esc(s.id)}" aria-label="Kako se radi: ${esc(tekst)}">Kako?</button>` : '';
-    const x = s.to && s.to <= danasKljuc() ? '' : `<button class="x" data-akcija="obrisi" data-vrsta="${vrsta}" data-id="${esc(s.id)}" aria-label="Obriši: ${esc(tekst)}">${ik('x')}</button>`;
+    const kako = trening && nadjiVezbu(tekst) ? `<button class="info" data-akcija="vezba" data-id="${esc(s.id)}" aria-label="Kako se radi: ${esc(tekst)}">${ik('info')}</button>` : '';
+    const x = !uredi || (s.to && s.to <= danasKljuc()) ? '' : `<button class="x" data-akcija="obrisi" data-vrsta="${vrsta}" data-id="${esc(s.id)}" aria-label="Obriši: ${esc(tekst)}">${ik('x')}</button>`;
     const kl = `stavka${s.id === sled ? ' sledeca' : ''}`;
-    if (!m) return `<li class="${kl}">${red}${trening ? '' : dugmeTezine(s, vrsta)}${kako}${x}</li>`;
-    const upis = buducnost ? '' : `<button class="akcija jaka" data-akcija="upis" data-id="${esc(s.id)}" aria-label="Upiši serije: ${esc(tekst)}">Upiši</button>`;
-    return `<li class="${kl} vezba">${red}<div class="dno"><span class="sivo">${sazetak(s, tekst, m)}</span>${upis}${kako}${x}</div></li>`;
+    const napor = trening ? '' : uredi ? dugmeTezine(s, vrsta) : znakTezine(s);
+    if (!m) return `<li class="${kl}">${red}${napor}${kako}${x}</li>`;
+    const zapis = S.log?.[izabran]?.[s.id];
+    const upis = buducnost ? `<span class="upis">${sazetak(s, tekst, m)}</span>`
+      : `<button class="upis${zapis ? ' upisano' : ''}" data-akcija="upis" data-id="${esc(s.id)}" aria-label="${zapis ? 'Izmeni upis' : 'Upiši serije'}: ${esc(tekst)}"><span>${sazetak(s, tekst, m)}</span><b>${zapis ? 'Izmeni' : 'Upiši'}</b></button>`;
+    return `<li class="${kl} vezba">${red}<div class="dno">${upis}${kako}${x}</div></li>`;
   }).join('')}</ul>`;
 }
 
@@ -1133,6 +1230,7 @@ const dugmeTezine = (s, vrsta) => {
   const w = s.tezina ?? 1;
   return `<button class="napor" data-akcija="tezina" data-vrsta="${vrsta}" data-id="${esc(s.id)}" data-w="${w}" aria-label="${sPoena(w)}. Dodir menja težinu."><span><i></i><i></i><i></i></span></button>`;
 };
+const znakTezine = (s) => ((s.tezina ?? 1) > 1 ? `<span class="napor" data-w="${s.tezina}" role="img" aria-label="${sPoena(s.tezina)}"><span><i></i><i></i><i></i></span></span>` : '');
 // Težina koju kvačica nosi: zapisana na stavci; trening po vrsti (vežba 2, dolazak i zagrevanje 1).
 const tezinaUz = (id, k) => {
   const s = stavkeDana(k);
@@ -1158,18 +1256,32 @@ const formaDodaj = (vrsta, primer, vreme = false, duzina = 200) => `
     <button class="glavno ikona" aria-label="Dodaj">${ik('plus')}</button>
   </form>`;
 
+// Naslov strane je izabrani dan; dodir na njega otvara kalendar, strelice idu dan po dan.
 const biracDana = () => {
   const danas = danasKljuc();
-  const opis = izabran === danas ? 'danas' : izabran > danas ? 'unapred' : 'prošli dan';
+  const [g, m, d] = izabran.split('-').map(Number);
+  const opis = izabran === danas ? 'danas' : izabran === pomeri(danas, -1) ? 'juče' : izabran === pomeri(danas, 1) ? 'sutra' : '';
   return `
-  <div class="datum">
-    <button class="ikona" data-akcija="pomeri" data-v="-1" aria-label="Prethodni dan">${ik('levo')}</button>
-    <div class="dan"><b>${DANI[danUNedelji(izabran)]} <small>· ${opis}</small></b>
-      <input type="date" id="datum" value="${izabran}" aria-label="Izabrani dan"></div>
-    <button class="ikona" data-akcija="pomeri" data-v="1" aria-label="Sledeći dan">${ik('desno')}</button>
-  </div>
-  ${izabran === danas ? '' : '<button class="nadanas malo" data-akcija="nadanas">Nazad na danas</button>'}`;
+  <div class="glava">
+    <div class="naslov-dana"><h1>${DANI[danUNedelji(izabran)]}</h1><span>${d}. ${MESECI[m - 1]}${g === +danas.slice(0, 4) ? '' : ` ${g}.`}${opis ? ` · ${opis}` : ''}</span>
+      <input type="date" id="datum" value="${izabran}" aria-label="Izaberi dan" data-akcija="kalendar"></div>
+    <div class="strelice">
+      ${izabran === danas ? '' : '<button class="nadanas" data-akcija="nadanas">Danas</button>'}
+      <button data-akcija="pomeri" data-v="-1" aria-label="Prethodni dan">${ik('levo')}</button>
+      <button data-akcija="pomeri" data-v="1" aria-label="Sledeći dan">${ik('desno')}</button>
+    </div>
+  </div>`;
 };
+
+// Naslov grupe; „Uredi“ otkriva brisanje i težine samo u toj grupi.
+const glavaDela = (naslov, aside, kljuc) => `<div class="glava-dela"><h2>${naslov}${aside ? ` ${aside}` : ''}</h2>${kljuc
+  ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>` : ''}</div>`;
+// Na kraju grupe jedan red „Dodaj“; dodir ga pretvara u polje (sa predlozima kod navika).
+const dodajRed = (kljuc, primer, { vreme = false, predlozi = false, duzina } = {}) => (dodaje === kljuc
+  ? `${formaDodaj(kljuc, primer, vreme, duzina)}${predlozi ? cipovi(kljuc) : ''}<button class="akcija slaba gotovo-dodaj" data-akcija="dodaj" data-v="">Gotovo</button>`
+  : `<button class="dodaj" data-akcija="dodaj" data-v="${kljuc}">${ik('plus')}Dodaj</button>`);
+const redovi = (...r) => (r.some(Boolean) ? `<nav class="redovi">${r.filter(Boolean).join('')}</nav>` : '');
+const nazad = (v, ime, naslov) => `<div class="nazad"><button class="akcija" data-akcija="tab" data-v="${v}">${ik('levo')}${ime}</button></div><h1 class="naslov-strane">${naslov}</h1>`;
 
 let krug = Math.floor(Math.random() * PREDLOZI.length); // odakle kreće trojka predloga; menja se samo na zahtev
 const cipovi = (gde, drugi = true) => {
@@ -1182,7 +1294,15 @@ const koliko = (a, u) => (a.length ? `<small>${a.filter((x) => x.id in u).length
 
 // red koji vodi dalje: ikona, naslov, kratak opis
 const poziv = (akcija, ikona, naslov, opis, klasa = '', atribut = '') =>
-  `<button class="siroko veza ${klasa}" data-akcija="${akcija}" ${atribut}>${ik(ikona)}<span class="raste">${naslov}</span><span class="sivo">${opis}</span>${ik('desno')}</button>`;
+  `<button class="veza ${klasa}" data-akcija="${akcija}" ${atribut}>${ik(ikona)}<span class="raste">${naslov}</span><span class="sivo">${opis}</span>${ik('desno')}</button>`;
+
+// Sledeće na redu: zakazano u narednih sat vremena, pa jutro, navike, ostatak plana.
+// shortcut: poređenje vremena kao teksta ne prelazi ponoć, dovoljno za dnevni plan.
+const sledecaStavka = (s, u) => {
+  const ne = (x) => !(x.id in u);
+  const zaSat = new Date(Date.now() + 36e5).toTimeString().slice(0, 5);
+  return s.tasks.find((t) => t.time && t.time <= zaSat && ne(t)) || s.habits.find((h) => h.jutro && ne(h)) || s.habits.find((h) => !h.jutro && ne(h)) || s.tasks.find(ne);
+};
 
 // ---------- prikazi ----------
 const PRIKAZI = {
@@ -1194,9 +1314,7 @@ const PRIKAZI = {
     const ne = (x) => !(x.id in u);
     const jutro = s.habits.filter((h) => h.jutro);
     const ostale = s.habits.filter((h) => !h.jutro);
-    // shortcut: poređenje vremena kao teksta ne prelazi ponoć, dovoljno za dnevni plan.
-    const zaSat = new Date(Date.now() + 36e5).toTimeString().slice(0, 5);
-    const sled = danasJe ? (s.tasks.find((t) => t.time && t.time <= zaSat && ne(t)) || jutro.find(ne) || ostale.find(ne) || s.tasks.find(ne))?.id : null;
+    const sled = danasJe ? sledecaStavka(s, u)?.id : null;
     const tr = s.training.filter((t) => t.id in u).length;
     // tajm-aut i unazad nedelju dana (toliko dana se kažnjava) i unapred, ali u ovom turniru
     const mozeTajm = izabran >= pomeri(danas, -7) && izabran >= S.mec.od;
@@ -1209,41 +1327,50 @@ const PRIKAZI = {
     const uvece = danasJe && new Date().getHours() >= 19 && skrolFali(S, danas);
     const vrh = izvestaj ? poziv('izvestaj', 'izvestaj', 'Izveštaj nedelje', 'spreman', 'na-redu', `data-v="${izvestaj}"`)
       : uvece ? krajDanaRed('na-redu') : '';
-    return `${biracDana()}
+    const pojedeno = ISHRANA.zbir(S.obroci?.[izabran] || []).kcal;
+    const cilj = ciljIshrane();
+    const losDan = S.losDani?.includes(izabran);
+    return `${biracDana()}${danasJe && vest ? `<p class="sivo vest-dana">${vest}</p>` : ''}
       ${tajm ? `<p class="pauza-traka">${ik('pauza')}<span class="raste">Medicinski tajm-aut: Stari ja ${danasJe ? 'danas' : 'tog dana'} ne dobija ništa.${doDana > izabran ? ` Traje do ${kratko(doDana)}` : ''}</span>${mozeTajm ? '<button class="akcija slaba" data-akcija="tajmaut">Prekini</button>' : ''}</p>` : ''}
-      ${S.losDani?.includes(izabran) ? `<p class="pauza-traka">${ik('mesec')}<span class="raste">Loš dan: uradi bar ${LOS_DAN_MINIMUM} stvari i Stari ja ne dobija ništa za ostalo. ${Math.min(LOS_DAN_MINIMUM, Object.keys(u).length)} od ${LOS_DAN_MINIMUM}.</span>${danasJe ? '<button class="akcija slaba" data-akcija="losDan">Prekini</button>' : ''}</p>` : ''}
+      ${losDan ? `<p class="pauza-traka">${ik('mesec')}<span class="raste">Loš dan: uradi bar ${LOS_DAN_MINIMUM} stvari i Stari ja ne dobija ništa za ostalo. ${Math.min(LOS_DAN_MINIMUM, Object.keys(u).length)} od ${LOS_DAN_MINIMUM}.</span>${danasJe ? '<button class="akcija slaba" data-akcija="losDan">Prekini</button>' : ''}</p>` : ''}
       ${danasJe ? `<button class="siroko skrol" data-akcija="skrol">${ik('telefon')}Skroluje mi se!</button>` : ''}
       ${vrh}
-      <section class="deo"><h2>Jutro ${koliko(jutro, u)}</h2>
-        ${lista(jutro, 'habits', sled)}${formaDodaj('jutro', 'npr. Krevet, čaša vode…')}</section>
-      <section class="deo"><h2>Umesto skrola ${koliko(ostale, u)}</h2>
-        ${lista(ostale, 'habits', sled)}${formaDodaj('habits', 'npr. Gitara 15 min…')}${cipovi('habits')}</section>
-      <section class="deo"><h2>Plan dana ${koliko(s.tasks, u)}</h2>
-        ${s.tasks.length ? lista(s.tasks, 'tasks', sled) : '<p class="sivo">Još nema plana za ovaj dan.</p>'}
-        ${formaDodaj('tasks', 'Šta planiraš?', true)}</section>
-      ${deoIshrane(izabran)}
-      <button class="siroko veza" data-akcija="tab" data-v="trening">${ik('trening')}<span class="raste">Trening</span>
-        <span class="sivo">${s.training.length ? `${tr}/${s.training.length} odrađeno` : S.planOd ? 'dan za odmor' : 'nema plana'}</span>${ik('desno')}</button>
-      ${vrh && !izvestaj ? '' : krajDanaRed('')}
-      ${danasJe && trebaMerenje(S.tezina, danas) ? poziv('merenje', 'vaga', 'Nedeljno merenje', 'za vikend') : ''}
-      ${danasJe && S.sisanje && danaIzmedju(S.sisanje, danas) >= SISANJE_DANA ? poziv('tab', 'makaze', 'Zakaži šišanje', `prošlo je ${danaIzmedju(S.sisanje, danas)} dana`, '', 'data-v="podesavanja"') : ''}
-      ${danasJe && !tajm && !S.losDani?.includes(danas) ? poziv('losDan', 'mesec', 'Loš dan', 'tri stvari su dovoljne') : ''}
-      ${mozeTajm && !tajm ? poziv('tajmaut', 'pauza', 'Medicinski tajm-aut', 'bolest ili put') : ''}
-      ${danasJe && danUNedelji(danas) >= 5 && razmakDana(obimi().at(-1)?.[0] || '2000-01-01', danas) >= 28 ? poziv('obimi', 'vaga', 'Obimi', 'jednom mesečno') : ''}
-      ${danasJe && !oblak() && razmakDana(S.kopija || S.pocetak || danas, danas) >= 7 ? poziv('izvoz', 'kopija', 'Sačuvaj kopiju', 'prošlo je 7 dana') : ''}`;
+      <section class="deo">${glavaDela('Jutro', koliko(jutro, u), 'jutro')}
+        ${lista(jutro, 'habits', sled, uredjuje === 'jutro')}${dodajRed('jutro', 'npr. Krevet, čaša vode…')}</section>
+      <section class="deo">${glavaDela('Umesto skrola', koliko(ostale, u), 'habits')}
+        ${lista(ostale, 'habits', sled, uredjuje === 'habits')}${dodajRed('habits', 'npr. Gitara 15 min…', { predlozi: true })}</section>
+      <section class="deo">${glavaDela('Plan dana', koliko(s.tasks, u), s.tasks.length ? 'tasks' : '')}
+        ${s.tasks.length ? lista(s.tasks, 'tasks', sled, uredjuje === 'tasks') : '<p class="sivo prazno">Još nema plana za ovaj dan.</p>'}
+        ${dodajRed('tasks', 'Šta planiraš?', { vreme: true })}</section>
+      ${redovi(
+        `<button class="veza" data-akcija="tab" data-v="trening">${ik('trening')}<span class="raste">Trening</span>
+          <span class="sivo">${s.training.length ? `${tr}/${s.training.length} odrađeno` : S.planOd ? 'dan za odmor' : 'nema plana'}</span>${ik('desno')}</button>`,
+        poziv('tab', 'tanjir', 'Ishrana', cilj ? `${pojedeno} od ${cilj.kcal} kcal` : pojedeno ? `${pojedeno} kcal` : 'upiši obrok', '', 'data-v="ishrana"'),
+        vrh && !izvestaj ? '' : krajDanaRed(''))}
+      ${redovi(
+        danasJe && trebaMerenje(S.tezina, danas) ? poziv('merenje', 'vaga', 'Nedeljno merenje', 'za vikend') : '',
+        danasJe && S.sisanje && danaIzmedju(S.sisanje, danas) >= SISANJE_DANA ? poziv('pod', 'makaze', 'Zakaži šišanje', `prošlo je ${danaIzmedju(S.sisanje, danas)} dana`, '', 'data-v="sisanje"') : '',
+        danasJe && danUNedelji(danas) >= 5 && razmakDana(obimi().at(-1)?.[0] || '2000-01-01', danas) >= 28 ? poziv('obimi', 'metar', 'Obimi', 'jednom mesečno') : '',
+        danasJe && !oblak() && razmakDana(S.kopija || S.pocetak || danas, danas) >= 7 ? poziv('izvoz', 'kopija', 'Sačuvaj kopiju', 'prošlo je 7 dana') : '')}
+      ${(danasJe && !losDan && !tajm) || (mozeTajm && !tajm) ? poziv('tezakDan', 'oblak', 'Loš dan ili bolest', '', 'tiho-red') : ''}`;
+  },
+
+  ishrana() {
+    const [, m, d] = izabran.split('-').map(Number);
+    return `${nazad('danas', 'Danas', 'Ishrana')}<p class="sivo podnaslov">${DANI[danUNedelji(izabran)]}, ${d}. ${MESECI[m - 1]}</p>${deoIshrane(izabran)}`;
   },
 
   trening() {
-    const prekidac = `<div class="segmenti pogled">${[['dan', 'Plan dana'], ['napredak', 'Napredak']]
+    const prekidac = `<div class="segmenti pogled">${[['dan', 'Dan'], ['napredak', 'Napredak']]
       .map(([v, t]) => `<button data-akcija="pogled" data-v="${v}" aria-pressed="${treningPogled === v}">${t}</button>`).join('')}</div>`;
-    if (treningPogled === 'napredak') return prekidac + napredakTreninga();
+    if (treningPogled === 'napredak') return `<h1 class="naslov-strane naslov-vrh">Napredak</h1>${prekidac}${napredakTreninga()}`;
     const s = stavkeDana(izabran);
     const u = S.done[izabran] || {};
     const danas = danasKljuc();
     const pon = pomeri(izabran, -danUNedelji(izabran));
     const faza = s.training.some((t) => t.id.startsWith('plan-')) ? fazaZa(PLAN, S.planOd, izabran) : null;
     const sled = izabran === danas ? s.training.find((t) => !(t.id in u))?.id : null;
-    return `${prekidac}${biracDana()}
+    return `${biracDana()}${prekidac}
       ${S.planOd ? '' : '<button class="siroko glavno" data-akcija="ucitajPlan">Učitaj moj plan treninga</button>'}
       <div class="nedelja">${DANI.map((ime, i) => {
         const k = pomeri(pon, i);
@@ -1251,12 +1378,13 @@ const PRIKAZI = {
         const n = d.filter((t) => t.id in (S.done[k] || {})).length;
         return `<button class="${k === danas ? 'sad' : ''}" data-akcija="datum" data-v="${k}" aria-pressed="${k === izabran}" aria-label="${ime}${d.length ? `, ${n} od ${d.length}` : ', odmor'}"><b>${ime.slice(0, 3)}</b>${d.length ? `${n}/${d.length}` : '–'}</button>`;
       }).join('')}</div>
-      <section class="deo"><h2>${DANI[danUNedelji(izabran)]} ${koliko(s.training, u)}</h2>
+      <section class="deo">${glavaDela('Vežbe', koliko(s.training, u), s.training.length ? 'training' : '')}
         ${faza ? `<details class="faza"><summary><b>${faza.ime}</b> <span class="sivo">· kako se trenira</span></summary><p class="sivo">${faza.opis}</p></details>` : ''}
-        ${s.training.length ? lista(s.training, 'training', sled) : S.planOd ? sledeciTrening(izabran) : '<p class="sivo">Upiši vežbe za ovaj dan u nedelji. Ponavljaju se svake nedelje.</p>'}
-        ${formaDodaj('training', 'npr. Sklekovi 3×10…')}</section>
-      ${S.training.length ? poziv('program', 'trening', 'Program za sledeću nedelju', lakaNedelja(S.log, pomeri(danas, 7)) ? 'lakša' : '') : ''}
-      ${S.planOd ? '<button class="siroko" data-akcija="ucitajPlan">Kreni plan ispočetka</button>' : ''}`;
+        ${s.training.length ? lista(s.training, 'training', sled, uredjuje === 'training') : S.planOd ? sledeciTrening(izabran) : '<p class="sivo prazno">Upiši vežbe za ovaj dan u nedelji. Ponavljaju se svake nedelje.</p>'}
+        ${dodajRed('training', 'npr. Sklekovi 3×10…')}</section>
+      ${redovi(
+        S.training.length ? poziv('program', 'izvestaj', 'Program za sledeću nedelju', lakaNedelja(S.log, pomeri(danas, 7)) ? 'lakša' : '') : '',
+        S.planOd ? poziv('ucitajPlan', 'osvezi', 'Kreni plan ispočetka', '', 'tiho-red') : '')}`;
   },
 
   vreme() {
@@ -1268,11 +1396,11 @@ const PRIKAZI = {
     const redovi = sve.map((k) => {
       const min = dan[k.id] || 0;
       const radi = S.timer?.kat === k.id;
-      const x = k.id.startsWith('a-') ? `<button class="x" data-akcija="obrisiAktivnost" data-id="${k.id}" aria-label="Obriši aktivnost: ${k.ime}">${ik('x')}</button>` : '';
+      const x = k.id.startsWith('a-') && uredjuje === 'aktivnost' ? `<button class="x" data-akcija="obrisiAktivnost" data-id="${k.id}" aria-label="Obriši aktivnost: ${k.ime}">${ik('x')}</button>` : '';
       return `<div class="kat">
         <i class="tacka" style="background:${k.boja}"></i><span class="naziv">${k.ime}${x}</span>
-        <span class="desno">${danasJe || radi ? `<button data-akcija="stoperica" data-kat="${k.id}" class="start${radi ? ' glavno' : ''}" aria-label="${k.ime}: ${radi ? 'zaustavi štopericu' : 'pokreni štopericu'}">${radi ? `${ik('stop')}${trajanje(Math.floor((Date.now() - S.timer.start) / 60000))}` : `${ik('start')}Start`}</button>` : ''}
-        <button class="vrednost" data-akcija="tocak" data-kat="${k.id}" aria-label="${k.ime}: ${trajanje(min)}. Promeni">${trajanje(min)}</button></span>
+        <span class="desno">${danasJe || radi ? `<button data-akcija="stoperica" data-kat="${k.id}" class="start${radi ? ' glavno' : ''}" aria-label="${k.ime}: ${radi ? 'zaustavi štopericu' : 'pokreni štopericu'}">${radi ? `${ik('stop')}${trajanje(Math.floor((Date.now() - S.timer.start) / 60000))}` : ik('start')}</button>` : ''}
+        <button class="vrednost${min ? '' : ' nula'}" data-akcija="tocak" data-kat="${k.id}" aria-label="${k.ime}: ${trajanje(min)}. Promeni">${trajanje(min)}</button></span>
         ${k.id === 'skrol' ? '<p class="sivo napomena">Svakih 15 min je poen za Starog ja.</p>' : ''}</div>`;
     }).join('');
 
@@ -1286,11 +1414,11 @@ const PRIKAZI = {
     }).join('');
 
     return `${biracDana()}
-      <section class="deo"><h2>24 sata <small>${trajanje(ukupno)} upisano</small></h2>
-        <div class="dan24" role="img" aria-label="${upisano.map((c) => `${c.ime} ${trajanje(dan[c.id])}`).join(', ') || 'Ništa upisano'}">${upisano.map((c) => `<i style="flex-basis:${(dan[c.id] / 1440) * 100}%;background:${c.boja}"></i>`).join('')}</div>
-        <div class="sati" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>
+      <section class="deo">${glavaDela('24 sata', ukupno ? `<small>${trajanje(ukupno)} upisano</small>` : '', (S.aktivnosti || []).length ? 'aktivnost' : '')}
+        ${ukupno ? `<div class="dan24" role="img" aria-label="${upisano.map((c) => `${c.ime} ${trajanje(dan[c.id])}`).join(', ') || 'Ništa upisano'}">${upisano.map((c) => `<i style="flex-basis:${(dan[c.id] / 1440) * 100}%;background:${c.boja}"></i>`).join('')}</div>
+        <div class="sati" aria-hidden="true">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>` : ''}
         <p class="sivo">Dodirni vreme i zavrti brojeve. Štoperica broji i kad zatvoriš aplikaciju.</p>${redovi}
-        ${(S.aktivnosti || []).length < DODATNE_BOJE.length ? formaDodaj('aktivnost', 'Svoja aktivnost, npr. Gitara…', false, 30) : '<p class="sivo">Dve svoje aktivnosti su najviše, da bi boje u grafikonu ostale različite.</p>'}</section>
+        ${(S.aktivnosti || []).length < DODATNE_BOJE.length ? dodajRed('aktivnost', 'Svoja aktivnost, npr. Gitara…', { duzina: 30 }) : '<p class="sivo">Dve svoje aktivnosti su najviše, da bi boje u grafikonu ostale različite.</p>'}</section>
       <section class="deo"><h2>Poslednjih 7 dana</h2>
         <div class="grafikon"><div class="osa"><span>24h</span><span>18h</span><span>12h</span><span>6h</span><span>0</span></div>${stubci}</div>
         <div class="legenda">${sve.map((k) => `<span><i class="tacka" style="background:${k.boja}"></i>${k.ime}</span>`).join('')}</div>
@@ -1310,7 +1438,7 @@ const PRIKAZI = {
         </form>
         ${[...S[vrsta]].reverse().map((z) => `<div class="zapis"><div class="red"><span class="raste sivo">${datum(z.date)}</span><button class="x" data-akcija="obrisi" data-vrsta="${vrsta}" data-id="${esc(z.id)}" aria-label="Obriši zapis">${ik('x')}</button></div><p>${esc(z.text)}</p></div>`).join('')}
       </section>`;
-    return deo('notes', 'Misli', 'samo za tebe', 'O čemu razmišljaš?');
+    return nazad('nivo', 'Meč', 'Misli') + deo('notes', 'Novi zapis', 'samo za tebe', 'O čemu razmišljaš?');
   },
 
   nivo() {
@@ -1318,41 +1446,54 @@ const PRIKAZI = {
     const n = nivoZa(xp);
     const deo = n.sledeci ? ((xp - n.xp) / (n.sledeci.xp - n.xp)) * 100 : 100;
     const pobede = S.turniri.filter((t) => t.pobeda).length;
-    return `<section class="karijera">
-        ${avatar(n)}<h1>Nivo ${n.i + 1}: ${n.ime}</h1><p class="sivo">${n.opis}</p>
-        ${snaga()}${staTeDize()}
+    const niz = nizDana(S, danasKljuc());
+    return `<section class="deo karijera">
+        <div class="karijera-red">${avatar(n)}<div><span class="sivo">Nivo ${n.i + 1} od ${NIVOI.length}</span><h2>${n.ime}</h2><p class="sivo">${n.opis}</p></div></div>
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
-        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'} · niz ${nizDana(S, danasKljuc())} ${mnozina(nizDana(S, danasKljuc()), 'dan', 'dana', 'dana')}</p>
-        <p>${n.sledeci ? `<span class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></span>` : 'Tvoj teniser ima svu opremu.'}</p></section>
-      ${poziv('tab', 'zupcanik', 'Podešavanja', 'obaveštenja, šišanje, kopija', '', 'data-v="podesavanja"')}
-      ${poziv('izvestaj', 'izvestaj', 'Izveštaj nedelje', 'kao posle meča')}
+        <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}${niz ? ` · niz ${niz} ${mnozina(niz, 'dan', 'dana', 'dana')}` : ''}</p>
+        ${n.sledeci ? `<p class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></p>` : '<p>Tvoj teniser ima svu opremu.</p>'}</section>
+      <section class="deo"><h2>Snaga</h2>${snaga()}${staTeDize()}</section>
       <section class="deo"><h2>Turniri <small>${pobede} ${pobede % 10 === 1 && pobede % 100 !== 11 ? 'pehar' : 'pehara'}</small></h2>
         <ul class="tabelica">
           <li><i class="tacka" style="background:${BOJA_TERENA[teren]}"></i><span class="raste">${IME_TERENA[teren]} <span class="sivo">· u toku</span></span><b>${S.mec.ti} : ${S.mec.pro}</b></li>
           ${[...S.turniri].reverse().map((t) => `<li><i class="tacka" style="background:${BOJA_TERENA[t.teren]}"></i><span class="raste">${IME_TERENA[t.teren]} <span class="sivo">· ${t.pobeda ? 'pobeda' : 'poraz'}, ${kratko(t.datum)}</span></span><b>${t.ti} : ${t.pro}</b></li>`).join('')}
         </ul></section>
-      ${deoTenisa()}${deoSaha()}
+      <h2 class="grupa">Igre</h2>${redovi(deoTenisa(), deoSaha())}
+      ${redovi(
+        poziv('tab', 'dnevnik', 'Misli', S.notes?.length ? `${S.notes.length} ${mnozina(S.notes.length, 'zapis', 'zapisa', 'zapisa')}` : 'samo za tebe', '', 'data-v="dnevnik"'),
+        poziv('izvestaj', 'izvestaj', 'Izveštaj nedelje', 'kao posle meča'),
+        poziv('tab', 'zupcanik', 'Podešavanja', 'obaveštenja, kopija', '', 'data-v="podesavanja"'))}
       <section class="deo"><details class="sklop"><summary><h2>Put <small>svih 10 nivoa</small></h2></summary><ul class="tabelica">${NIVOI.map((l, i) => `
         <li>${znak(i, i <= n.i)}<span class="raste">${i <= n.i ? l.ime : '???'}<br><span class="sivo">${l.oprema}</span></span><span class="sivo">${l.xp} XP</span></li>`).join('')}</ul>
         </details></section>`;
   },
 
+  // lista redova kao Podešavanja na iPhone-u; svaki red otvara svoju stranu
   podesavanja() {
-    return `<div class="nazad"><button class="akcija" data-akcija="tab" data-v="nivo">${ik('levo')}Karijera</button></div>
-      <h1 class="naslov-strane">Podešavanja</h1>
-      ${deoPodsetnika()}
-      ${deoSisanja()}
-      ${deoProfila()}
-      <section class="deo"><h2>Zvuk</h2>
-        <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
-        <div class="red"><button id="zvuk-dugme" data-akcija="zvuk">${zvuk ? 'Isključi zvuk' : 'Uključi zvuk'}</button></div></section>
-      <section class="deo"><h2>Kopija podataka</h2>
-        <p class="sivo">Sve je sačuvano samo u ovom pregledaču. ${S.kopija ? `Poslednja kopija: ${kratko(S.kopija)}` : 'Kopiju u fajl još nisi sačuvao.'}</p>
-        <div class="red"><button class="raste glavno" data-akcija="izvoz">Sačuvaj kopiju</button><button class="raste" data-akcija="uvoz">Vrati kopiju</button></div>
-        <input type="file" id="fajl" accept=".json,application/json" hidden>${deoOblaka()}</section>
-      <section class="deo"><details class="sklop"><summary><h2>Pravila meča <small>prikaži</small></h2></summary>${pravila()}</details></section>`;
+    const p = PODESAVANJA.find(([id]) => id === podStrana);
+    if (p) return `${nazad('podesavanja', 'Podešavanja', p[2])}<div class="podstrana">${p[4]()}</div>`;
+    return `${nazad('nivo', 'Meč', 'Podešavanja')}${redovi(...PODESAVANJA.map(([id, ikona, ime, opis]) => poziv('pod', ikona, ime, opis(), '', `data-v="${id}"`)))}`;
   },
 };
+
+const deoZvuka = () => `<section class="deo">
+        <p class="sivo">${zvuk ? 'Uključen: kratak udarac loptice na svaku kvačicu, ton za poene, nivo i pehar.' : 'Isključen.'} Na iPhone-u ga utišava i prekidač za tišinu.</p>
+        <div class="red"><button id="zvuk-dugme" data-akcija="zvuk">${zvuk ? 'Isključi zvuk' : 'Uključi zvuk'}</button></div></section>`;
+const deoKopije = () => `<section class="deo">
+        <p class="sivo">Sve je sačuvano samo u ovom pregledaču. ${S.kopija ? `Poslednja kopija: ${kratko(S.kopija)}` : 'Kopiju u fajl još nisi sačuvao.'}</p>
+        <div class="red"><button class="raste glavno" data-akcija="izvoz">Sačuvaj kopiju</button><button class="raste" data-akcija="uvoz">Vrati kopiju</button></div>
+        <input type="file" id="fajl" accept=".json,application/json" hidden>${deoOblaka()}</section>`;
+
+let podStrana = null; // otvorena strana u Podešavanjima
+const PODESAVANJA = [
+  ['obavestenja', 'zvono', 'Obaveštenja', () => (localStorage.getItem(PODSETNIK) ? `jutro ${S.jutroSat || '07:00'} i veče` : 'isključena'), deoPodsetnika],
+  ['vidzet', 'vidzet', 'Vidžet za iPhone', () => (vidzet() ? 'uključen' : 'isključen'), deoVidzeta],
+  ['sisanje', 'makaze', 'Šišanje', () => (S.sisanje ? `${+S.sisanje.slice(8)}. ${MESECI[+S.sisanje.slice(5, 7) - 1]}` : 'nije upisano'), deoSisanja],
+  ['profil', 'tanjir', 'Ishrana', () => (ciljIshrane() ? `${ciljIshrane().kcal} kcal dnevno` : 'dnevni cilj'), deoProfila],
+  ['zvuk', 'zvucnik', 'Zvuk', () => (zvuk ? 'uključen' : 'isključen'), deoZvuka],
+  ['kopija', 'kopija', 'Kopija podataka', () => (oblak() ? 'zaključana, svaki dan' : S.kopija ? `fajl ${kratko(S.kopija)}` : 'nije sačuvana'), deoKopije],
+  ['pravila', 'teren', 'Pravila meča', () => '', () => `<section class="deo">${pravila()}</section>`],
+];
 
 // ---------- ishrana ----------
 // Posle obroka kratak opis („2 jaja, hleb, jogurt“); procena sa servera (AI), a bez nje približno na telefonu (ishrana.js).
@@ -1377,9 +1518,9 @@ function deoIshrane(k) {
         <text x="60" y="61">${broj(Math.round(pojedeno[m]))}</text></svg>
       <b>${ime}</b><span>${cilj ? opis : 'bez cilja'}</span></div>`;
   };
-  return `<section class="deo"><h2>Ishrana <small>${cilj ? `cilj ${cilj.kcal} kcal` : obroci.length ? `${pojedeno.kcal} kcal` : 'posle svakog obroka'}</small></h2>
+  return `<section class="deo"><h2>Pojedeno <small>${cilj ? `cilj ${cilj.kcal} kcal` : obroci.length ? `${pojedeno.kcal} kcal` : 'posle svakog obroka'}</small></h2>
     <div class="prstenovi">${MAKROI.map(krug).join('')}</div>
-    ${cilj ? '' : poziv('tab', 'zupcanik', 'Dnevni cilj', 'profil u podešavanjima', '', 'data-v="podesavanja"')}
+    ${cilj ? '' : poziv('pod', 'zupcanik', 'Dnevni cilj', 'postavi profil', '', 'data-v="profil"')}
     ${obroci.length ? `<ul class="obroci">${obroci.map((o) => `<li><span class="raste"><span class="sivo">${o.vreme}</span> ${esc(o.tekst)}</span><small>${o.kcal} kcal · ${broj(o.proteini)} g</small><button class="x" data-akcija="obrisiObrok" data-id="${o.id}" aria-label="Obriši obrok: ${esc(o.tekst)}">${ik('x')}</button></li>`).join('')}</ul>` : ''}
     <form class="red" data-forma="obrok">
       <input id="novo-obrok" name="tekst" placeholder="Šta si jeo? npr. 2 jaja, hleb, jogurt" aria-label="Šta si jeo" maxlength="300" autocomplete="off" required>
@@ -1412,7 +1553,7 @@ function deoProfila() {
   const tez = merenja().at(-1)?.[1];
   const cilj = ciljIshrane();
   const izbor = (ime, opcije, trenutno) => `<select name="${ime}" required>${opcije.map(([v, t]) => `<option value="${v}"${v === trenutno ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-  return `<section class="deo"><h2>Ishrana <small>${cilj ? `${cilj.kcal} kcal · ${cilj.proteini} g proteina` : 'dnevni cilj'}</small></h2>
+  return `<section class="deo">${cilj ? `<p><b>${cilj.kcal} kcal · ${cilj.proteini} g proteina</b> dnevno</p>` : ''}
     <p class="sivo">Za dnevni cilj kalorija, proteina, ugljenih hidrata i masti. Ostaje samo na telefonu.${tez ? ` Težina ${broj(tez)} kg je iz poslednjeg merenja.` : ''}</p>
     ${tez ? '' : poziv('merenje', 'vaga', 'Upiši težinu', 'treba za cilj')}
     <form data-forma="profil" class="levo">
@@ -1428,10 +1569,11 @@ function deoProfila() {
 function deoSisanja() {
   const danas = danasKljuc();
   const n = S.sisanje ? danaIzmedju(S.sisanje, danas) : null;
-  return `<section class="deo"><h2>Šišanje <small>${n === null ? 'nije upisano' : n === 0 ? 'danas' : `pre ${n} ${mnozina(n, 'dan', 'dana', 'dana')}`}</small></h2>
-    <p class="sivo">Kosa tvog tenisera raste kao prava. Na svakih ${SISANJE_DANA} dana od šišanja jutarnje obaveštenje te podseti da zakažeš sledeće.</p>
+  return `<section class="deo">
+    <p class="sivo">${n === null ? '' : n === 0 ? 'Ošišan danas. ' : `Poslednje šišanje pre ${n} ${mnozina(n, 'dan', 'dana', 'dana')}. `}Kosa tvog tenisera raste kao prava. Na svakih ${SISANJE_DANA} dana od šišanja jutarnje obaveštenje te podseti da zakažeš sledeće.</p>
     <div class="red"><button class="raste glavno" data-akcija="sisanje">Ošišao sam se</button>
-      <input type="date" id="sisanje-datum" class="raste" value="${S.sisanje || ''}" max="${danas}" aria-label="Datum poslednjeg šišanja"></div></section>`;
+      <label class="raste datum-polje"><button type="button" tabindex="-1" aria-hidden="true" class="raste">${S.sisanje ? `${+S.sisanje.slice(8)}. ${MESECI[+S.sisanje.slice(5, 7) - 1]}` : 'Izaberi datum'}</button>
+        <input type="date" id="sisanje-datum" value="${S.sisanje || ''}" max="${danas}" aria-label="Datum poslednjeg šišanja"></label></div></section>`;
 }
 
 // Koliko je svaki deo tela blizu pune snage (snagaMisica), i zašto je teniser pogrbljen.
@@ -1457,7 +1599,9 @@ function crtajMeni() {
 
 function crtaj() {
   const fokus = document.activeElement?.id;
-  $('tabla').className = tab === 'danas' ? 'puna' : 'kratka';
+  $('tabla').className = tab === 'nivo' ? 'puna' : ['danas', 'trening'].includes(tab) ? 'kratka' : 'skriven';
+  // kratak semafor vodi na teren (Meč), gde se poeni i odigraju
+  if (tab === 'nivo') delete $('tabla').dataset.akcija; else Object.assign($('tabla').dataset, { akcija: 'tab', v: 'nivo' });
   const sat = new Date().getHours();
   document.documentElement.dataset.doba = sat >= 5 && sat < 11 ? 'jutro' : sat >= 18 && sat < 21 ? 'vece' : sat >= 21 || sat < 5 ? 'noc' : 'dan';
   $('semafor').innerHTML = tabla();
@@ -1472,7 +1616,7 @@ function crtaj() {
   prikaziSlike();
 }
 
-const osvezi = () => { uskladiKazne(); proveriKraj(); sacuvaj(); crtaj(); uskladiTablu(); postaviZnacku(); };
+const osvezi = () => { uskladiKazne(); proveriKraj(); sacuvaj(); crtaj(); uskladiTablu(); postaviZnacku(); zakaziVidzet(); };
 
 // Broj na ikonici aplikacije: koliko je danas ostalo (iPhone ga prikazuje kad su obaveštenja dozvoljena).
 function postaviZnacku() {
@@ -1545,7 +1689,7 @@ function deoPodsetnika() {
     opis = 'Ujutru jutarnja lista (plan dana, suplementi, šišanje kad je vreme), uveče Kraj dana: skrol, san i ocena dana.';
     dugmad = `<button class="raste glavno" data-akcija="podsetnik" data-v="ukljuci" ${ugaseno}>Uključi obaveštenja</button>`;
   }
-  return `<section class="deo"><h2>Obaveštenja <small>jutro i veče</small></h2><p class="sivo">${opis}</p>${sat}${dugmad ? `<div class="red">${dugmad}</div>` : ''}</section>`;
+  return `<section class="deo"><p class="sivo">${opis}</p>${sat}${dugmad ? `<div class="red">${dugmad}</div>` : ''}</section>`;
 }
 const TERMINI = Array.from({ length: 24 }, (_, i) => `${String(5 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
 
@@ -1659,11 +1803,106 @@ async function posaljiOblak(odmah = false) {
 
 function deoOblaka() {
   const o = oblak();
-  return `<p><b>Zaključana kopija na serveru</b><br><span class="sivo">${o
+  return `<p class="oblak-naslov"><b>Zaključana kopija na serveru</b><br><span class="sivo">${o
     ? `Uključena: šalje se sama jednom dnevno${o.poslato ? `, poslednja ${kratko(o.poslato)}` : '.'}`
     : 'Jednom dnevno, šifrovana tvojom lozinkom još na telefonu. Server ne zna lozinku, pa bez nje kopiju ne može da otvori niko, ni ti. Na novom telefonu je dovoljna lozinka.'}</span></p>
     <div class="red">${o ? '<button class="raste" data-akcija="oblakSada">Pošalji sada</button><button class="raste" data-akcija="oblakIskljuci">Isključi</button>'
       : '<button class="raste" data-akcija="oblak" data-v="ukljuci">Uključi</button><button class="raste" data-akcija="oblak" data-v="vrati">Vrati sa servera</button>'}</div>`;
+}
+
+// ---------- iPhone vidžet (Scriptable) ----------
+// Posle svake promene telefon pošalje kratak sažetak (samo izabrana polja) pod nasumičnim ključem; vidžet ga čita.
+// Ključ i izbor stoje van kopije podataka, kao gem-oblak: novi telefon dobija nov ključ.
+const VIDZET = 'gem-vidzet';
+const POLJA_VIDZETA = [['mec', 'Rezultat meča'], ['ostalo', 'Koliko je ostalo danas'], ['sledece', 'Sledeće na redu'], ['trening', 'Današnji trening'],
+  ['ishrana', 'Kalorije'], ['niz', 'Niz dana'], ['nivo', 'Nivo'], ['spisak', 'Spisak preostalog (veliki vidžet)']];
+const vidzet = () => { try { return JSON.parse(localStorage.getItem(VIDZET)); } catch { return null; } };
+const kratakTekst = (t) => (t.length > 60 ? `${t.slice(0, 58)}…` : t);
+
+function sazetakVidzeta(polja) {
+  const k = danasKljuc();
+  const s = stavkeDana(k);
+  const u = S.done[k] || {};
+  const sve = [...s.habits, ...s.tasks];
+  const ima = (p) => polja.includes(p);
+  const n = nivoZa(ukupnoXp(S));
+  const cilj = ciljIshrane();
+  return {
+    v: 1, dan: k, u: Date.now(), boja: BOJA_TERENA[teren], okolina: OKOLINA[teren],
+    ...(ima('mec') || !polja.length ? { mec: { ti: S.mec.ti, pro: S.mec.pro } } : {}),
+    ...(ima('ostalo') ? { ostalo: { n: [...sve, ...s.training].filter((x) => !(x.id in u)).length, od: sve.length + s.training.length } } : {}),
+    ...(ima('sledece') ? { sledece: kratakTekst(sledecaStavka(s, u)?.text || '') } : {}),
+    ...(ima('trening') ? { trening: s.training.length ? { ura: s.training.filter((t) => t.id in u).length, od: s.training.length } : { odmor: true } } : {}),
+    ...(ima('ishrana') ? { ishrana: { kcal: ISHRANA.zbir(S.obroci?.[k] || []).kcal, cilj: cilj?.kcal ?? 0 } } : {}),
+    ...(ima('niz') ? { niz: nizDana(S, k) } : {}),
+    ...(ima('nivo') ? { nivo: { broj: n.i + 1, ime: n.ime } } : {}),
+    ...(ima('spisak') ? { spisak: sve.filter((x) => !(x.id in u)).slice(0, 8).map((x) => kratakTekst(x.text)) } : {}),
+  };
+}
+
+const vidzetApi = async (telo) => {
+  const r = await fetch('/api/vidzet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(telo) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).greska || 'Server se ne javlja.');
+};
+// Šalje se kad se sažetak promeni (bez vremena), najviše jednom u 5 s; bez mreže čeka sledeću promenu ili otvaranje.
+let tajmerVidzeta, poslatVidzet = '';
+function zakaziVidzet() {
+  const o = vidzet();
+  if (!o || location.protocol !== 'https:') return;
+  clearTimeout(tajmerVidzeta);
+  tajmerVidzeta = setTimeout(() => {
+    const { u, ...bez } = sazetakVidzeta(o.polja);
+    const otisak = JSON.stringify(bez);
+    if (otisak === poslatVidzet) return;
+    vidzetApi({ akcija: 'cuvaj', id: o.id, sazetak: { ...bez, u } }).then(() => { poslatVidzet = otisak; }, () => {});
+  }, 5000);
+}
+
+function deoVidzeta() {
+  const o = vidzet();
+  if (!o) {
+    return `<section class="deo">
+      <p class="sivo">Rezultat, šta je ostalo danas i trening na početnom ili zaključanom ekranu. Telefon posle svake promene pošalje samo polja koja izabereš, pod tajnim ključem.</p>
+      <button class="siroko glavno" data-akcija="vidzet" data-v="ukljuci">Napravi vidžet</button></section>`;
+  }
+  return `<section class="deo">
+    <p class="sivo">Šta piše na vidžetu. Menja se odmah, a vidžet se osveži za nekoliko minuta.</p>
+    <ul class="izbor-polja">${POLJA_VIDZETA.map(([p, ime]) => `<li><label><span class="raste">${ime}</span><input type="checkbox" switch data-polje="${p}"${o.polja.includes(p) ? ' checked' : ''}></label></li>`).join('')}</ul>
+    <button class="siroko glavno" data-akcija="vidzet" data-v="kopiraj">${ik('kopija')}Kopiraj skriptu</button>
+    <details class="uputstvo"><summary class="sivo">Kako se postavlja</summary><ol>
+      <li>Iz App Store-a instaliraj besplatnu aplikaciju <b>Scriptable</b>.</li>
+      <li>Ovde dodirni <b>Kopiraj skriptu</b>. U Scriptable-u dodirni <b>+</b>, nalepi, a gore nazovi skriptu „Gem po gem“.</li>
+      <li>Na početnom ekranu drži prst na praznom mestu, pa <b>Izmeni</b>, <b>Dodaj vidžet</b>, <b>Scriptable</b>, i izaberi veličinu.</li>
+      <li>Dodirni postavljeni vidžet: za <b>Script</b> izaberi „Gem po gem“. U <b>Parameter</b> možeš upisati <b>danas</b>, <b>trening</b> ili <b>mec</b> da mali vidžet pokaže samo to.</li>
+      <li>Za zaključan ekran: drži prst na zaključanom ekranu, <b>Prilagodi</b>, polje ispod sata, <b>Scriptable</b>.</li>
+    </ol><p class="sivo">Dodir na vidžet otvara Scriptable, ne Gem po gem: iPhone ne pušta vidžet da otvori aplikaciju sa početnog ekrana.</p></details>
+    <button class="siroko" data-akcija="vidzet" data-v="iskljuci">Isključi vidžet</button></section>`;
+}
+
+async function radiVidzet(v) {
+  const o = vidzet();
+  if (v === 'ukljuci') {
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(VIDZET, JSON.stringify({ id, polja: ['mec', 'ostalo', 'sledece', 'trening'] }));
+    poslatVidzet = '';
+    crtaj();
+    zakaziVidzet();
+    poruka('Vidžet je napravljen. Sad kopiraj skriptu i prati uputstvo ispod.');
+  } else if (v === 'kopiraj' && o) {
+    const tekst = skriptaVidzeta(o.id, `${location.origin}/api/vidzet`);
+    try {
+      await navigator.clipboard.writeText(tekst); // iPhone dozvoljava kopiranje samo odmah na dodir, zato bez čekanja pre ovoga
+      poruka('Skripta je kopirana. Nalepi je u Scriptable.');
+    } catch {
+      prozor(`<h1>Skripta za vidžet</h1><p class="sivo">Dugo drži tekst, Izaberi sve, pa Kopiraj.</p><textarea class="skripta" rows="8" readonly>${esc(tekst)}</textarea>
+        <div class="red"><button class="glavno" data-akcija="zatvori">Gotovo</button></div>`);
+    }
+  } else if (v === 'iskljuci' && o) {
+    if (!confirm('Isključiti vidžet? Vidžet na telefonu ostaje prazan dok ga ne obrišeš.')) return;
+    localStorage.removeItem(VIDZET);
+    crtaj();
+    vidzetApi({ akcija: 'obrisi', id: o.id }).catch(() => {});
+  }
 }
 
 function prozorLozinke(vrsta) {
@@ -1773,6 +2012,7 @@ function mozdaIgra() {
 }
 
 $('prozor').addEventListener('close', () => {
+  $('prozor').classList.remove('list');
   if (!$('prozor').open) zaustaviGem(); // signal zatvaranja stiže kasnije; nova igra ga ne sme da ugasi
   if (!$('prozor').open && igraSaha) { igraSaha.zaustavi(); igraSaha = null; if (tab === 'nivo') crtaj(); }
   if (danKraja) { danKraja = null; osvezi(); } // „Kraj dana“ prikazuje poene tek sada
@@ -2048,8 +2288,8 @@ const opisPredloga = (m, p) =>
 
 function sazetak(s, tekst, m) {
   const zapis = S.log?.[izabran]?.[s.id];
-  if (zapis) return `<small>Upisano</small>${opisSerija(zapis.sets, m.sek)}`;
-  return `<small>Predlog</small>${opisPredloga(m, predlogZa(s, tekst, m))}`;
+  if (zapis) return opisSerija(zapis.sets, m.sek);
+  return opisPredloga(m, predlogZa(s, tekst, m));
 }
 
 // kilaža je tekst, ne type=number: iPhone sa srpskim podešavanjima kuca zarez, a broj-polje od „7,5“ napravi 75
@@ -2272,9 +2512,7 @@ function deoSaha() {
   try { stat = JSON.parse(localStorage.getItem('gem-sah'))?.stat || {}; } catch { /* bez zapisa: nula */ }
   const pobede = Object.values(stat).reduce((n, s) => n + (s.pobede || 0), 0);
   const najvisi = Math.max(0, ...Object.entries(stat).filter(([, s]) => s.pobede).map(([n]) => +n));
-  return `<section class="deo"><h2>Šah <small>${pobede ? `${pobede} ${mnozina(pobede, 'pobeda', 'pobede', 'pobeda')}, najviše nivo ${najvisi}` : '8 nivoa'}</small></h2>
-    <p class="sivo">Pravi protivnik, od početnika do majstora. Partija ostaje sačuvana kad zatvoriš, pa nastavljaš kad stigneš.</p>
-    <button class="siroko" data-akcija="sah">Igraj šah</button></section>`;
+  return poziv('sah', 'sah', 'Šah', pobede ? `${pobede} ${mnozina(pobede, 'pobeda', 'pobede', 'pobeda')}, nivo ${najvisi}` : '8 nivoa, partija se pamti');
 }
 const ucitajSkriptu = (src) => new Promise((ok, ne) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ne; document.head.append(s); });
 async function pokreniSah() {
@@ -2289,9 +2527,9 @@ function deoTenisa() {
   const t = statistikaGema();
   const kvacica = Object.keys(S.done[danasKljuc()] || {}).length;
   const otkljucan = !t || kvacica >= 5;
-  return `<section class="deo"><h2>Mini tenis <small>${t ? `gemovi ${t.dobijeni} : ${t.izgubljeni}` : 'gem protiv Starog ja'}</small></h2>
-    <p class="sivo">Reket ide za prstom. Udari lopticu reketom; kuda povučeš, tamo ide. ${t ? 'Nagrada za svaku petu kvačicu u danu.' : 'Prvi gem je za probu.'}</p>
-    <button class="siroko" data-akcija="igraj" ${otkljucan ? '' : 'disabled'}>${ik('lopta')}${otkljucan ? 'Odigraj gem' : `Otključava se posle 5 kvačica (danas ${kvacica})`}</button></section>`;
+  // nagrada za svaku petu kvačicu u danu; prvi gem je za probu
+  return `<button class="veza" data-akcija="igraj" ${otkljucan ? '' : 'disabled'}>${ik('reket')}<span class="raste">Mini tenis</span>
+    <span class="sivo">${!otkljucan ? `posle 5 kvačica, danas ${kvacica}` : t ? `gemovi ${t.dobijeni} : ${t.izgubljeni}` : 'prvi gem je proba'}</span>${ik('desno')}</button>`;
 }
 
 // ---------- obimi i slike napretka ----------
@@ -2461,6 +2699,7 @@ const AKCIJE = {
     const i0 = TABOVI.findIndex(([id]) => id === tabMenija(tab));
     const i1 = TABOVI.findIndex(([id]) => id === tabMenija(d.v));
     tab = d.v;
+    uredjuje = dodaje = podStrana = null;
     crtaj();
     scrollTo(0, 0);
     if (mirno || i0 === i1) return;
@@ -2476,6 +2715,20 @@ const AKCIJE = {
     ], { duration: 400, easing: 'cubic-bezier(.16, 1, .3, 1)' });
   },
   pomeri: (d) => { izabran = pomeri(izabran, +d.v); crtaj(); },
+  kalendar: () => { try { $('datum').showPicker(); } catch { /* iPhone otvara kalendar sam, na dodir polja */ } },
+  uredi: (d) => { uredjuje = uredjuje === d.v ? null : d.v; dodaje = null; crtaj(); },
+  dodaj: (d) => { dodaje = d.v || null; uredjuje = null; crtaj(); if (dodaje) $(`novo-${dodaje}`)?.focus(); },
+  // Loš dan i tajm-aut su retki, pa stoje iza jednog reda
+  tezakDan: () => {
+    const k = izabran;
+    const danasJe = k === danasKljuc();
+    const mozeTajm = k >= pomeri(danasKljuc(), -7) && k >= S.mec.od;
+    prozor(`<h1 tabindex="-1" autofocus>Težak dan</h1><p class="sivo">Bolje manje nego ništa. Izaberi šta ti treba.</p>
+      ${redovi(danasJe && !S.losDani?.includes(k) ? poziv('losDan', 'oblak', 'Loš dan', `${LOS_DAN_MINIMUM} stvari su dovoljne`) : '',
+        mozeTajm ? poziv('tajmaut', 'pauza', 'Medicinski tajm-aut', '') : '')}
+      <button class="siroko" data-akcija="zatvori">Otkaži</button>`);
+    $('prozor').classList.add('list');
+  },
   datum: (d) => { izabran = d.v; crtaj(); },
   nadanas: () => { izabran = danasKljuc(); crtaj(); },
   tocak: (d) => {
@@ -2628,6 +2881,7 @@ const AKCIJE = {
   },
   // Loš dan (samo danas): manji cilj umesto odustajanja, pa niz i navika ostaju.
   losDan: () => {
+    if ($('prozor').open) $('prozor').close();
     const k = danasKljuc();
     const ima = S.losDani?.includes(k);
     S.losDani = ima ? S.losDani.filter((d) => d !== k) : [...(S.losDani || []), k];
@@ -2682,6 +2936,8 @@ const AKCIJE = {
   },
   uvoz: () => $('fajl').click(),
   oblak: (d) => prozorLozinke(d.v),
+  vidzet: (d) => radiVidzet(d.v),
+  pod: (d) => { tab = 'podesavanja'; podStrana = d.v; uredjuje = dodaje = null; crtaj(); scrollTo(0, 0); },
   oblakSada: () => posaljiOblak(true).then(() => { osvezi(); poruka('Kopija je poslata.'); }, (e) => alert(e.message)),
   oblakIskljuci: async () => {
     if (!confirm('Isključiti zaključanu kopiju i obrisati je sa servera?')) return;
@@ -2725,6 +2981,12 @@ document.addEventListener('change', async (e) => {
     if (el.checked && izabran >= S.mec.od) letiLoptica(el.getBoundingClientRect());
     osvezi();
     if (el.checked) { $(el.id)?.classList.add('upravo'); nagradi(nivoPre); mozdaIgra(); }
+  } else if (el.dataset.polje) {
+    const o = vidzet();
+    if (!o) return;
+    o.polja = POLJA_VIDZETA.map(([p]) => p).filter((p) => (p === el.dataset.polje ? el.checked : o.polja.includes(p)));
+    localStorage.setItem(VIDZET, JSON.stringify(o));
+    zakaziVidzet();
   } else if (el.id === 'jutro-sat') {
     S.jutroSat = el.value;
     osvezi();
@@ -2907,6 +3169,7 @@ if (new URLSearchParams(location.search).has('kraj')) {
 osveziPodsetnik();
 postaviZnacku();
 posaljiOblak().catch(() => {}); // bez mreže: proba ponovo pri sledećem otvaranju
+zakaziVidzet();
 // rad bez interneta, samo na pravoj adresi (https), da lokalni pregled ne pamti stare fajlove
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

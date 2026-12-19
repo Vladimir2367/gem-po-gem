@@ -1,0 +1,68 @@
+// Vidžet: skripta za Scriptable radi u svim veličinama (sa lažnim Scriptable okruženjem), a server prima samo male, obične sažetke.
+const assert = require('node:assert');
+const vm = require('node:vm');
+const { gemVidzet, skriptaVidzeta } = require('./vidzet.js');
+
+const danas = new Date();
+const dan = `${danas.getFullYear()}-${String(danas.getMonth() + 1).padStart(2, '0')}-${String(danas.getDate()).padStart(2, '0')}`;
+const PUN = { v: 1, dan, u: Date.now(), boja: '#2457a6', okolina: '#0d1b33', mec: { ti: 12, pro: 140 }, ostalo: { n: 3, od: 9 }, sledece: 'Popij suplemente',
+  trening: { ura: 2, od: 9 }, ishrana: { kcal: 820, cilj: 2600 }, niz: 21, nivo: { broj: 4, ime: 'Marija Kiri' }, spisak: ['Čaša vode', 'Pozovi nekog dragog'] };
+
+// Najmanje od Scriptable-a što skripta koristi; svaki tekst se pamti da test vidi šta je nacrtano.
+function okruzenje(porodica, parametar, podaci, status = 200) {
+  const ispisano = [];
+  const cvor = () => {
+    const c = {
+      addText: (t) => { ispisano.push(t); return { centerAlignText() {} }; },
+      addStack: cvor, addSpacer() {}, addImage: () => ({}), layoutVertically() {}, layoutHorizontally() {}, centerAlignContent() {}, bottomAlignContent() {}, setPadding() {},
+    };
+    return c;
+  };
+  let postavljen = null;
+  const sb = {
+    Color: function Color(hex, a) { this.hex = hex; this.a = a; },
+    Font: Object.assign(function Font(ime, n) { this.ime = ime; this.n = n; }, { semiboldSystemFont: () => ({}), mediumSystemFont: () => ({}), systemFont: () => ({}) }),
+    Size: function Size() {}, Rect: function Rect() {},
+    DrawContext: function DrawContext() { Object.assign(this, { setFillColor() {}, fillRect() {}, fillEllipse() {}, getImage: () => ({}) }); },
+    ListWidget: function ListWidget() { Object.assign(this, cvor(), { presentMedium: async () => {} }); },
+    Request: function Request(url) { this.url = url; this.loadJSON = async () => { assert.deepStrictEqual(JSON.parse(this.body), { akcija: 'citaj', id: 'a'.repeat(32) }); this.response = { statusCode: status }; return podaci; }; },
+    Script: { setWidget: (w) => { postavljen = w; }, complete() {} },
+    config: { widgetFamily: porodica, runsInWidget: true }, args: { widgetParameter: parametar },
+    JSON, Date, Math, String,
+  };
+  return { sb, ispisano, postavljen: () => postavljen };
+}
+
+(async () => {
+  for (const porodica of ['small', 'medium', 'large', 'accessoryRectangular', 'accessoryCircular', 'accessoryInline']) {
+    for (const parametar of ['', 'danas', 'trening', 'mec']) {
+      for (const podaci of [PUN, { ...PUN, dan: '2000-01-01' }, null]) {
+        const o = okruzenje(porodica, parametar, podaci, podaci ? 200 : 404);
+        await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'https://x/api/vidzet')`, o.sb);
+        assert.ok(o.postavljen(), `${porodica} ${parametar}: vidžet je postavljen`);
+        assert.ok(o.ispisano.every((t) => !/undefined|NaN|\[object/.test(String(t))), `${porodica} ${parametar}: ${o.ispisano.join(' | ')}`);
+      }
+    }
+  }
+  // stari podaci (juče): ne piše „3 ostalo“ kao da je danas
+  const staro = okruzenje('medium', '', { ...PUN, dan: '2000-01-01' });
+  await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'x')`, staro.sb);
+  assert.ok(staro.ispisano.includes('otvori Gem po gem') && !staro.ispisano.some((t) => /ostalo/.test(t)));
+  const sad = okruzenje('accessoryRectangular', '', PUN);
+  await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'x')`, sad.sb);
+  assert.deepStrictEqual(sad.ispisano.slice(0, 3), ['TI 12 : 140 STARI JA', '3 ostalo', 'Popij suplemente']);
+
+  // tekst za lepljenje: ispravan JavaScript sa await na vrhu, i nosi tačno taj ključ
+  const skripta = skriptaVidzeta('b'.repeat(32), 'https://gem-po-gem.vercel.app/api/vidzet');
+  new vm.Script(`(async () => { ${skripta} })`);
+  assert.ok(skripta.includes(`"${'b'.repeat(32)}"`));
+
+  // server: obični podaci prolaze, sve drugo ne
+  const { ispravanSazetak } = await import('./api/vidzet.mjs');
+  assert.ok(ispravanSazetak(PUN));
+  assert.ok(!ispravanSazetak({ ...PUN, sledece: 'x'.repeat(121) }));
+  assert.ok(!ispravanSazetak({ 'los kljuc': 1 }));
+  assert.ok(!ispravanSazetak({ a: { b: { c: { d: { e: 1 } } } } }));
+  assert.ok(!ispravanSazetak({ a: () => 1 }));
+  console.log('Vidžet: sve provere prolaze.');
+})().catch((e) => { console.error(e); process.exit(1); });
