@@ -268,11 +268,19 @@ const tegovi = (kg) => {
 const zagrevanje = (kg) => [[20, 10], [0.5, 5], [0.7, 3], [0.85, 1]]
   .map(([x, pon]) => [x === 20 ? 20 : Math.round((kg * x) / 2.5) * 2.5, pon])
   .reduce((sve, s) => (s[0] >= 20 && s[0] < kg && !(s[0] <= sve.at(-1)?.[0]) ? [...sve, s] : sve), []);
+// Bos „Najjači stari ja“ je stari rekord. Kad ga stigneš, ostaje trofej, a bos odmah ojača za jedan korak:
+// 2,5 kg (sitne bučice 1 kg), a bez tega jedno ponavljanje više. Ručno upisano „sada“ posle pobede više ne važi.
+const korakBosa = (r) => (r.kg === 0 ? { kg: 0, pon: r.pon + 1 } : { kg: r.kg + (r.kg >= 20 || SIPKA.has(r.ime) || SA_TELOM.has(r.ime) ? 2.5 : 1), pon: r.pon });
+const pobediBosa = (r, danas) => {
+  const { sada, ...bez } = r;
+  return { ...bez, ...korakBosa(r), trofeji: [...(r.trofeji || []), { datum: danas, kg: r.kg, pon: r.pon }] };
+};
 const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×` : ''}${pon}${sek ? ' s' : ''}`).join(', ');
 
 if (typeof module !== 'undefined') {
   module.exports = {
     POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
     jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica, bezRamena, SIPKA, tegovi, zagrevanje,
+    korakBosa, pobediBosa,
   };
 }

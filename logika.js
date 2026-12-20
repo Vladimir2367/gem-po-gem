@@ -422,7 +422,8 @@ const ispravnoStanje = (s) => {
   const datum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
   const serija = (kg, pon) => Number.isFinite(kg) && kg >= 0 && Number.isInteger(pon) && pon > 0;
   const rekord = (r) => obj(r) && /^r-[a-z0-9]+$/.test(r.id) && typeof r.ime === 'string' && r.ime.length > 0 && r.ime.length <= 60 &&
-    serija(r.kg, r.pon) && (r.sada === undefined || (obj(r.sada) && serija(r.sada.kg, r.sada.pon) && datum(r.sada.datum)));
+    serija(r.kg, r.pon) && (r.sada === undefined || (obj(r.sada) && serija(r.sada.kg, r.sada.pon) && datum(r.sada.datum))) &&
+    (r.trofeji === undefined || (Array.isArray(r.trofeji) && r.trofeji.length <= 100 && r.trofeji.every((t) => obj(t) && datum(t.datum) && serija(t.kg, t.pon))));
   return (
     obj(s) &&
     s.v === 1 &&

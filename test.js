@@ -6,7 +6,7 @@ const L = require('./logika.js');
 // skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
 for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
 
-for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
