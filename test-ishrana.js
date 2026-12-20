@@ -65,7 +65,8 @@ for (const [tekst, ocekivano, nepoznato = []] of [
   ['mali jogurt', [['jogurt', 175]]],
   ['0,5 l mleka', [['mleko', 500]]],
   ['jaja i grblje', [['jaje', 110]], ['grblje']],
-  ['kinoa sa tofuom', [], ['kinoa', 'tofuom']],
+  ['kinoa sa tofuom', [['kinoa', 150], ['tofu', 150]], []],
+  ['šaka badema i 2 kašike meda', [['bademi', 30], ['med', 40]], []],
 ]) {
   assert.deepStrictEqual(naziviIGrami(tekst), ocekivano, tekst);
   assert.deepStrictEqual(I.proceniLokalno(tekst).nepoznato, nepoznato, tekst);
@@ -160,6 +161,25 @@ for (const f of ['index.html', 'logika.js', 'napredak.js', 'plan.js', 'vezbe.js'
 // ---------- server: loš zahtev odbija pre mreže; mreža je zamenjena, pravi fetch se ne poziva ----------
 const pozivi = [];
 let mreza = () => { throw new Error('test ne sme na pravu mrežu'); };
+// ---------- izbor namirnice, količine, tvoje namirnice i Open Food Facts ----------
+assert.deepStrictEqual(I.trazi('pil').slice(0, 2).map((h) => h.naziv), ['piletina', 'pileći batak']);
+assert.deepStrictEqual(I.trazi('piletine').map((h) => h.naziv), ['piletina'], 'padež');
+assert.deepStrictEqual(I.trazi('p'), [], 'jedno slovo: bez predloga');
+const moja = I.novaMojaNamirnica({ naziv: 'Proteinski puding <b>', kcal: '72', proteini: 10.04, ugljeni: 6, masti: 1.5, por: 200, pak: 200, barkod: '3800205871234' });
+assert.strictEqual(moja.naziv, 'Proteinski puding b');
+assert.ok(I.ispravneMojeNamirnice([moja]));
+assert.strictEqual(I.trazi('prot', [moja])[0], moja, 'tvoje namirnice prve');
+assert.deepStrictEqual(I.mere(moja), [['pak', 'pakovanje', 200], ['por', 'porcija', 200]]);
+assert.deepStrictEqual(I.mere(I.NAMIRNICE.find((h) => h.naziv === 'jaje')), [['kom', 'komad', 55], ['por', 'porcija', 110]]);
+assert.deepStrictEqual(I.naGrame(I.NAMIRNICE.find((h) => h.naziv === 'piletina'), 150), { kcal: 248, proteini: 46.5, ugljeni: 0, masti: 5.4 });
+for (const lose of [[{ ...moja, kcal: 2000 }], [{ ...moja, barkod: 'abc' }], [{ ...moja, x: 1 }], [{ ...moja, naziv: '' }], [{ ...moja, por: 0 }], {}]) assert.ok(!I.ispravneMojeNamirnice(lose), JSON.stringify(lose));
+assert.strictEqual(I.novaMojaNamirnica({ naziv: '  ' }), null);
+const off = I.izOFF({ product: { product_name: 'Plazma keks', brands: 'Bambi,Coca-Cola HBC', serving_quantity: 25, product_quantity: '300', nutriments: { 'energy-kcal_100g': 430, proteins_100g: 10.5, carbohydrates_100g: 68, fat_100g: 12 } } }, '8600043000023');
+assert.deepStrictEqual({ ...off, id: 'x' }, { id: 'x', naziv: 'Bambi Plazma keks', kcal: 430, proteini: 10.5, ugljeni: 68, masti: 12, por: 25, pak: 300, barkod: '8600043000023' });
+assert.strictEqual(I.izOFF({ product: { product_name: 'Bambi Plazma', brands: 'Bambi', nutriments: { energy_100g: 1811 } } }, '86').naziv, 'Bambi Plazma', 'marka već u imenu');
+assert.strictEqual(I.izOFF({ status: 0 }, '1'), null);
+assert.strictEqual(I.izOFF({ product: { product_name: 'Voda', nutriments: {} } }, '1'), null, 'bez energije nema procene');
+
 globalThis.fetch = async (url, opcije) => {
   pozivi.push({ url, opcije });
   return mreza(url, opcije);

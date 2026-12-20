@@ -6,7 +6,7 @@ const L = require('./logika.js');
 // skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
 for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
 
-for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -528,8 +528,6 @@ assert.deepStrictEqual(dize[0], { ime: 'trening', razlika: 2 });
 assert.ok(!dize.some((x) => x.ime === 'skrol do 30 min')); // skrol nije upisivan: nema poređenja
 assert.ok(L.ispravnoStanje({ ...ocenjeno, obimi: { '2026-12-01': { ruka: 38.5, struk: 80 } } }));
 for (const lose of [{ ocene: { '2026-12-01': 6 } }, { ocene: { x: 3 } }, { obimi: { '2026-12-01': { ruka: '<b>' } } }, { obimi: { '2026-12-01': 38 } }]) assert.ok(!L.ispravnoStanje({ ...ocenjeno, ...lose }), JSON.stringify(lose));
-// težina stavke: procena iz teksta (čaša vode 1, učenje 3, ostalo 2)
-assert.deepStrictEqual(['Čaša vode', 'Popij suplemente', 'Pospremi krevet', 'Uči 15 minuta', 'Teretana', 'Skiciraj jedan dizajn duksa', 'Napravi plan dana', 'Prošetaj 30 minuta', '10 sklekova'].map(L.tezinaZa), [1, 1, 1, 3, 3, 3, 2, 2, 2]);
 // poeni po težini zapamćenoj uz kvačicu; bez zapisa 1 (stari dani ostaju isti); ceo trening +3 tek od novog bodovanja
 const tez = { ...L.novoStanje('2026-12-14'), habits: [{ id: 'v', text: 'Čaša vode', from: '2026-12-14', tezina: 1 }, { id: 'u', text: 'Uči', from: '2026-12-14', tezina: 3 }],
   training: [{ id: 't1', text: 'Kosi benč 3×5', from: '2026-12-14', day: 4 }, { id: 't2', text: 'Stigao sam u teretanu', from: '2026-12-14', day: 4 }] };

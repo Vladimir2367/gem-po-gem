@@ -147,6 +147,28 @@
   .obroci li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--crta); padding: 2px 0; }
   .obroci .raste { padding: 8px 0; overflow-wrap: anywhere; }
   .obroci small { flex: none; color: var(--tekst2); font-variant-numeric: tabular-nums; }
+  /* ishrana: predlozi dok kucaš, izbor količine (grami ili odokativno), obrok koji se sklapa */
+  #predlozi-hrane:empty { display: none; }
+  #predlozi-hrane .redovi { margin-top: 10px; }
+  .sastav { margin-top: 18px; }
+  .sastav h3 { margin: 0 0 4px; font: 700 .8rem/1 var(--naslovi); text-transform: uppercase; letter-spacing: .1em; color: var(--tekst2); }
+  .sastav .siroko { margin-top: 12px; }
+  .jedinice { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; padding: 0; border: 0; }
+  .jedinice label { position: relative; display: grid; gap: 2px; padding: 8px 13px; border-radius: 12px; background: rgb(0 0 0 / .26); font-weight: 600; line-height: 1.15; cursor: pointer; transition: background .2s, color .2s; }
+  .jedinice input { position: absolute; opacity: 0; pointer-events: none; }
+  .jedinice small { font-weight: 500; font-size: .78rem; color: var(--tekst2); font-variant-numeric: tabular-nums; }
+  .jedinice label:has(input:checked) { background: var(--kreda); color: var(--okolina); }
+  .jedinice label:has(input:checked) small { color: rgb(13 27 51 / .68); }
+  .jedinice label:has(input:focus-visible) { outline: 2px solid var(--kreda); outline-offset: 2px; }
+  .kolicina { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; }
+  .unos .kolicina button { width: 52px; min-width: 0; height: 52px; border-radius: 50%; justify-self: center; }
+  .kolicina input { width: 100%; min-width: 0; padding: 0; text-align: center; background: none; border: 0; color: var(--kreda); font: 800 2.6rem/1.1 var(--naslovi); font-variant-numeric: tabular-nums; }
+  #kol-opis { margin: 2px 0 0; text-align: center; }
+  .kol-zbir { margin: 14px 0 4px; text-align: center; font: 700 1.02rem/1.35 var(--naslovi); font-variant-numeric: tabular-nums; }
+  .deklaracija { display: grid; gap: 8px; margin-top: 10px; }
+  .deklaracija label { display: grid; grid-template-columns: 1fr 96px 74px; align-items: center; gap: 10px; }
+  .deklaracija input { text-align: right; font-variant-numeric: tabular-nums; }
+  .deklaracija small { color: var(--tekst2); }
   ::placeholder { color: var(--tekst2); opacity: 1; }
   textarea { width: 100%; resize: vertical; }
   input[type=date]::-webkit-calendar-picker-indicator, input[type=time]::-webkit-calendar-picker-indicator { opacity: .75; }
@@ -185,8 +207,23 @@
   .broj > span { grid-area: 1 / 1; }
   #tabla .broj { font: 800 4.75rem/.92 var(--naslovi); font-variant-numeric: tabular-nums; padding-top: 3px; margin-top: 4px; }
   #tabla .pro .broj { font-weight: 600; }
-  .staze { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 6px; margin-top: 16px; }
-  .cilj { grid-column: 2; grid-row: 1 / 3; align-self: center; font: 800 .95rem/1 var(--naslovi); }
+  /* trka do 100 kao merna traka: tanka linija sa podeocima na 10 (duži na 50), ti si loptica koja leži na liniji,
+     Stari ja igla ispod nje, a cilj je stub sa sitnim 100 */
+  .staze { position: relative; height: 30px; margin-top: 16px; }
+  .staze::before { content: ""; position: absolute; inset: 13px 0 auto; height: 8px;
+    background: linear-gradient(rgb(244 246 242 / .34) 0 0) 0 0 / 100% 1px no-repeat,
+      linear-gradient(rgb(244 246 242 / .4) 0 0) 50% 0 / 1px 8px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 0% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 10% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 20% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 30% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 40% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 60% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 70% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 80% 0 / 1px 5px no-repeat,
+      linear-gradient(rgb(244 246 242 / .26) 0 0) 90% 0 / 1px 5px no-repeat; }
+  .staze::after { content: ""; position: absolute; right: 0; top: 4px; width: 2px; height: 19px; border-radius: 1px; background: var(--kreda); }
+  .cilj { position: absolute; top: 2px; right: 7px; font: 700 .62rem/1 var(--naslovi); letter-spacing: .06em; opacity: .7; }
   .staza { position: relative; height: 14px; }
   .staza::before, .staza::after { content: ""; position: absolute; left: 0; top: 6px; height: 2px; }
   .staza::before { right: 0; background: rgb(244 246 242 / .3); }
@@ -194,6 +231,11 @@
   .staza i { position: absolute; top: 7px; left: var(--p); width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--loptica); box-shadow: 0 2px 6px rgb(0 0 0 / .3); transition: left .8s var(--izlaz); }
   .staza.pro::after { background: rgb(244 246 242 / .6); }
   .staza.pro i { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--teren); border: 2px solid var(--kreda); box-shadow: none; }
+  .staze .staza { position: absolute; inset: 0; height: auto; }
+  .staze .staza::before, .staze .staza.pro::after { content: none; }
+  .staze .staza.ti::after { top: 12px; border-radius: 1px; }
+  .staze .staza.ti i { top: 2px; width: 10px; height: 10px; margin: 0 0 0 -5px; box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+  .staze .staza.pro i { top: 23px; width: 0; height: 0; margin: 0 0 0 -4px; border: 4px solid transparent; border-top: 0; border-bottom: 6px solid rgb(244 246 242 / .8); border-radius: 0; background: none; }
   .setovi { width: 100%; margin-top: 14px; border-collapse: collapse; table-layout: fixed; font: 600 .85rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
   .setovi th, .setovi td { padding: 5px 0; text-align: center; font-weight: 600; }
   .setovi th:first-child { /* avoid-ai-design-ignore: SD4 (semafor) */ width: 5.4em; text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
@@ -220,6 +262,7 @@
   #dok { view-transition-name: dok; }
   ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
   ::view-transition-group(tabla) { overflow: clip; }
+  [data-skrol] #tabla, [data-skrol] #tabla .rezultat { view-transition-name: none; } /* skrolovana strana: semafor se ne spušta odozgo, samo se pojavi */
   ::view-transition-old(dok) { display: none; }
   ::view-transition-new(dok) { animation: none; }
   ::view-transition-old(root) { animation: vt-gasi .2s ease-out both; }
@@ -751,6 +794,8 @@
   <symbol id="i-levo" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
   <symbol id="i-desno" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-barkod" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M8 8.5v7M10.5 8.5v7M13.5 8.5v7M16 8.5v7"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></symbol>
   <symbol id="i-start" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
@@ -888,12 +933,15 @@ function dopuni(s) {
   if (s.misici) s.misici = bezRamena(s.misici);
   if (!s.bodovanjeOd) { // novo bodovanje (težine 1–3) važi od danas; istorija ostaje kakva je bila
     s.bodovanjeOd = danasKljuc();
-    for (const h of s.habits) if (!h.to && h.tezina === undefined) h.tezina = tezinaZa(h.text);
-    for (const t of s.tasks[danasKljuc()] || []) t.tezina ??= tezinaZa(t.text);
   }
-  if (!s.jutroV) { // jutarnja lista, jednom: plan dana i suplementi
-    s.jutroV = 1;
-    s.habits.push(...JUTRO.map((text) => ({ id: noviId(), text, from: danasKljuc(), jutro: true, tezina: tezinaZa(text) })));
+  if ((s.jutroV || 0) < 2) { // jednom: sve od danas nosi 1 poen, jutro je umivanje, voda i plan dana, a suplemente pita Kraj dana
+    const k = danasKljuc();
+    for (const h of s.habits) if (!h.to) { h.tezina = 1; if (/suplement/i.test(h.text)) delete h.jutro; }
+    for (const [d, lista] of Object.entries(s.tasks)) if (d >= k) for (const t of lista) t.tezina = 1;
+    const ima = (t) => s.habits.some((h) => !h.to && h.text.toLowerCase() === t.toLowerCase());
+    s.habits.push(...JUTRO.filter((t) => !ima(t)).map((text) => ({ id: noviId(), text, from: k, jutro: true, tezina: 1 })));
+    if (!s.habits.some((h) => !h.to && /suplement/i.test(h.text))) s.habits.push({ id: noviId(), text: 'Popij suplemente', from: k, tezina: 1 });
+    s.jutroV = 2;
   }
   if (s.planOd && s.planV !== PLAN_VERZIJA) { // plan.js je izmenjen: nova verzija ulazi u već učitan plan
     const danas = danasKljuc();
@@ -1869,9 +1917,143 @@ function deoIshrane(k) {
     ${cilj ? '' : poziv('pod', 'zupcanik', 'Dnevni cilj', 'postavi profil', '', 'data-v="profil"')}
     ${obroci.length ? `<ul class="obroci">${obroci.map((o) => `<li><span class="raste"><span class="sivo">${o.vreme}</span> ${esc(o.tekst)}</span><small>${o.kcal} kcal · ${broj(o.proteini)} g</small><button class="x" data-akcija="obrisiObrok" data-id="${o.id}" aria-label="Obriši obrok: ${esc(o.tekst)}">${ik('x')}</button></li>`).join('')}</ul>` : ''}
     <form class="red" data-forma="obrok">
-      <input id="novo-obrok" name="tekst" placeholder="Šta si jeo? npr. 2 jaja, hleb, jogurt" aria-label="Šta si jeo" maxlength="300" autocomplete="off" required>
+      <input id="novo-obrok" name="tekst" placeholder="Šta si jeo? npr. piletina, 2 jaja" aria-label="Šta si jeo" maxlength="300" autocomplete="off" required>
+      <button type="button" class="ikona" data-akcija="barkod" aria-label="Slikaj barkod sa pakovanja">${ik('barkod')}</button>
       <button class="glavno ikona" aria-label="Upiši obrok">${ik('plus')}</button>
-    </form></section>`;
+    </form>
+    <input type="file" id="barkod-slika" accept="image/*" capture="environment" hidden>
+    <div id="predlozi-hrane" aria-live="polite"></div>
+    ${sastavHtml()}</section>${mojeNamirniceHtml()}`;
+}
+
+// ---------- namirnica po namirnica: predlozi, količina u gramima ili odokativno, obrok koji se sklapa ----------
+let predloziHrane = []; // poslednji predlozi, dugme nosi samo redni broj
+let izborHrane = null; // { h: namirnica, jed: 'g' ili mera, kol: koliko }
+let sastav = []; // obrok koji se sklapa dok se ne sačuva (samo u memoriji)
+const OBLICI = { g: ['gram', 'grama', 'grama'], kom: ['komad', 'komada', 'komada'], parce: ['parče', 'parčeta', 'parčadi'], casa: ['čaša', 'čaše', 'čaša'],
+  kasika: ['kašika', 'kašike', 'kašika'], saka: ['šaka', 'šake', 'šaka'], tanjir: ['tanjir', 'tanjira', 'tanjira'], pak: ['pakovanje', 'pakovanja', 'pakovanja'], por: ['porcija', 'porcije', 'porcija'] };
+const veliko = (t) => t.charAt(0).toLocaleUpperCase('sr') + t.slice(1); // imena iz tablice su malim slovima
+const oblik = (jed, n) => (Number.isInteger(n) ? mnozina(n, ...OBLICI[jed]) : OBLICI[jed][1]);
+
+function predloziHraneHtml(upit) {
+  predloziHrane = ISHRANA.trazi(upit, S.mojeNamirnice || []);
+  if (upit.trim().length < 2) return '';
+  return `<nav class="redovi">${predloziHrane.map((h, i) => `<button class="veza" data-akcija="namirnica" data-i="${i}">${ik(h.barkod ? 'barkod' : 'tanjir')}<span class="raste">${esc(veliko(h.naziv))}</span><span class="sivo">${h.kcal} kcal/100 g</span>${ik('desno')}</button>`).join('')}
+    <button class="veza" data-akcija="deklaracija" data-naziv="${esc(upit.trim().slice(0, 60))}">${ik('plus')}<span class="raste">Nema je? Upiši sa deklaracije</span>${ik('desno')}</button></nav>`;
+}
+function sastavHtml() {
+  if (!sastav.length) return '';
+  const z = ISHRANA.zbir(sastav);
+  return `<div class="sastav"><h3>U ovom obroku</h3><ul class="obroci">${sastav.map((x, i) => `<li><span class="raste">${esc(x.naziv)} <span class="sivo">${x.g} g</span></span><small>${x.kcal} kcal · ${broj(x.proteini)} g</small><button class="x" data-akcija="izbaciIzSastava" data-i="${i}" aria-label="Izbaci: ${esc(x.naziv)}">${ik('x')}</button></li>`).join('')}</ul>
+    <button class="siroko glavno" data-akcija="sacuvajSastav">Sačuvaj obrok · ${z.kcal} kcal</button></div>`;
+}
+// Namirnice sa deklaracije i iz barkoda: poslednje prve, dodir otvara količinu, „Uredi“ briše.
+function mojeNamirniceHtml() {
+  const moje = S.mojeNamirnice || [];
+  if (!moje.length) return '';
+  const uredi = uredjuje === 'moje';
+  return `<section class="deo">${glavaDela('Moje namirnice', `<small>${moje.length}</small>`, 'moje')}<nav class="redovi">${[...moje].reverse().slice(0, uredi ? 300 : 12).map((h) => (uredi
+    ? `<div class="veza"><span class="raste">${esc(h.naziv)}</span><button class="x" data-akcija="obrisiMojuNamirnicu" data-id="${h.id}" aria-label="Obriši: ${esc(h.naziv)}">${ik('x')}</button></div>`
+    : `<button class="veza" data-akcija="mojaNamirnica" data-id="${h.id}">${ik(h.barkod ? 'barkod' : 'tanjir')}<span class="raste">${esc(h.naziv)}</span><span class="sivo">${h.kcal} kcal/100 g</span>${ik('desno')}</button>`)).join('')}</nav></section>`;
+}
+
+function prozorKolicine(h) {
+  const mere = ISHRANA.mere(h);
+  izborHrane = { h, jed: h.kom ? 'kom' : 'por', kol: 1 };
+  prozor(`<h1>${esc(veliko(h.naziv))}</h1><p class="sivo">Na 100 g: ${h.kcal} kcal · ${broj(h.proteini)} g proteina · ${broj(h.ugljeni)} g UH · ${broj(h.masti)} g masti</p>
+    <form data-forma="kolicina" class="unos">
+      <fieldset class="jedinice"><legend class="vh">Kako meriš</legend>${[['g', 'grami'], ...mere].map(([k, ime, g]) => `<label><input type="radio" name="jed" value="${k}"${k === izborHrane.jed ? ' checked' : ''}><span>${ime}</span>${g ? `<small>${broj(g)} g</small>` : ''}</label>`).join('')}</fieldset>
+      <div class="kolicina"><button type="button" class="ikona" data-akcija="kolicinaKorak" data-smer="-1" aria-label="Manje">${ik('minus')}</button>
+        <input id="kol-broj" inputmode="decimal" aria-label="Količina" aria-describedby="kol-opis" autocomplete="off">
+        <button type="button" class="ikona" data-akcija="kolicinaKorak" data-smer="1" aria-label="Više">${ik('plus')}</button></div>
+      <p id="kol-opis" class="sivo"></p>
+      <p id="kol-zbir" class="kol-zbir" aria-live="polite"></p>
+      <div class="red"><button type="button" data-akcija="zatvori">Otkaži</button><button class="glavno">Dodaj u obrok</button></div>
+    </form>`);
+  osveziKolicinu();
+}
+const gramiIzbora = () => {
+  const { h, jed, kol } = izborHrane;
+  return jed === 'g' ? kol : kol * (ISHRANA.mere(h).find(([k]) => k === jed)?.[2] ?? 100);
+};
+function osveziKolicinu(izPolja = false) {
+  const { h, jed, kol } = izborHrane;
+  const g = Math.round(gramiIzbora());
+  const z = ISHRANA.naGrame(h, g);
+  if (!izPolja) $('kol-broj').value = broj(kol);
+  $('kol-opis').textContent = jed === 'g' ? oblik('g', kol) : `${oblik(jed, kol)} · ${g} g`;
+  $('kol-zbir').textContent = `${z.kcal} kcal · ${broj(z.proteini)} g proteina · ${broj(z.ugljeni)} g UH · ${broj(z.masti)} g masti`;
+}
+function dodajUSastav() {
+  const { h } = izborHrane;
+  const g = Math.round(gramiIzbora());
+  if (!(g > 0)) return;
+  sastav.push({ naziv: veliko(h.naziv), g, ...ISHRANA.naGrame(h, g) });
+  // proizvod iz Open Food Facts se pamti, pa sledeći put radi odmah i bez interneta
+  if (h.id && !(S.mojeNamirnice || []).some((x) => x.id === h.id || (h.barkod && x.barkod === h.barkod))) S.mojeNamirnice = [...(S.mojeNamirnice || []), h].slice(-300);
+  izborHrane = null;
+  $('prozor').close();
+  osvezi();
+  poruka(`${veliko(h.naziv)}, ${g} g. Dodaj još nešto ili sačuvaj obrok.`);
+}
+
+// Barkod: slika se čita na telefonu (barkod.js), a Open Food Facts dobija samo broj.
+async function citajBarkod(fajl) {
+  poruka('Čitam barkod…');
+  let kod = null;
+  try {
+    if (typeof BARKOD === 'undefined') await ucitajSkriptu('barkod.js');
+    const b = await createImageBitmap(fajl);
+    const k = Math.min(1, 1400 / Math.max(b.width, b.height));
+    const [w, h] = [Math.round(b.width * k), Math.round(b.height * k)];
+    const c = document.createElement('canvas');
+    Object.assign(c, { width: w, height: h });
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(b, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    const lum = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < w * h; i++) lum[i] = (d[4 * i] * 299 + d[4 * i + 1] * 587 + d[4 * i + 2] * 114) / 1000;
+    kod = BARKOD.citaj(lum, w, h);
+  } catch { /* slika se nije otvorila: ostaje upis broja */ }
+  if (kod) return nadjiProizvod(kod);
+  prozorBarkoda('Nisam pročitao barkod. Slikaj ga izbliza, ravno i oštro, ili prepiši broj ispod crta.');
+}
+function prozorBarkoda(napomena = 'Broj ispod crta na pakovanju.') {
+  prozor(`<h1>Barkod</h1><p class="sivo">${napomena}</p>
+    <form data-forma="barkod" class="unos"><input name="kod" inputmode="numeric" pattern="[0-9 ]{8,17}" placeholder="npr. 8600043000023" aria-label="Broj sa barkoda" autocomplete="off" required>
+      <div class="red"><button type="button" data-akcija="zatvori">Otkaži</button><button class="glavno">Traži</button></div></form>`);
+}
+async function nadjiProizvod(kod) {
+  if (!/^\d{8,14}$/.test(kod)) return poruka('Barkod ima od 8 do 14 cifara.');
+  const moja = (S.mojeNamirnice || []).find((h) => h.barkod === kod);
+  if (moja) return prozorKolicine(moja);
+  poruka('Tražim proizvod…');
+  let h = null;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${kod}?fields=product_name,brands,nutriments,serving_quantity,product_quantity`, { signal: AbortSignal.timeout(9000) });
+    h = ISHRANA.izOFF(await r.json(), kod);
+  } catch { /* bez interneta: prepisuje se sa deklaracije */ }
+  if (h) return prozorKolicine(h);
+  prozorDeklaracije({ barkod: kod }, `Proizvoda ${kod} nema u bazi. Prepiši vrednosti sa poleđine, a aplikacija ga pamti po barkodu.`);
+}
+function prozorDeklaracije(p = {}, napomena = 'Vrednosti na 100 g, sa poleđine pakovanja. Namirnica se pamti za sledeći put.') {
+  prozor(`<h1>Sa deklaracije</h1><p class="sivo">${napomena}</p>
+    <form data-forma="deklaracija" class="unos">
+      <input name="naziv" value="${esc(p.naziv || '')}" placeholder="Naziv, npr. Proteinski puding" aria-label="Naziv" maxlength="60" autocomplete="off" required>
+      <div class="deklaracija">${[['kcal', 'Energija', 'kcal'], ['proteini', 'Proteini', 'g'], ['ugljeni', 'Ugljeni hidrati', 'g'], ['masti', 'Masti', 'g'], ['pak', 'Pakovanje', 'g, ako piše']]
+        .map(([n, ime, jed]) => `<label><span>${ime}</span><input name="${n}" inputmode="decimal" autocomplete="off"${n === 'pak' ? '' : ' required'}><small>${jed}</small></label>`).join('')}</div>
+      <input type="hidden" name="barkod" value="${esc(p.barkod || '')}">
+      <div class="red"><button type="button" data-akcija="zatvori">Otkaži</button><button class="glavno">Sačuvaj</button></div>
+    </form>`);
+}
+function sacuvajDeklaraciju(f) {
+  const v = (n) => parseFloat(String(f[n].value).replace(',', '.'));
+  if (!Number.isFinite(v('kcal'))) return poruka('Upiši energiju u kcal na 100 g.');
+  const h = ISHRANA.novaMojaNamirnica({ naziv: f.naziv.value, kcal: v('kcal'), proteini: v('proteini'), ugljeni: v('ugljeni'), masti: v('masti'), pak: v('pak'), por: v('pak') || 100, barkod: f.barkod.value });
+  if (!h) return poruka('Upiši naziv.');
+  S.mojeNamirnice = [...(S.mojeNamirnice || []), h].slice(-300);
+  sacuvaj();
+  prozorKolicine(h);
 }
 
 async function upisiObrok(f) {
@@ -1952,13 +2134,14 @@ function prelaz(smer, promena) {
   }
   const h = document.documentElement;
   h.dataset.prelaz = smer;
-  document.startViewTransition(promena).finished.finally(() => { if (h.dataset.prelaz === smer) delete h.dataset.prelaz; });
+  if (scrollY > 2) h.dataset.skrol = '';
+  document.startViewTransition(promena).finished.finally(() => { if (h.dataset.prelaz === smer) { delete h.dataset.prelaz; delete h.dataset.skrol; } });
 }
-// Delovi ekrana ulaze jedan za drugim (mala strana sa koje dolaze), a brojke se odbroje do svoje vrednosti.
-function ulazEkrana(strana = 0) {
+// Delovi ekrana ulaze jedan za drugim, samo malo odozdo (bočno pomeranje je izgledalo kao trzaj), a brojke se odbroje.
+function ulazEkrana() {
   if (mirno) return;
   [...$('prikaz').children].slice(0, 9).forEach((el, i) => el.animate(
-    [{ opacity: 0, transform: `translate(${strana * 18}px, 12px)` }, { opacity: 1, transform: 'none' }],
+    [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }],
     { duration: 560, delay: 40 + i * 45, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' },
   ));
   $('prikaz').querySelectorAll('.brojke b, .bos-cilj').forEach(odbroj);
@@ -2090,7 +2273,7 @@ function deoPodsetnika() {
     sat = `<label class="polje"><span class="sivo">Jutarnje obaveštenje stiže u</span><select id="jutro-sat">${TERMINI.map((t) => `<option${t === (S.jutroSat || '07:00') ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
     dugmad = `<button class="raste" data-akcija="podsetnik" data-v="proba" ${ugaseno}>Pošalji probu</button><button class="raste" data-akcija="podsetnik" data-v="iskljuci" ${ugaseno}>Isključi</button>`;
   } else {
-    opis = 'Ujutru jutarnja lista (plan dana, suplementi, šišanje kad je vreme), uveče Kraj dana: skrol, san i ocena dana.';
+    opis = 'Ujutru jutarnja lista (umivanje, voda, plan dana, šišanje kad je vreme), uveče Kraj dana: skrol, san, suplementi i ocena dana.';
     dugmad = `<button class="raste glavno" data-akcija="podsetnik" data-v="ukljuci" ${ugaseno}>Uključi obaveštenja</button>`;
   }
   return `<section class="deo"><p class="sivo">${opis}</p>${sat}${dugmad ? `<div class="red">${dugmad}</div>` : ''}</section>`;
@@ -3247,8 +3430,10 @@ function krajDana(korak, napomena = '') {
   const glava = (naslov) => `<h1 tabindex="-1" autofocus>${naslov}</h1><p class="sivo">${DANI[danUNedelji(k)]}, ${kratko(k)} · ${korak} od 3</p>${napomena ? `<p><b>${napomena}</b></p>` : ''}`;
   const nazad = `<button type="button" data-akcija="krajNazad" data-korak="${korak - 1}">Nazad</button>`;
   if (korak === 3) {
+    const sup = suplementiDana(k);
     prozor(`${glava('Kakav je bio dan?')}
       <form data-forma="kraj" class="unos">
+        ${sup && !S.done[k]?.[sup.id] ? `<fieldset><legend class="sivo">Da li si popio sve suplemente?</legend><div class="segmenti"><label><input type="radio" name="suplementi" value="da">Jesam</label><label><input type="radio" name="suplementi" value="ne">Nisam</label></div></fieldset>` : ''}
         <fieldset><legend class="sivo">Ocena dana</legend><div class="segmenti ishodi">${OCENE.map((t, i) => `<label><input type="radio" name="ocena" value="${i + 1}"${S.ocene?.[k] === i + 1 ? ' checked' : ''}>${t}</label>`).join('')}</div></fieldset>
         <textarea name="tekst" rows="2" placeholder="Misao dana, ako želiš" aria-label="Misao dana (nije obavezno)" maxlength="5000"></textarea>
         <p class="sivo">Ocena pokazuje šta te diže. Misao ide u Dnevnik.</p>
@@ -3266,9 +3451,19 @@ function krajDana(korak, napomena = '') {
   $('prozor').querySelector('h1').focus();
 }
 
-function zavrsiKraj(tekst, ocena) {
+// Suplementi su obična navika (dan može da je štiklira), a Kraj dana pita za nju ako još nije štiklirana.
+const suplementiDana = (k) => stavkeDana(k).habits.find((h) => /suplement/i.test(h.text));
+function zavrsiKraj(tekst, ocena, suplementi) {
   const k = danKraja;
   if (ocena) (S.ocene ??= {})[k] = ocena;
+  const sup = suplementi === 'da' && suplementiDana(k);
+  if (sup && !S.done[k]?.[sup.id]) {
+    const pre = poeniZaDan(S, k).ti;
+    (S.done[k] ??= {})[sup.id] = sup.text;
+    zapamtiTezinu(sup.id, k);
+    uskladiBonus(k);
+    bodovi(k, poeniZaDan(S, k).ti - pre, 0);
+  }
   const nivoPre = nivoZa(ukupnoXp(S)).i;
   if (tekst) S.notes.push({ id: noviId(), text: tekst, date: k });
   sacuvaj();
@@ -3490,7 +3685,7 @@ const AKCIJE = {
       uredjuje = dodaje = podStrana = null;
       crtaj();
       scrollTo(0, 0);
-      if (smer === 'levo' || smer === 'desno') ulazEkrana(smer === 'desno' ? 1 : -1);
+      if (smer === 'levo' || smer === 'desno') ulazEkrana();
     });
     if (mirno || i0 === i1) return;
     // sočivo se razvuče dok putuje, pa se opusti na novom mestu
@@ -3618,7 +3813,7 @@ const AKCIJE = {
   },
   predlog: (d) => {
     const k = danasKljuc();
-    const stavka = { id: noviId(), text: d.tekst, tezina: tezinaZa(d.tekst) };
+    const stavka = { id: noviId(), text: d.tekst, tezina: 1 };
     if (d.gde === 'habits') S.habits.push({ ...stavka, from: k });
     else (S.tasks[k] ??= []).push({ ...stavka, time: '' });
     if ($('prozor').open) $('prozor').close();
@@ -3626,6 +3821,27 @@ const AKCIJE = {
     poruka(d.gde === 'habits' ? `Dodato umesto skrola: ${d.tekst}` : `U planu dana: ${d.tekst}. Štikliraj kad završiš.`);
   },
   drugiPredlozi: () => { krug += 3; crtaj(); },
+  namirnica: (d) => predloziHrane[+d.i] && prozorKolicine(predloziHrane[+d.i]),
+  mojaNamirnica: (d) => { const h = (S.mojeNamirnice || []).find((x) => x.id === d.id); if (h) prozorKolicine(h); },
+  obrisiMojuNamirnicu: (d) => { S.mojeNamirnice = (S.mojeNamirnice || []).filter((x) => x.id !== d.id); if (!S.mojeNamirnice.length) { delete S.mojeNamirnice; uredjuje = null; } osvezi(); },
+  kolicinaKorak: (d) => {
+    const g = izborHrane.jed === 'g';
+    const korak = g ? (izborHrane.kol < 50 ? 5 : 10) : 0.5;
+    izborHrane.kol = Math.max(korak, Math.round((izborHrane.kol + d.smer * korak) / korak) * korak);
+    osveziKolicinu();
+  },
+  izbaciIzSastava: (d) => { sastav.splice(+d.i, 1); crtaj(); },
+  sacuvajSastav: () => {
+    if (!sastav.length) return;
+    const z = ISHRANA.zbir(sastav);
+    ((S.obroci ??= {})[izabran] ??= []).push(ISHRANA.noviObrok(sastav.map((x) => `${x.naziv} ${x.g} g`).join(', ').slice(0, 300), z, 'rucno'));
+    sastav = [];
+    osvezi();
+    poruka(`Obrok upisan: ${z.kcal} kcal i ${broj(z.proteini)} g proteina.`);
+  },
+  barkod: () => $('barkod-slika').click(),
+  barkodRucno: () => prozorBarkoda(),
+  deklaracija: (d) => prozorDeklaracije({ naziv: d.naziv }),
   krajDana: () => { danKraja = izabran; krajDana(1); },
   krajDalje: (d) => {
     const k = danKraja;
@@ -3855,6 +4071,17 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.id === 'barkod-slika') {
+    const fajl = el.files?.[0];
+    el.value = '';
+    if (fajl) citajBarkod(fajl);
+    return;
+  }
+  if (el.name === 'jed' && izborHrane) {
+    const g = Math.round(gramiIzbora());
+    Object.assign(izborHrane, { jed: el.value, kol: el.value === 'g' ? g : 1 });
+    return osveziKolicinu();
+  }
   if (el.type === 'checkbox' && el.dataset.id) { // samo stavke; izbor mišića nije kvačica
     const nivoPre = nivoZa(ukupnoXp(S)).i;
     const pre = poeniZaDan(S, izabran).ti;
@@ -4015,6 +4242,12 @@ $('prikaz').addEventListener('touchend', () => {
 $('teretana').addEventListener('close', () => { budanTrening?.release().catch(() => {}); budanTrening = null; osvezi(); });
 document.addEventListener('change', (e) => { if (e.target.name === 'osecaj' && e.target.form?.dataset.forma === 'log') e.target.form.dataset.rucno = '1'; });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'novo-obrok') { $('predlozi-hrane').innerHTML = predloziHraneHtml(e.target.value); return; }
+  if (e.target.id === 'kol-broj' && izborHrane) {
+    const v = parseFloat(e.target.value.replace(',', '.'));
+    if (v > 0 && v < 5000) { izborHrane.kol = v; osveziKolicinu(true); }
+    return;
+  }
   const f = e.target.form;
   if (e.target.name !== 'pon' || f?.dataset.forma !== 'log' || f.dataset.rucno) return;
   const pon = [...f.querySelectorAll('[name=pon]')].map((i) => +i.value).filter((n) => n > 0);
@@ -4031,6 +4264,9 @@ document.addEventListener('submit', (e) => {
   if (vrsta === 'misici') return sacuvajMisice(e.target);
   if (vrsta === 'lozinka') return posaljiLozinku(e.target);
   if (vrsta === 'obrok') return upisiObrok(e.target);
+  if (vrsta === 'kolicina') return dodajUSastav();
+  if (vrsta === 'barkod') return nadjiProizvod(e.target.kod.value.replace(/\D/g, ''));
+  if (vrsta === 'deklaracija') return sacuvajDeklaraciju(e.target);
   if (vrsta === 'profil') {
     const f = e.target;
     const p = { pol: f.pol.value, godine: +f.godine.value, visina: +f.visina.value, aktivnost: +f.aktivnost.value, cilj: f.cilj.value };
@@ -4039,7 +4275,7 @@ document.addEventListener('submit', (e) => {
     osvezi();
     return poruka(ciljIshrane() ? `Dnevni cilj: ${ciljIshrane().kcal} kcal i ${ciljIshrane().proteini} g proteina.` : 'Profil je sačuvan. Za cilj treba još težina.');
   }
-  if (vrsta === 'kraj') return zavrsiKraj(e.target.tekst.value.trim(), +e.target.ocena.value);
+  if (vrsta === 'kraj') return zavrsiKraj(e.target.tekst.value.trim(), +e.target.ocena.value, e.target.suplementi?.value);
   if (vrsta === 'obimi') return sacuvajObime(e.target);
   if (vrsta === 'san') {
     const san = { cilj: +e.target.cilj.value, ustajanje: e.target.ustajanje.value };
@@ -4068,7 +4304,7 @@ document.addEventListener('submit', (e) => {
     return poruka(a ? `${tekst} je na listi. Dodirni vreme da ga upišeš.` : 'Već imaš dve svoje aktivnosti.');
   }
   const stavka = { id: noviId(), text: tekst };
-  const tezina = tezinaZa(tekst);
+  const tezina = 1;
   if (vrsta === 'habits' || vrsta === 'jutro') S.habits.push({ ...stavka, from: danasKljuc(), tezina, ...(vrsta === 'jutro' && { jutro: true }) });
   if (vrsta === 'training') S.training.push({ ...stavka, from: danasKljuc() < izabran ? danasKljuc() : izabran, day: danUNedelji(izabran) });
   if (vrsta === 'tasks') (S.tasks[izabran] ??= []).push({ ...stavka, time: e.target.vreme.value, tezina });

@@ -62,13 +62,13 @@ mleko; mlek*, kravlj* mlek*; 57 3.2 4.7 2.8; 250
 kiselo mleko; kisel* mlek*; 58 3.2 4.3 2.8; 200
 biljno mleko; biljn* mlek*, ovsen* mlek*, sojin* mlek*, bademov* mlek*, kokosov* mlek*; 45 1.5 6.5 1.5; 250
 jogurt; jogurt*, kefir*; 60 3.3 4.5 3; 250
-grčki jogurt; grck* jogurt*, skyr*; 97 9 4 5; 150
+grčki jogurt; grck* jogurt*, skyr*; 97 9 4 5; 150 kasika20
 beli sir; sir*, bel* sir*, kravlj* sir*, fet*, fet* sir*; 264 14 4 21; 60 parce50
-mladi sir; mlad* sir*, svez* sir*, posn* sir*, krem sir*, cottage*, cottage sir*; 98 11 3.4 4.3; 100
+mladi sir; mlad* sir*, svez* sir*, posn* sir*, krem sir*, cottage*, cottage sir*; 98 11 3.4 4.3; 100 kasika20
 kačkavalj; kackavalj*, gaud*, trapist*, edamer*, ementaler*, zut* sir*, tvrd* sir*; 356 25 2 27; 40 parce20
 kajmak; kajmak*; 390 4.5 2.5 40; 30
-pavlaka; pavlak*, kisel* pavlak*, mileram*; 198 2.4 4.6 19; 30
-puter; puter*, maslac*; 717 0.9 0.1 81; 10
+pavlaka; pavlak*, kisel* pavlak*, mileram*; 198 2.4 4.6 19; 30 kasika15
+puter; puter*, maslac*; 717 0.9 0.1 81; 10 kasika10
 hleb; hleb*; 266 7.6 51 3.3; 80 kom40 parce40
 integralni hleb; integraln* hleb*, crn* hleb*, raz* hleb*, integraln* tost*; 252 12.5 43 3.5; 80 kom40 parce40
 tost; tost*; 266 7.6 51 3.3; 50 kom25 parce25
@@ -86,17 +86,17 @@ palačinke; palacink*; 227 6.4 28 9.7; 150 kom60
 sendvič; sendvic*, sendvic* sa #, sendvic* s #; 250 12 27 10; 200 kom200
 hamburger; hamburger*, burger*, cizburger*; 250 13 24 12; 220 kom220
 giros; giros*, gyros*, doner*, kebab*, kebap*; 220 11 20 11; 350 kom350
-pirinač; pirinac, pirinc*, basmati*; 130 2.7 28 0.3; 200
+pirinač; pirinac, pirinc*, basmati*; 130 2.7 28 0.3; 200 casa180
 rižoto; rizot*; 140 4 20 5; 300
-testenina; testenin*, spaget*, makaron*, pene, fusil*, rezanc*, njok*; 158 5.8 31 0.9; 250
+testenina; testenin*, spaget*, makaron*, pene, fusil*, rezanc*, njok*; 158 5.8 31 0.9; 250 casa140
 špagete bolonjeze; spaget* bolonjez*, bolonjez*, makaron* sa mleven* mes*, testenin* sa mleven* mes*, makaron* sa mes*; 150 8 18 5; 350
 lazanje; lazanj*; 150 9 14 6; 300
-ovsene pahuljice; ovsen* pahuljic*, ovsen* kas*, ovsen*, zob*; 380 13 68 6.5; 50
-musli; musli*, granol*, zitaric*, pahuljic*, kornfleks*, kukuruzn* pahuljic*; 370 9 70 6; 50
+ovsene pahuljice; ovsen* pahuljic*, ovsen* kas*, ovsen*, zob*; 380 13 68 6.5; 50 kasika8 casa90
+musli; musli*, granol*, zitaric*, pahuljic*, kornfleks*, kukuruzn* pahuljic*; 370 9 70 6; 50 casa45
 kukuruz; kukuruz*; 96 3.4 21 1.5; 150
-kokice; kokic*; 500 9 57 28; 50
+kokice; kokic*; 500 9 57 28; 50 saka10
 krekeri; kreker*, stapic*, slan* stapic*, grisin*, perecic*; 410 10 75 8; 50
-čips; cips*; 536 7 53 35; 50
+čips; cips*; 536 7 53 35; 50 saka15
 piletina; piletin*, pilec* prs*, pilec* fil*, pilec* file*, pilec* mes*, bel* mes*; 165 31 0 3.6; 150 kom150
 pileći batak; batak*, batac*, karabatak*, zabatak*, pilec* batak*, pilec* batac*, krilc*, pilec* krilc*; 229 23 0 15; 200 kom100
 pohovana piletina; pohovan*, pohovan* piletin*, snicl*, beck* snicl*, karadjordjev* snicl*, pilec* snicl*, nagets*; 260 25 9 13; 200 kom150
@@ -125,7 +125,7 @@ pasulj; pasulj*, grah*; 110 6.5 13 3.5; 350
 prebranac; prebranac, prebranc*; 160 7 17 7; 250
 sočivo; sociv*; 110 7 15 2.5; 350
 leblebije; leblebij*, slanutak, slanutk*; 164 8.9 27 2.6; 150
-humus; humus*; 166 7.9 14.3 9.6; 50
+humus; humus*; 166 7.9 14.3 9.6; 50 kasika15
 grašak; grasak, grask*; 90 5 12 3; 300
 boranija; boranij*, mahun*; 60 2.5 7 2.5; 300
 supa; sup*, corb*, potaz*, krem sup*; 50 3 5 2; 300
@@ -145,7 +145,7 @@ brokoli; brokol*, karfiol*, kelj*, prokelj*; 35 2.4 7.2 0.4; 150
 spanać; spanac*, blitv*; 23 3 3.8 0.3; 200
 pečurke; pecurk*, sampinjon*, gljiv*; 28 2.2 5.3 0.5; 150
 povrće; povrc*, tikvic*, patlidzan*, grilovan* povrc*, mesan* povrc*, djuvec*; 50 1.5 7 2; 200
-ajvar; ajvar*, pindjur*, ljutenic*; 110 1.5 9 7.5; 50
+ajvar; ajvar*, pindjur*, ljutenic*; 110 1.5 9 7.5; 50 kasika20
 masline; maslin*; 145 1 3.8 15; 30 kom4
 avokado; avokad*; 160 2 8.5 15; 100 kom150
 luk; luk*, crn* luk*, mlad* luk*, bel* luk*, praziluk*; 40 1.1 9.3 0.1; 50
@@ -164,31 +164,31 @@ lubenica; lubenic*; 30 0.6 7.6 0.2; 300 kom300 parce300
 dinja; dinj*; 34 0.8 8.2 0.2; 250 kom250 parce250
 kivi; kivi; 61 1.1 15 0.5; 75 kom75
 ananas; ananas*; 50 0.5 13 0.1; 150
-suvo voće; suv* sljiv*, suv* grozdj*, suv* voc*, suv* smokv*, suv* kajsij*, suv* brusnic*, urm*, grozdjic*; 280 2.5 70 0.5; 40
+suvo voće; suv* sljiv*, suv* grozdj*, suv* voc*, suv* smokv*, suv* kajsij*, suv* brusnic*, urm*, grozdjic*; 280 2.5 70 0.5; 40 saka40
 voće; voc*, vocn* salat*, smokv*; 55 0.7 13 0.2; 150
-orasi; orah*, oras*; 654 15 14 65; 30 kom5
-bademi; badem*; 579 21 22 50; 30 kom1.2
-lešnici; lesnik*, lesnic*; 628 15 17 61; 30
-kikiriki; kikiriki*, kikirikij*; 585 24 21 50; 30
-kikiriki puter; kikiriki puter*, kikiriki maslac*, puter* od kikirikij*; 588 25 20 50; 20
-semenke; semenk*, suncokret*, bundev* semenk*, susam*; 582 19 24 50; 30
-indijski orah; indijsk* orah*, indijsk* oras*, indijsk*; 553 18 30 44; 30
-orašasti plodovi; orasast* plod*, orasast*, studentsk* hran*; 594 17 25 51.5; 30
+orasi; orah*, oras*; 654 15 14 65; 30 kom5 saka30
+bademi; badem*; 579 21 22 50; 30 kom1.2 saka30
+lešnici; lesnik*, lesnic*; 628 15 17 61; 30 saka30
+kikiriki; kikiriki*, kikirikij*; 585 24 21 50; 30 saka30
+kikiriki puter; kikiriki puter*, kikiriki maslac*, puter* od kikirikij*; 588 25 20 50; 20 kasika16
+semenke; semenk*, suncokret*, bundev* semenk*, susam*; 582 19 24 50; 30 saka30 kasika10
+indijski orah; indijsk* orah*, indijsk* oras*, indijsk*; 553 18 30 44; 30 saka30
+orašasti plodovi; orasast* plod*, orasast*, studentsk* hran*; 594 17 25 51.5; 30 saka30
 čokolada; cokolad*, cokoladic*; 535 7.7 59 30; 50 kom100
-čokoladni namaz; cokoladn* namaz*, nutel*, eurokrem*; 541 5.4 58 31; 20
+čokoladni namaz; cokoladn* namaz*, nutel*, eurokrem*; 541 5.4 58 31; 20 kasika15
 keks; keks*, biskvit*, plazm*, napolitank*, vafl*; 450 7 70 15; 50 kom10
 kolač; kolac*, kolacic*, tort*, krempit*, baklav*, tulumb*, kuglof*, mafin*, brauni*, cizkejk*; 380 5 50 18; 100 kom100 parce100
 sladoled; sladoled*; 207 3.5 24 11; 100 kom50
-med; med, meda, medu, medom; 304 0.3 82 0; 20
-džem; dzem*, marmelad*, pekmez*; 278 0.4 69 0.1; 20
-šećer; secer*; 387 0 100 0; 5 kom4
+med; med, meda, medu, medom; 304 0.3 82 0; 20 kasika20
+džem; dzem*, marmelad*, pekmez*; 278 0.4 69 0.1; 20 kasika20
+šećer; secer*; 387 0 100 0; 5 kom4 kasika12
 slatkiši; slatkis*, bombon*, lizalic*, karamel*; 400 3 80 8; 50 kom5
 proteinska čokoladica; protein* bar*, protein* plocic*, protein* cokoladic*, proteinsk* bar*, proteinsk* plocic*, proteinsk* cokoladic*; 360 33 35 12; 60 kom60
 protein; protein*, proteinsk*, protein* sejk*, proteinsk* sejk*, proteinsk* napitak, sejk*, whey, surutk*; 400 78 8 6; 30 kom30
 kreatin; kreatin*; 0 0 0 0; 5
-majonez; majonez*, tartar*; 680 1 0.6 75; 15
-kečap; kecap*; 101 1 27 0.1; 15
-ulje; ulj*, maslinov* ulj*, suncokretov* ulj*; 884 0 0 100; 10
+majonez; majonez*, tartar*; 680 1 0.6 75; 15 kasika15
+kečap; kecap*; 101 1 27 0.1; 15 kasika15
+ulje; ulj*, maslinov* ulj*, suncokretov* ulj*; 884 0 0 100; 10 kasika10
 voda; vod*, mineraln* vod*, kisel* vod*; 0 0 0 0; 250
 kafa; kaf*, espres*, espresso, turs* kaf*, domac* kaf*, crn* kaf*; 2 0.1 0 0; 100
 kafa s mlekom; kaf* sa mlek*, kaf* s mlek*, kapucin*, late, latte, nes, nes kaf*, neskaf*, nescafe, makijat*, bel* kaf*; 30 1.6 2.5 1.5; 200
@@ -197,7 +197,77 @@ sok; sok*, sok* od ?, cedjen* sok*, cedjen* sok* od ?, gaziran* sok*, koka kol*,
 pivo; piv*; 43 0.5 3.6 0; 500 kom500 casa500
 vino; vin*, spricer*; 83 0.1 2.6 0; 150 kom150 casa150
 rakija; rakij*, viski*, votk*, vinjak*, dzin*, konjak*, tekil*, liker*; 231 0 0 0; 50 kom50 casa50
-topla čokolada; topl* cokolad*, kakao*; 77 3.5 11 2.3; 250`;
+topla čokolada; topl* cokolad*, kakao*; 77 3.5 11 2.3; 250
+mocarela; mocarel*, mozarel*; 280 28 3 17; 125 kom125
+parmezan; parmezan*; 431 38 4 29; 10 kasika5
+sirni namaz; sirn* namaz*, topljen* sir*, sir* za mazanj*; 240 9 6 20; 20 kasika15
+čokoladno mleko; cokoladn* mlek*, kakao mlek*; 83 3.2 12 2.5; 250 casa250
+ajran; ajran*; 36 1.7 2.5 2; 250 casa250
+belance; belanc*, belanac; 52 11 0.7 0.2; 100 kom33
+žumance; zumanc*; 322 16 3.6 27; 17 kom17
+puding; puding*; 120 3 20 3; 150 kom150
+proteinski puding; protein* puding*, proteinsk* puding*; 75 10 6 1.5; 200 kom200
+sutlijaš; sutlijas*; 130 3.5 21 3.5; 200 kom200
+piroška; pirosk*; 300 8 30 16; 120 kom120
+prženice; przenic*, pohovan* hleb*; 280 8 30 14; 100 kom50
+popara; popara, popare, poparu, poparom; 200 6 30 6; 250
+kinoa; kinoa, kinoj*, kvinoj*; 120 4.4 21 1.9; 150 casa185
+bulgur; bulgur*; 83 3.1 19 0.2; 150 casa180
+heljda; heljd*; 92 3.4 20 0.6; 150 casa170
+kus-kus; kuskus*, kus kus*; 112 3.8 23 0.2; 150 casa160
+griz; griz*; 85 3.5 13 2.3; 250
+pirinčane galete; galet*, pirincan* galet*, pirincan* kreker*, kukuruzn* galet*; 387 8 82 2.8; 18 kom9
+džigerica; dzigeric*, jetr*, jetric*; 165 26 4 4.5; 150
+vešalica; vesalic*; 250 25 0 16; 250 kom250
+roštilj; rostilj*, mesan* mes*; 270 22 2 19; 300
+ćufte; cufte, cuft*, cufti*; 220 15 8 14; 200 kom50
+mućkalica; muckalic*; 150 13 4 9; 300 tanjir350
+pilav; pilav*, mes* sa pirinc*; 160 8 20 5; 300 tanjir350
+podvarak; podvar*; 90 4 6 6; 300 tanjir350
+sataraš; sataras*; 80 2 7 5; 250
+svadbarski kupus; svadbarsk* kupus*, kupus* sa mes*; 120 8 4 8; 350 tanjir350
+čvarci; cvarc*; 544 26 0 49; 50 saka30
+pašteta; pastet*; 300 12 3 27; 50 kom50 kasika15
+hot dog; hot dog*, hotdog*; 290 10 24 17; 150 kom150
+škampi; skamp*, gambor*, kozic*, plod* mor*; 99 24 0.2 0.3; 150
+lignje; lignj*; 92 15.6 3 1.4; 150
+riblji štapići; riblj* stapic*; 250 13 22 12; 100 kom25
+tofu; tofu*; 76 8 1.9 4.8; 150
+cvekla; cvekl*; 43 1.6 10 0.2; 100
+rotkvice; rotkv*, rotkvic*; 16 0.7 3.4 0.1; 50
+rukola; rukol*; 25 2.6 3.7 0.7; 50 saka20
+turšija; tursij*; 25 1 5 0.2; 100
+paradajz sos; paradajz sos*, sos* od paradajz*, pelat*, pasat*; 30 1.3 6 0.3; 100 kasika15
+pesto; pesto; 450 5 6 45; 20 kasika15
+limun; limun*; 29 1.1 9 0.3; 30 kom60
+grejpfrut; grejpfrut*; 42 0.8 11 0.1; 250 kom250
+mango; mang*; 60 0.8 15 0.4; 150 kom200
+nar; nar*; 83 1.7 19 1.2; 150 kom200
+kokos; kokos, kokosa, kokosom, rendan* kokos*; 354 3.3 15 33; 20 kasika6
+čia semenke; cia, chia, cia semenk*, chia semenk*; 486 17 42 31; 15 kasika12
+laneno seme; lanen* sem*, lanen* semenk*; 534 18 29 42; 10 kasika10
+pistaći; pistac*; 562 20 28 45; 30 saka30
+bademov puter; bademov* puter*, bademov* maslac*; 614 21 19 56; 20 kasika16
+tahini; tahini*; 595 17 21 54; 15 kasika15
+smoki; smoki*, flips*; 520 12 54 28; 50 kom50 saka15
+halva; halv*; 469 12 60 22; 50
+musli pločica; musli plocic*, zitn* plocic*, energetsk* plocic*, ovsen* plocic*; 400 6 65 13; 30 kom30
+vanilice; vanilic*; 480 5 60 24; 30 kom10
+šampita; sampit*; 290 3 50 9; 100 kom100
+žito; zito, zita, zitu, zitom; 300 6 40 13; 150 kasika20
+šlag; slag, slaga, slagom; 257 3.2 12.5 22; 30 kasika10
+senf; senf*; 66 4 6 3; 10 kasika10
+preliv; preliv*, dresing*, sos* za salat*; 300 1 10 28; 30 kasika15
+mast; mast, svinjsk* mast*; 902 0 0 100; 10 kasika12
+smuti; smuti*, smoothie*; 60 1 13 0.5; 300 casa300
+boza; boza, boze, bozu, bozom; 90 0.5 20 0.5; 250 casa250
+izotonik; izotonik*, sportsk* pic*; 26 0 6 0; 500 kom500
+gejner; gejner*, gainer*; 380 15 75 2; 100 kasika30
+suši; susi, sushi; 150 6 28 1.5; 200 kom25
+falafel; falafel*; 333 13 32 18; 100 kom17
+pohovani kačkavalj; pohovan* kackavalj*, pohovan* sir*; 330 15 20 22; 150
+wrap; wrap*, rap, rapa, rapom, tortilj* sa #, tortilj* s #; 220 10 25 9; 250 kom250
+kineska hrana; kinesk* hran*, nudl*, wok*; 150 6 20 5; 350`;
   const NAMIRNICE = TABELA.trim().split('\n').map((red) => {
     const [naziv, uzorci, vrednosti, porcija] = red.split(';').map((x) => x.trim());
     const [kcal, proteini, ugljeni, masti] = vrednosti.split(' ').map(Number);
@@ -219,9 +289,9 @@ topla čokolada; topl* cokolad*, kakao*; 77 3.5 11 2.3; 250`;
     ['konzerv*', (h) => h.kom ?? 150],
     ['cas* solj*', (h) => h.casa ?? 250],
     ['casic* soljic*', (h) => h.casa ?? 100],
-    ['tanjir*', () => 350], ['cinij*', () => 300], ['kasik*', () => 15], ['kasicic*', () => 5],
+    ['tanjir*', (h) => h.tanjir ?? 350], ['cinij*', () => 300], ['kasik*', (h) => h.kasika ?? 15], ['kasicic*', () => 5],
     ['flas* krigl*', () => 500], ['flasic*', () => 250], ['limenk*', () => 330], ['kesic*', () => 50],
-    ['sak*', () => 30], ['kugl* kuglic*', () => 50], ['meric* scoop', () => 30], ['kock* kockic*', () => 5],
+    ['sak*', (h) => h.saka ?? 30], ['kugl* kuglic*', () => 50], ['meric* scoop', () => 30], ['kock* kockic*', () => 5],
   ].map(([s, v]) => [reci(s), v]);
   const VELICINE = [['malo', 0.5], ['mal*', 0.7], ['sredn*', 1], ['vec*', 1.3], ['velik*', 1.5], ['pun*', 1.5], ['dupl*', 2]].map(([s, v]) => [reci(s), v]);
   const BROJ_RECI = new Map(Object.entries({
@@ -369,7 +439,61 @@ topla čokolada; topl* cokolad*, kakao*; 77 3.5 11 2.3; 250`;
     typeof o.tekst === 'string' && o.tekst.length <= 300 && !/[<>]/.test(o.tekst) &&
     MAKRO.every((k) => Number.isFinite(o[k]) && o[k] >= 0 && o[k] <= NAJVISE_OBROK[k]) && IZVORI.includes(o.izvor)));
 
-  return { ciljevi, CILJEVI_ISHRANE, ispravanProfil, proceniLokalno, NAMIRNICE, zbir, prstenovi, ocistiProcenu, noviObrok, ispravniObroci, NAJVISE_OBROK };
+  // ---------- izbor namirnice i količine ----------
+  // Mere za izbor količine: [ključ, ime, grami]; porcija uvek, ostale kad ih namirnica ima.
+  const JEDINICE = [['kom', 'komad'], ['parce', 'parče'], ['casa', 'čaša'], ['kasika', 'kašika'], ['saka', 'šaka'], ['tanjir', 'tanjir'], ['pak', 'pakovanje'], ['por', 'porcija']];
+  const mere = (h) => JEDINICE.filter(([k]) => h?.[k] > 0).map(([k, ime]) => [k, ime, h[k]]);
+  const naGrame = (h, g) => makroi(Object.fromEntries(MAKRO.map((k) => [k, ((h?.[k] || 0) * g) / 100])));
+  // Predlozi dok kucaš: tvoje namirnice pa tablica; prvo ime koje počinje upitom, pa reč u imenu, pa padež ("piletine").
+  const trazi = (upit, moje = []) => {
+    const q = bezKvacica(String(upit ?? '')).trim();
+    if (q.length < 2) return [];
+    const tok = q.split(/\s+/);
+    const ocena = (h) => {
+      const ime = bezKvacica(h.naziv);
+      if (ime.startsWith(q)) return 3;
+      if (ime.split(/[\s-]+/).some((r) => r.startsWith(q))) return 2;
+      return h.reci?.some((u) => u.length <= tok.length && u.every((r, j) => r.test(tok[j]))) ? 1 : 0;
+    };
+    return [...(Array.isArray(moje) ? moje : []), ...NAMIRNICE].map((h) => [ocena(h), h]).filter(([o]) => o)
+      .sort((a, b) => b[0] - a[0]).slice(0, 6).map(([, h]) => h);
+  };
+  // Tvoja namirnica (sa deklaracije ili iz Open Food Facts): vrednosti na 100 g, porcija, pakovanje i barkod kad postoje.
+  const NAJVISE_100 = { kcal: 900, proteini: 100, ugljeni: 100, masti: 100 };
+  const novaMojaNamirnica = (p, sada = new Date()) => {
+    const naziv = ocistiTekst(p?.naziv).slice(0, 60);
+    if (!naziv) return null;
+    const h = {
+      id: `n-${sada.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`, naziv,
+      ...Object.fromEntries(MAKRO.map((k) => [k, (k === 'kcal' ? Math.round : naDecimalu)(uOpsegu(Number(p[k]), NAJVISE_100[k]))])),
+      por: Math.round(uOpsegu(Number(p.por), 2000)) || 100,
+    };
+    const pak = Math.round(uOpsegu(Number(p.pak), 5000));
+    if (pak > 0) h.pak = pak;
+    if (/^\d{8,14}$/.test(String(p.barkod ?? ''))) h.barkod = String(p.barkod);
+    return h;
+  };
+  const ispravneMojeNamirnice = (x) => Array.isArray(x) && x.length <= 300 && x.every((h) => jeObjekat(h) &&
+    Object.keys(h).sort().join() === ['id', 'naziv', ...MAKRO, 'por', ...['pak', 'barkod'].filter((k) => k in h)].sort().join() &&
+    typeof h.id === 'string' && /^n-[a-z0-9]{1,30}$/.test(h.id) && typeof h.naziv === 'string' && h.naziv.length >= 1 && h.naziv.length <= 60 && !/[<>]/.test(h.naziv) &&
+    MAKRO.every((k) => Number.isFinite(h[k]) && h[k] >= 0 && h[k] <= NAJVISE_100[k]) && Number.isFinite(h.por) && h.por > 0 && h.por <= 2000 &&
+    (h.pak === undefined || (Number.isFinite(h.pak) && h.pak > 0 && h.pak <= 5000)) && (h.barkod === undefined || (typeof h.barkod === 'string' && /^\d{8,14}$/.test(h.barkod))));
+  // Odgovor Open Food Facts-a (api/v2/product) → tvoja namirnica; null kad nema proizvoda ili energije na 100 g.
+  const izOFF = (o, barkod) => {
+    const p = o?.product;
+    const n = p?.nutriments || {};
+    const kcal = Number(n['energy-kcal_100g'] ?? (n.energy_100g === undefined ? NaN : n.energy_100g / 4.184));
+    if (!jeObjekat(p) || !Number.isFinite(kcal)) return null;
+    const ime = ocistiTekst(p.product_name);
+    const marka = ocistiTekst(String(p.brands ?? '').split(',')[0]);
+    return novaMojaNamirnica({
+      naziv: (marka && !bezKvacica(ime).includes(bezKvacica(marka)) ? `${marka} ${ime}` : ime) || `Proizvod ${barkod}`,
+      kcal, proteini: n.proteins_100g, ugljeni: n.carbohydrates_100g, masti: n.fat_100g,
+      por: Number(p.serving_quantity) || Number(p.product_quantity) || 100, pak: Number(p.product_quantity), barkod,
+    });
+  };
+
+  return { mere, naGrame, trazi, novaMojaNamirnica, ispravneMojeNamirnice, izOFF, ciljevi, CILJEVI_ISHRANE, ispravanProfil, proceniLokalno, NAMIRNICE, zbir, prstenovi, ocistiProcenu, noviObrok, ispravniObroci, NAJVISE_OBROK };
 })();
 
 if (typeof module !== 'undefined') module.exports = ISHRANA;

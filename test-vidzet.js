@@ -23,7 +23,11 @@ function okruzenje(porodica, parametar, podaci, status = 200) {
     Color: function Color(hex, a) { this.hex = hex; this.a = a; },
     Font: Object.assign(function Font(ime, n) { this.ime = ime; this.n = n; }, { semiboldSystemFont: () => ({}), mediumSystemFont: () => ({}), systemFont: () => ({}) }),
     Size: function Size() {}, Rect: function Rect() {},
-    DrawContext: function DrawContext() { Object.assign(this, { setFillColor() {}, fillRect() {}, fillEllipse() {}, getImage: () => ({}) }); },
+    Point: function Point() {}, Path: function Path() { Object.assign(this, { move() {}, addLine() {}, closeSubpath() {}, addRoundedRect() {} }); },
+    DrawContext: function DrawContext() {
+      Object.assign(this, { setFillColor() {}, setStrokeColor() {}, setLineWidth() {}, fillRect() {}, fillEllipse() {}, strokeEllipse() {}, addPath() {}, fillPath() {}, strokePath() {},
+        setFont() {}, setTextColor() {}, setTextAlignedLeft() {}, setTextAlignedRight() {}, setTextAlignedCenter() {}, drawTextInRect: (t) => { ispisano.push(t); }, getImage: () => ({}) });
+    },
     ListWidget: function ListWidget() { Object.assign(this, cvor(), { presentMedium: async () => {} }); },
     Request: function Request(url) { this.url = url; this.loadJSON = async () => { assert.deepStrictEqual(JSON.parse(this.body), { akcija: 'citaj', id: 'a'.repeat(32) }); this.response = { statusCode: status }; return podaci; }; },
     Script: { setWidget: (w) => { postavljen = w; }, complete() {} },
@@ -47,10 +51,14 @@ function okruzenje(porodica, parametar, podaci, status = 200) {
   // stari podaci (juče): ne piše „3 ostalo“ kao da je danas
   const staro = okruzenje('medium', '', { ...PUN, dan: '2000-01-01' });
   await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'x')`, staro.sb);
-  assert.ok(staro.ispisano.includes('otvori Gem po gem') && !staro.ispisano.some((t) => /ostalo/.test(t)));
+  assert.ok(staro.ispisano.includes('Otvori Gem po gem') && !staro.ispisano.some((t) => /ostalo/i.test(t)), staro.ispisano.join(' | '));
   const sad = okruzenje('accessoryRectangular', '', PUN);
   await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'x')`, sad.sb);
-  assert.deepStrictEqual(sad.ispisano.slice(0, 3), ['TI 12 : 140 STARI JA', '3 ostalo', 'Popij suplemente']);
+  assert.deepStrictEqual(sad.ispisano, ['TI 12 : 140 STARI JA', 'još 3 · Popij suplemente']);
+  // srednji: rezultat, krug dana i sledeće su nacrtani
+  const sred = okruzenje('medium', '', PUN);
+  await vm.runInNewContext(`(${gemVidzet})('${'a'.repeat(32)}', 'x')`, sred.sb);
+  for (const t of ['TI', 'STARI JA', '12', '140', '3', 'OSTALO', 'SLEDEĆE', 'Popij suplemente']) assert.ok(sred.ispisano.includes(t), `srednji: ${t}`);
 
   // tekst za lepljenje: ispravan JavaScript sa await na vrhu, i nosi tačno taj ključ
   const skripta = skriptaVidzeta('b'.repeat(32), 'https://gem-po-gem.vercel.app/api/vidzet');

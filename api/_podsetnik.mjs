@@ -38,8 +38,8 @@ const SAN = [
 ];
 export const porukaSna = (p, datum) => ({ naslov: 'Gem po gem', tekst: SAN[Math.floor(datum.getTime() / 864e5) % SAN.length].replace('{k}', p.krevet), cilj: 'san' });
 const JUTARNJI = [
-  'Dobro jutro. Jutarnja lista čeka: plan dana i suplementi. Prvi poen dana je tvoj.',
-  'Novi dan, 0 : 0. Plan dana i suplementi, pa kreće meč.',
+  'Dobro jutro. Jutarnja lista čeka: umivanje, čaša vode i plan dana. Prvi poen dana je tvoj.',
+  'Novi dan, 0 : 0. Umij se, popij vodu, napravi plan, pa kreće meč.',
   'Stari ja još spava. Otvori jutarnju listu pre njega.',
   'Prvo plan dana, pa sve ostalo. Gem po gem.',
 ];

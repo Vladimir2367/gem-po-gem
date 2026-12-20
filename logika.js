@@ -257,18 +257,11 @@ const TERENI = ['beton', 'trava', 'dvorana', 'sljaka'];
 const IME_TERENA = { beton: 'Beton', trava: 'Trava', dvorana: 'Dvorana', sljaka: 'Šljaka' };
 const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4, ceoTrening: 3 };
 
-// Težina stavke: lako 1, srednje 2, teško 3 poena (čaša vode i učenje ne nose isto). Nova stavka dobija procenu iz teksta,
-// a menja se dodirom. Kvačica pamti težinu u trenutku štikliranja (s.tez), pa promena važi od sledeće kvačice, ne unazad.
+// Težina stavke: lako 1, srednje 2, teško 3 poena. Nova stavka nosi 1, a više se bira dodirom na crtice.
+// Kvačica pamti težinu u trenutku štikliranja (s.tez), pa promena važi od sledeće kvačice, ne unazad.
 const TEZINE = ['', 'lako', 'srednje', 'teško'];
-const bezKvacica = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const tezinaZa = (tekst) => {
-  const t = bezKvacica(tekst);
-  if (/\buc[ie]|ucenj|ispit|kolokvij|projek|posao|programir|kodir|dizajn|skic|knjig|teretan|trening|trc|plivanj|vezbaj/.test(t)) return 3;
-  if (/\bvod[aeu]\b|\bcas[aeu]\b|\bcaj|krevet|umij|tus|zub|smece|zalij|cvece|udah|prozor|suplement|vitamin|kaf[aeu]/.test(t)) return 1;
-  return 2;
-};
-// Jutarnja lista koju svako dobije od početka (može da se menja kao i ostale stavke).
-const JUTRO = ['Napravi plan dana', 'Popij suplemente'];
+// Jutarnja lista koju svako dobije od početka (može da se menja kao i ostale stavke). Suplemente pita Kraj dana.
+const JUTRO = ['Umij se', 'Popij 500 ml vode', 'Napravi plan dana'];
 
 // Dani između dva datuma (prelaz na letnje vreme ne smeta: zaokružuje se).
 const danaIzmedju = (a, b) => Math.round((uDatum(b) - uDatum(a)) / 864e5);
@@ -457,6 +450,7 @@ const ispravnoStanje = (s) => {
     (s.spava === undefined || Number.isFinite(s.spava)) &&
     (s.obroci === undefined || ISH.ispravniObroci(s.obroci)) &&
     (s.profil === undefined || ISH.ispravanProfil(s.profil)) &&
+    (s.mojeNamirnice === undefined || ISH.ispravneMojeNamirnice(s.mojeNamirnice)) &&
     (s.tezina === undefined || (brojevi(s.tezina) && Object.keys(s.tezina).every(datum))) &&
     (s.tenis === undefined || brojevi(s.tenis)) &&
     (s.log === undefined || (obj(s.log) && Object.values(s.log).every((dan) => obj(dan) && Object.values(dan).every(zapis)))) &&
@@ -492,7 +486,7 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, tezinaZa, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
