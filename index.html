@@ -239,6 +239,17 @@
   .natpis-poena.pro { left: calc(50% + 16px); }
   .natpis-poena b { padding: 8px 10px; background: var(--okolina); color: var(--kreda); }
   .natpis-poena span { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
+  /* jastrebovo oko: igrači i rezultat se sklone, ostaju teren, let loptice sa senkom i presuda */
+  #igrac-ti, #igrac-pro, #lopta, #senka, #crta, .puna .rezultat, .puna .staze { transition: opacity .35s; }
+  #tabla[data-oko] :is(#igrac-ti, #igrac-pro, #lopta, #senka, #crta, .rezultat, .staze) { opacity: 0; }
+  .oko-trag { fill: none; stroke: var(--loptica); stroke-opacity: .5; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  .oko-senka { fill: none; stroke: #000; stroke-opacity: .3; stroke-width: 2; stroke-linecap: round; }
+  .oko-lopta { fill: var(--loptica); }
+  .oko-znak { opacity: 0; fill: var(--loptica); fill-opacity: .88; stroke: rgb(0 0 0 / .45); stroke-width: .25; transform-box: fill-box; transform-origin: center; }
+  .natpis-poena.sredina, .presuda { top: calc(env(safe-area-inset-top) + 34px); left: 50%; translate: -50% 0; }
+  .presuda { position: absolute; z-index: 3; display: grid; overflow: hidden; border-radius: 10px; background: var(--kreda); color: var(--okolina); box-shadow: 0 10px 28px rgb(0 0 0 / .35); text-align: center; text-transform: uppercase; pointer-events: none; }
+  .presuda span { padding: 6px 14px; background: var(--okolina); color: var(--kreda); font: 700 .7rem/1 var(--naslovi); letter-spacing: .14em; }
+  .presuda b { padding: 6px 24px 8px; font: 800 2.6rem/1 var(--naslovi); letter-spacing: .06em; }
   #mini .broj { font: 800 1.4rem/1 var(--naslovi); font-variant-numeric: tabular-nums; letter-spacing: 0; }
   #mini i { width: 2px; align-self: stretch; background: var(--kreda); }
 
@@ -1093,6 +1104,7 @@ function uskladiTablu() {
     document.querySelectorAll(`[data-rez=${ko}]`).forEach((el) => rolaj(el, c[ko], d > 0));
     document.querySelectorAll(`[data-staza=${ko}]`).forEach((el) => el.style.setProperty('--p', `${Math.min(c[ko], CILJ)}%`));
     iskoci(vidljivaTabla().querySelector(`[data-rez=${ko}]`), znakBroj(d), ko);
+    if (d > 0 && ko === 'ti' && prikaz.ti <= prikaz.pro && c.ti > c.pro && !ceka) izazov = true; // prestigao si ga
     if (d > 0) poen(ko);
     if (d > 0 && ko === 'ti' && !mirno && $('tabla').classList.contains('kratka')) proslavaKratke();
   }
@@ -1210,7 +1222,8 @@ function terenSvg() {
     <ellipse id="senka" rx="3.4" ry="1.3" fill="#000" fill-opacity=".3" style="transform: ${pomak(tacka(rx, rd))}"/>
     <path d="${mreza}" fill="#08111f" fill-opacity=".3"/><path d="${mreza}" fill="url(#mrezica)"/>
     <path d="M${tt(POLA, d1)}L${tt(POLA, d1, h)}M${tt(POLA, d2)}L${tt(POLA, d2, h)}" stroke="#08111f" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="${traka}M180 0V${tt(POLA, d2, h).split(' ')[1]}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="${traka}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path id="crta" d="M180 0V${tt(POLA, d2, h).split(' ')[1]}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
     ${igrac('pro', stariJaBocno(st.stari))}${igrac('ti', teniserTi(st))}
     <circle id="lopta" r="3" style="transform: ${pomak(tacka(rx, rd, rz))}"/>
   </svg>`;
@@ -1232,34 +1245,147 @@ function poen(ko) {
 function igrajPoen() {
   if (!naCekanju || igraSe || !vidiTeren) return;
   const ko = naCekanju;
+  const trazi = izazov && ko === 'ti'; // tvoj as te je izveo u vođstvo: Stari ja traži izazov
   naCekanju = null;
+  izazov = false;
   igraSe = true;
   odskok?.cancel();
+  const pocetak = performance.now();
   if (!mirno) setTimeout(() => natpisPoena(ko), 820);
   osveziLikNaTerenu(true);
   servis(ko).onfinish = () => {
     const dalje = () => { igraSe = false; osveziLikNaTerenu(); igrajPoen(); };
-    if (ko !== 'ti' || !slavi) return dalje();
+    const posle = () => (trazi ? setTimeout(() => jastrebovoOko('izazov', dalje), Math.max(0, pocetak + 2450 - performance.now())) : dalje()); // kad natpis „As“ ode
+    if (ko !== 'ti' || !slavi) return posle();
     slavi = false;
-    pesnica().onfinish = dalje;
+    pesnica().onfinish = posle;
   };
 }
 
 // TV natpis preko terena na strani onoga ko je osvojio poen: „AS“, kratko, pa nestane.
 function natpisPoena(ko) {
+  natpis(ko, `<b>As</b><span>${ko === 'ti' ? `${ik('lopta', 'mala')}Ti` : 'Stari ja'}</span>`); // avoid-ai-design-ignore: SD4 (semafor)
+}
+function natpis(klasa, html) {
   const n = document.createElement('div');
-  n.className = `natpis-poena ${ko}`;
+  n.className = `natpis-poena ${klasa}`;
   n.setAttribute('aria-hidden', 'true');
-  n.innerHTML = `<b>As</b><span>${ko === 'ti' ? `${ik('lopta', 'mala')}Ti` : 'Stari ja'}</span>`; // avoid-ai-design-ignore: SD4 (semafor)
+  n.innerHTML = html;
   $('tabla').append(n);
   // ublažavanje po koraku: zajedničko bi pomerilo i trenutke, pa bi natpis počeo da izlazi odmah
   n.animate([
-    { clipPath: 'inset(0 100% 0 0)', transform: 'translateX(-10px)', easing: 'cubic-bezier(.16, 1, .3, 1)' },
-    { clipPath: 'inset(0 0 0 0)', transform: 'none', offset: 0.2 },
-    { clipPath: 'inset(0 0 0 0)', transform: 'none', offset: 0.8, easing: 'cubic-bezier(.7, 0, .84, 0)' },
-    { clipPath: 'inset(0 0 0 100%)', transform: 'translateX(10px)' },
+    { clipPath: 'inset(0 100% 0 0 round 8px)', transform: 'translateX(-10px)', easing: 'cubic-bezier(.16, 1, .3, 1)' },
+    { clipPath: 'inset(0 0 0 0 round 8px)', transform: 'none', offset: 0.2 },
+    { clipPath: 'inset(0 0 0 0 round 8px)', transform: 'none', offset: 0.8, easing: 'cubic-bezier(.7, 0, .84, 0)' },
+    { clipPath: 'inset(0 0 0 100% round 8px)', transform: 'translateX(10px)' },
   ], { duration: 1600 }).onfinish = () => n.remove();
 }
+
+// ---------- jastrebovo oko: snimak servisa kao na TV-u ----------
+// Igrači nestanu, iscrta se let loptice i njena senka preko mreže, kamera sleti na trag uz liniju: IN.
+// Sam kreće kad te poen izvede u vođstvo (Stari ja traži izazov); dodir na teren pušta snimak poslednjeg servisa.
+let izazov = false;
+let oko = null; // snimak koji traje; dodir ga prekida
+function jastrebovoOko(povod, gotovo) {
+  if (mirno || oko || tab !== 'nivo') return gotovo();
+  const svg = $('teren');
+  const t = $('tabla');
+  const s = poslednjiServis || letServisa('ti');
+  odskok?.cancel();
+  const tacke = []; // let u metrima, istim putem kao servis: od udarca do odskoka, pa komad posle
+  for (let i = 0; i <= 30; i++) { const u = i / 30; tacke.push([s.ax + (s.bx - s.ax) * u, s.d0 + (s.bd - s.d0) * u, s.az * (1 - u) * (1 - 0.25 * u)]); }
+  for (let i = 1; i <= 10; i++) { const u = i / 18; tacke.push([s.bx + (s.ex - s.bx) * u, s.bd + (s.ed - s.bd) * u, 1.7 * (1 - (1 - u) ** 2)]); }
+  const vazduh = tacke.map(([x, d, z]) => tacka(x, d, z));
+  const pod = tacke.map(([x, d]) => tacka(x, d));
+  const duzine = (p) => { let l = 0; return p.map((q, i) => (l += i && Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]))); };
+  const [dv, dp] = [duzine(vazduh), duzine(pod)];
+  const [L, Lp] = [dv.at(-1), dp.at(-1)];
+  const put = (p) => `M${p.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}`;
+  const [mx, my] = tacka(s.bx, s.bd);
+  const [hx, hy] = tacka(s.ax, s.d0);
+  const ugao = (Math.atan2(my - hy, mx - hx) * 180) / Math.PI; // trag je izdužen u pravcu leta
+  svg.insertAdjacentHTML('beforeend', `<g id="oko">
+    <path class="oko-senka" d="${put(pod)}" stroke-dasharray="${Lp + 1} ${Lp + 1}"/>
+    <path class="oko-trag" d="${put(vazduh)}" stroke-dasharray="${L + 1} ${L + 1}"/>
+    <g transform="translate(${mx.toFixed(2)} ${my.toFixed(2)}) rotate(${ugao.toFixed(1)})"><ellipse class="oko-znak" rx="${TRAG[0]}" ry="${TRAG[1]}"/></g>
+    <circle class="oko-lopta" r="3"/>
+  </g>`);
+  const [trag, senka, znak, glava] = ['.oko-trag', '.oko-senka', '.oko-znak', '.oko-lopta'].map((k) => svg.querySelector(k));
+  const anim = [];
+  const tajmeri = [];
+  let kam = 0;
+  const kad = (ms, f) => tajmeri.push(setTimeout(f, ms));
+  const pokreni = (el, kf, op) => el && anim.push(el.animate(kf, op));
+  // kamera zumira ka tragu: trag klizi od svog mesta na terenu do mesta ispod presude, bez zanošenja
+  const pogled = (z) => {
+    const w = 360 * (46 / 360) ** z;
+    const h = (w * 206) / 360;
+    const fx = mx / 360 + (0.5 - mx / 360) * z;
+    const fy = my / 206 + (0.6 - my / 206) * z;
+    svg.setAttribute('viewBox', `${(mx - fx * w).toFixed(2)} ${(my - fy * h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  };
+  const kamera = (od, ka, ms) => {
+    const t0 = performance.now();
+    const k = (sad) => {
+      const p = Math.min(1, (sad - t0) / ms);
+      pogled(od + (ka - od) * (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2));
+      if (p < 1) kam = requestAnimationFrame(k);
+    };
+    kam = requestAnimationFrame(k);
+  };
+  let kraj = false;
+  const zatvori = () => {
+    if (kraj) return;
+    kraj = true;
+    tajmeri.forEach(clearTimeout);
+    cancelAnimationFrame(kam);
+    anim.forEach((a) => a.cancel());
+    svg.querySelector('#oko')?.remove();
+    t.querySelector('.presuda')?.remove();
+    delete t.dataset.oko;
+    svg.setAttribute('viewBox', '0 0 360 206');
+    svg.style.overflow = svg.style.borderRadius = '';
+    oko = null;
+    gotovo();
+  };
+  oko = { stani: zatvori };
+  t.dataset.oko = ''; // atribut, ne klasa: crtaj() menja className table
+  Object.assign(svg.style, { overflow: 'hidden', borderRadius: '14px' }); // uveličan teren ostaje u svom okviru, kao ekran za snimak
+  natpis('sredina', povod === 'izazov' ? '<b>Izazov</b><span>Stari ja</span>' : `<b>Snimak</b><span>${s.ko === 'ti' ? 'tvoj as' : 'as Starog ja'}</span>`);
+  // trag, senka i loptica idu zajedno: ključni trenuci su po dužini leta, pa ih isto ublažavanje drži na okupu
+  const crtanje = { duration: 1150, delay: 350, easing: 'cubic-bezier(.3, 0, .6, 1)', fill: 'both' };
+  pokreni(trag, [{ strokeDashoffset: `${L + 1}px` }, { strokeDashoffset: '1px' }], crtanje);
+  pokreni(senka, dp.map((l, i) => ({ strokeDashoffset: `${(Lp + 1 - l).toFixed(2)}px`, offset: dv[i] / L })), crtanje);
+  pokreni(glava, vazduh.map(([x, y], i) => ({ transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`, offset: dv[i] / L })), crtanje);
+  kad(1500, () => {
+    kamera(0, 1, 900);
+    [trag, senka, glava].forEach((el) => pokreni(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'forwards' }));
+  });
+  kad(2300, () => pokreni(znak, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1.12)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }],
+    { duration: 320, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'forwards' }));
+  kad(2450, () => {
+    const p = document.createElement('div');
+    p.className = 'presuda';
+    p.setAttribute('aria-hidden', 'true');
+    p.innerHTML = '<span>Jastrebovo oko</span><b>In</b>';
+    t.append(p);
+    pokreni(p, [{ clipPath: 'inset(0 50% round 10px)', transform: 'scale(.92)' }, { clipPath: 'inset(0 0% round 10px)', transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+    pusti('poen');
+    haptika();
+  });
+  kad(3850, () => {
+    kamera(1, 0, 750);
+    [znak, t.querySelector('.presuda')].forEach((el) => pokreni(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
+  });
+  kad(4250, () => delete t.dataset.oko); // igrači i rezultat se vraćaju dok kamera izlazi
+  kad(4650, zatvori);
+}
+$('tabla').addEventListener('click', (e) => {
+  if (oko) return oko.stani();
+  if (tab !== 'nivo' || igraSe || naCekanju || !e.target.closest('#teren, .rezultat')) return;
+  igraSe = true; // ni odskok ni poen dok traje snimak
+  jastrebovoOko('snimak', () => { igraSe = false; igrajPoen(); });
+});
 
 // Između poena Ti odbije lopticu o teren dva puta, kao pred servis; senka raste kad je loptica pri zemlji.
 let odskok = null;
@@ -1304,16 +1430,25 @@ function osveziLikNaTerenu(zaIgru = false) {
   $('igrac-pro').innerHTML = stariJaBocno(st.stari);
 }
 
+// Gde ide servis: vrh izbačaja je tačno gde reket udara, odskok široko, dijagonalno preko mreže, tako da loptica
+// tek zakači bočnu liniju polja (zato Stari ja traži izazov), pa produži pored primača.
+const TRAG = [2.6, 1.05]; // trag loptice na podlozi, poluose u jedinicama crteža (krupan kao i kreda)
+function letServisa(ko) {
+  const sv = IGRACI[ko];
+  const [ax, , az] = uSvet(ko, 12.5, -64);
+  const bx = POLA + sv.m * 5.6;
+  const uz = (0.9 + TRAG[1] - 0.4) / PR.b; // pola krede + pola traga − preklop, u metrima dubine
+  const bd = ko === 'ti' ? SIR - KOR - uz : KOR + uz;
+  return { ko, ax, az, d0: sv.d, bx, bd, ex: bx + (bx - ax) * 0.62, ed: bd + (bd - sv.d) * 0.62 };
+}
+let poslednjiServis = null;
+
 function servis(ko) {
   const prima = ko === 'ti' ? 'pro' : 'ti';
   const sv = IGRACI[ko];
   const pr = IGRACI[prima];
   const [hx, , hz] = uSvet(ko, ...RUKA);
-  const [ax, , az] = uSvet(ko, 12.5, -64); // vrh izbačaja je tačno gde reket udara
-  const bx = POLA + sv.m * 5.6;
-  const bd = ko === 'ti' ? 9 : 1.97; // široko, uz bočnu liniju polja dijagonalno preko mreže
-  const ex = bx + (bx - ax) * 0.62;
-  const ed = bd + (bd - sv.d) * 0.62;
+  const { ax, az, bx, bd, ex, ed } = poslednjiServis = letServisa(ko);
   const lopta = [];
   const senka = [];
   const kadar = (x, d, z, offset, op = 1) => {
