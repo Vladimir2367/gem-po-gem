@@ -257,8 +257,9 @@
   #mini.vidi { opacity: 1; transform: none; }
   /* prelazi (View Transitions): snimci se ne prave za celu dugačku stranu, samo za ono što se vidi (koren),
      a semafor, njegov rezultat i meni dobijaju svoje: semafor se pretapa i menja visinu, brojevi kližu na novo mesto */
-  #tabla { view-transition-name: tabla; }
-  #tabla .rezultat { view-transition-name: rezultat; }
+  /* imena samo dok traje prelaz na dublju stranu; obična promena taba ne pravi snimke (zastoj od jednog kadra) */
+  [data-prelaz] #tabla { view-transition-name: tabla; }
+  [data-prelaz] #tabla .rezultat { view-transition-name: rezultat; }
   #dok { view-transition-name: dok; }
   ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
   ::view-transition-group(tabla) { overflow: clip; }
@@ -2126,10 +2127,13 @@ function staTeDize() {
 const DUBINA = { podesavanja: 1, ishrana: 1, dnevnik: 1 };
 const dubina = () => (podStrana ? 2 : DUBINA[tab] || 0);
 // View Transitions (iPhone od iOS 18): sadržaj klizi, a semafor se pretapa u teren i nazad. Bez njih: isti ekran sa ulaskom.
+// Snimci celog ekrana (View Transitions) samo za dublje strane, gde je klizanje suština. Na običnoj promeni taba pregledač pri
+// snimanju zastane jedan kadar (izmereno: 67 ms prema 17 ms bez njega, na sporijem procesoru), pa tamo samo ulaze delovi ekrana.
 function prelaz(smer, promena) {
-  if (mirno || smer === 'isto' || !document.startViewTransition) {
+  const dublje = smer === 'napred' || smer === 'nazad';
+  if (mirno || !dublje || !document.startViewTransition) {
     promena();
-    if (!mirno && smer !== 'isto' && !document.startViewTransition) $('prikaz').animate([{ opacity: 0, transform: `translateX(${smer === 'nazad' || smer === 'levo' ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    if (!mirno && dublje) $('prikaz').animate([{ opacity: 0, transform: `translateX(${smer === 'nazad' || smer === 'levo' ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
     return;
   }
   const h = document.documentElement;
@@ -3681,11 +3685,16 @@ const AKCIJE = {
     const d1 = DUBINA[d.v] || 0;
     const smer = d1 > d0 ? 'napred' : d1 < d0 ? 'nazad' : i1 > i0 ? 'desno' : i1 < i0 ? 'levo' : 'isto';
     prelaz(smer, () => {
+      const pre = $('tabla').className;
       tab = d.v;
       uredjuje = dodaje = podStrana = null;
       crtaj();
       scrollTo(0, 0);
-      if (smer === 'levo' || smer === 'desno') ulazEkrana();
+      if (smer === 'levo' || smer === 'desno') {
+        ulazEkrana();
+        // semafor menja oblik (kratak, ceo teren, sakriven): pojavi se mekano, umesto da skoči
+        if ($('tabla').className !== pre && !$('tabla').classList.contains('skriven')) $('tabla').animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+      }
     });
     if (mirno || i0 === i1) return;
     // sočivo se razvuče dok putuje, pa se opusti na novom mestu
