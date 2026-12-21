@@ -73,15 +73,22 @@ async function gemVidzet(KLJUC, ADRESA) {
   const mesaj = (a, b, t) => `#${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
   const TEREN = /^#[0-9a-f]{6}$/i.test(d?.boja || '') ? d.boja : '#2457a6';
   const OKOLINA = /^#[0-9a-f]{6}$/i.test(d?.okolina || '') ? d.okolina : '#0d1b33';
-  // podloga: boja terena, odozgo malo svetlija, dole tamnija, i kredom uokviren teren kao kratka tabla u aplikaciji
-  const podloga = (c, sir, vis, uvuceno) => {
-    const gore = mesaj(TEREN, '#ffffff', 0.07);
-    const dole = mesaj(TEREN, OKOLINA, 0.32);
-    for (let i = 0; i < 48; i++) { c.setFillColor(boja(mesaj(gore, dole, i / 47))); c.fillRect(new Rect(0, (i * vis) / 48, sir, vis / 48 + 1)); }
-    const okvir = new Path();
-    okvir.addRoundedRect(new Rect(uvuceno, uvuceno, sir - 2 * uvuceno, vis - 2 * uvuceno), 13, 13);
-    c.addPath(okvir); c.setStrokeColor(boja(KREDA, 0.5)); c.setLineWidth(1.5); c.strokePath();
+  // Slika je providna i nosi samo kredu (tekst, traka, krug, okvir); boja terena je pozadina vidžeta. U iOS „Tinted“ izgledu
+  // sistem sam menja pozadinu, a providnu sliku boji kao kredu; neprovidna slika bi tamo postala jedan ravan pravougaonik.
+  const pozadina = () => {
+    const g = new LinearGradient();
+    g.colors = [boja(mesaj(TEREN, '#ffffff', 0.07)), boja(mesaj(TEREN, OKOLINA, 0.32))]; // odozgo malo svetlija, dole tamnija
+    g.locations = [0, 1];
+    g.startPoint = new Point(0, 0);
+    g.endPoint = new Point(0, 1);
+    w.backgroundGradient = g;
   };
+  const okvir = (c, sir, vis, uvuceno) => { // teren uokviren kredom, kao kratka tabla u aplikaciji
+    const p = new Path();
+    p.addRoundedRect(new Rect(uvuceno, uvuceno, sir - 2 * uvuceno, vis - 2 * uvuceno), 13, 13);
+    c.addPath(p); c.setStrokeColor(boja(KREDA, 0.5)); c.setLineWidth(1.5); c.strokePath();
+  };
+  const sliku = (slika) => { const i = w.addImage(slika); i.applyFittingContentMode(); return i; }; // ispunjava vidžet, bez ivica
   // semafor: TI | STARI JA nad brojevima, crta mreže između njih
   const rezultat = (c, x, y, sir, vel) => {
     const m = x + sir / 2;
@@ -146,9 +153,10 @@ async function gemVidzet(KLJUC, ADRESA) {
     Script.setWidget(w);
     return;
   }
+  pozadina();
   const srednji = () => { // 338 × 158 tačaka (iPhone 15 i 16 Pro); na drugim telefonima se razmeri
     const c = platno(338, 158);
-    podloga(c, 338, 158, 9);
+    okvir(c, 338, 158, 9);
     if (d.mec) {
       rezultat(c, 24, 22, 196, 42);
       traka(c, 24, 104, 290, d.mec.ti, d.mec.pro);
@@ -163,7 +171,7 @@ async function gemVidzet(KLJUC, ADRESA) {
 
   if (porodica === 'small') { // 158 × 158
     const c = platno(158, 158);
-    podloga(c, 158, 158, 8);
+    okvir(c, 158, 158, 8);
     if (izbor === 'trening' && danasJe && d.trening) {
       krug(c, 79, 66, 36, d.trening.odmor ? 0 : d.trening.ura / Math.max(1, d.trening.od), d.trening.odmor ? '–' : `${d.trening.ura}/${d.trening.od}`, d.trening.odmor ? 'ODMOR' : 'VEŽBE', 6);
     } else if ((izbor === 'danas' || !d.mec) && ostalo) {
@@ -174,12 +182,11 @@ async function gemVidzet(KLJUC, ADRESA) {
     } else krugDana(c, 79, 66, 36, 6);
     if (sledece) napisi(c, kraci(sledece, 40), [20, 115, 118, 32], Font.semiboldSystemFont(11), boja(KREDA));
     else if (!danasJe) napisi(c, 'Otvori Gem po gem', [20, 120, 118, 16], Font.semiboldSystemFont(11), boja(KREDA, 0.85));
-    w.backgroundImage = c.getImage();
+    sliku(c.getImage());
   } else if (porodica === 'medium') {
-    w.backgroundImage = srednji();
+    sliku(srednji());
   } else { // veliki: tabla gore, pa spisak preostalog
-    w.backgroundColor = boja(OKOLINA);
-    w.addImage(srednji()).imageSize = new Size(338, 158);
+    sliku(srednji());
     const spisak = danasJe && d.spisak?.length ? d.spisak : [];
     const s = w.addStack(); s.layoutVertically(); s.setPadding(10, 20, 12, 20);
     tekst(s, spisak.length ? 'JOŠ DANAS' : danasJe ? 'Sve je štiklirano.' : 'Otvori Gem po gem', SLOVA(12), boja(KREDA, 0.6));
@@ -199,7 +206,13 @@ async function gemVidzet(KLJUC, ADRESA) {
 // Tekst skripte koji se nalepi u Scriptable: ključ je jedini tvoj deo.
 const skriptaVidzeta = (kljuc, adresa) => `// Gem po gem vidžet. Ključ ispod je tvoj: ne deli ovu skriptu.
 // Na vidžetu, u polju Parameter, možeš upisati: danas, trening ili mec.
-await (${gemVidzet.toString()})(${JSON.stringify(kljuc)}, ${JSON.stringify(adresa)});
+try {
+  await (${gemVidzet.toString()})(${JSON.stringify(kljuc)}, ${JSON.stringify(adresa)});
+} catch (e) { // greška se vidi na vidžetu, ne kao prazan pravougaonik
+  const w = new ListWidget();
+  w.addText('Gem po gem: ' + (e && e.message ? e.message : e));
+  Script.setWidget(w);
+}
 Script.complete();
 `;
 
