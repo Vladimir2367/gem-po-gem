@@ -14,7 +14,7 @@ for (let n = 0; n < 6; n++) {
   assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
 }
 
-for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-gem.js', './test-duel.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -126,85 +126,9 @@ assert.strictEqual(N.pocetnaKg('Kosi benč', 'Kosi benč 4×6 (65–75 kg)'), 65
 assert.strictEqual(N.pocetnaKg('Lat mašina', 'Lat mašina 3×10'), 45);
 for (const ime of Object.keys(V.VEZBE)) if (ime !== 'Zagrevanje') assert.ok(ime in N.POCETNE, ime);
 const cilj = { serije: 3, pon: 8, sek: false };
-const bio = (sets, osecaj = 'taman') => ({ datum: '2026-12-14', sets, cilj, osecaj });
-const kg = (prosli, c = cilj, d = '2026-12-21') => N.predlog(prosli, c, 'Kosi benč', 50, d).kg;
-const puno = [[50, 8], [50, 8], [50, 8]];
-assert.strictEqual(kg(undefined), 50);
-assert.strictEqual(kg(bio(puno)), 52.5);
-assert.strictEqual(kg(bio(puno, 'lako')), 55);
-assert.strictEqual(kg(bio(puno, 'tesko')), 50);
-assert.strictEqual(kg(bio(puno, 'bol')), 40);
-assert.strictEqual(kg(bio([[50, 8], [50, 7], [50, 6]])), 50);
-assert.strictEqual(kg(bio([[50, 8], [50, 6], [50, 4]])), 47.5);
-assert.strictEqual(kg(bio([[50, 8], [50, 8]])), 50); // falila jedna serija
-assert.strictEqual(kg(bio(puno), { serije: 4, pon: 6 }), 52.5);
-assert.strictEqual(kg(bio(puno), cilj, '2027-02-01'), 45);
-assert.strictEqual(N.predlog(bio([[0, 8], [0, 8], [0, 8]]), cilj, 'Zgib', 0, '2026-12-21').pon, 9);
-// mnogo ponavljanja preko cilja i teža poslednja serija (pravi upis od 15.12.): kreće od najteže, veći skok
-const pregib = { serije: 2, pon: 12, sek: false };
-const pregibBio = { datum: '2026-12-15', sets: [[40, 15], [40, 15], [45, 15]], cilj: pregib, osecaj: 'lako' };
-assert.strictEqual(N.predlog(pregibBio, { ...pregib, serije: 3 }, 'Nožni pregib sedeći', 30, '2026-12-22').kg, 50);
-assert.strictEqual(N.predlog({ ...pregibBio, osecaj: 'taman' }, pregib, 'Nožni pregib sedeći', 30, '2026-12-22').kg, 47.5);
-assert.strictEqual(kg(bio([[50, 12], [50, 12], [50, 12]])), 55); // 4 ponavljanja preko cilja, najviše +3 koraka
-// držanje: gleda se vreme; serija manje od cilja znači isto vreme u svim serijama
-const plank = { datum: '2026-12-15', sets: [[0, 60], [0, 60]], cilj: { serije: 3, pon: 20 }, osecaj: 'taman' };
-assert.strictEqual(N.predlog(plank, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 65);
-assert.strictEqual(N.predlog(plank, { serije: 3, pon: 20, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
-assert.strictEqual(N.predlog({ ...plank, sets: [[0, 60]] }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
-// jedna teža serija: sledeći put sve serije na njoj, ne korak preko nje
-assert.strictEqual(kg(bio([[50, 8], [50, 8], [55, 8]])), 55);
-assert.strictEqual(kg(bio([[50, 8], [50, 8], [55, 8]], 'lako')), 57.5);
-// zastoj: dva puta zaredom nije prošlo na istoj kilaži → 10% lakše; posle uspeha nema spusta
-const pao = bio([[50, 8], [50, 7], [50, 6]]);
-assert.strictEqual(N.predlog(pao, cilj, 'Kosi benč', 50, '2026-12-21', { pretprosli: { ...pao, datum: '2026-12-07' } }).kg, 45);
-assert.strictEqual(N.predlog(pao, cilj, 'Kosi benč', 50, '2026-12-21', { pretprosli: { ...bio(puno), datum: '2026-12-07' } }).kg, 50);
-// mali teg: prvo ponavljanja (7×12 → 7×14), pa teži teg kad je 3 preko cilja
-const bocno = { serije: 3, pon: 12, sek: false };
-const latBio = (sets, osecaj = 'taman') => ({ datum: '2026-12-14', sets, cilj: bocno, osecaj });
-assert.deepStrictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').pon, 14);
-assert.strictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 7);
-assert.strictEqual(N.predlog(latBio([[7, 15], [7, 15], [7, 15]]), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 8);
-assert.strictEqual(N.predlog(latBio([[7, 12], [7, 12], [7, 12]], 'lako'), bocno, 'Lateralno podizanje', 6, '2026-12-21').kg, 8);
-// lakša nedelja: prethodne kalendarske nedelje bar pola od bar 4 upisa loše → 10% lakše
-const z = (osecaj, sets = [[50, 8]]) => ({ ime: 'X', sets, cilj: { serije: 1, pon: 8 }, osecaj });
-const losaNedelja = { '2026-12-14': { a: z('nije'), b: z('taman') }, '2026-12-16': { c: z('taman', [[50, 6]]), d: z('lako') } };
-assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-21'), true);
-assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-27'), true); // nedelja je ista od ponedeljka do nedelje
-assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-20'), false); // upisi iz iste nedelje se ne računaju
-assert.strictEqual(N.lakaNedelja(losaNedelja, '2026-12-28'), false);
-assert.strictEqual(N.lakaNedelja({ ...losaNedelja, '2026-12-16': { c: z('taman', [[50, 6]]) } }, '2026-12-21'), false); // 3 upisa su premalo
-assert.strictEqual(N.lakaNedelja({ ...losaNedelja, '2026-12-14': { a: z('taman'), b: z('taman') } }, '2026-12-21'), false); // 1 od 4
-assert.strictEqual(N.predlog(bio(puno), cilj, 'Kosi benč', 50, '2026-12-21', { laka: true }).kg, 45);
-assert.strictEqual(N.predlog({ ...bio(puno), datum: '2026-12-21' }, cilj, 'Kosi benč', 50, '2026-12-26', { laka: true }).kg, 50); // drugi put iste nedelje: ne spušta opet
-assert.strictEqual(N.predlog(bio([[0, 10]]), { serije: 1, pon: 10 }, 'Zgib', 0, '2026-12-21', { laka: true }).pon, 8);
-// „jedva“ (tesko) nije promašaj: uspeo je, samo na granici; „nisam uspeo“ jeste i kad su ponavljanja tu
-assert.strictEqual(N.lakaNedelja({ ...losaNedelja, '2026-12-14': { a: z('tesko'), b: z('taman') } }, '2026-12-21'), false);
-assert.strictEqual(kg(bio(puno, 'nije')), 50);
-assert.strictEqual(N.predlog(bio(puno, 'tesko'), cilj, 'Kosi benč', 50, '2026-12-21').razlog.includes('jedva'), true);
-// raspon do otkaza (2×8–12): teg gore tek kad prva serija stigne do 12, a druga bar do 8
 assert.deepStrictEqual(N.mera('Kosi potisak bučicama 2×8–12 do otkaza'), { serije: 2, pon: 8, do: 12, sek: false });
 assert.deepStrictEqual(N.mera('Kosi benč 4×5 (55–60 kg)'), { serije: 4, pon: 5, sek: false }); // raspon kilaže nije raspon ponavljanja
-const otkaz = { serije: 2, pon: 8, do: 12, sek: false };
-const ob = (sets) => ({ datum: '2026-12-14', sets, cilj: otkaz, osecaj: 'taman' });
-const pk = (sets) => N.predlog(ob(sets), otkaz, 'Kosi potisak bučicama', 20, '2026-12-21');
-assert.deepStrictEqual([pk([[22, 12], [22, 9]]).kg, pk([[22, 12], [22, 9]]).pon], [24, 8]); // gore, pa opet od 8
-assert.deepStrictEqual([pk([[22, 10], [22, 8]]).kg, pk([[22, 10], [22, 8]]).pon], [22, 11]); // isti teg, ponavljanje više
-assert.deepStrictEqual([pk([[22, 12], [22, 7]]).kg, pk([[22, 12], [22, 7]]).pon], [22, 12]); // druga ispod donjeg broja
-assert.strictEqual(pk([[22, 15], [22, 10]]).kg, 26); // daleko preko gornjeg: dva koraka
-assert.strictEqual(pk([[22, 5], [22, 4]]).kg, 20); // preteško za raspon
-assert.strictEqual(N.predlog({ ...ob([[22, 12], [22, 9]]), osecaj: 'nije' }, otkaz, 'Kosi potisak bučicama', 20, '2026-12-21').kg, 22); // „Nisam uspeo“: ne naviše
-// pravi upis od 15.12. (40, 40, 45 × 15, lako) u rasponu 10–15: teže od 45, nikad lakše od urađenog
-const pregib2 = { serije: 2, pon: 10, do: 15, sek: false };
-assert.strictEqual(N.predlog(pregibBio, pregib2, 'Nožni pregib sedeći', 30, '2026-12-22').kg, 47.5);
-assert.strictEqual(pk([[24, 12], [22, 12]]).kg, 26); // teža prva serija do vrha: kreće od 24
-assert.strictEqual(N.predlog({ ...ob([[0, 15]]), cilj: { serije: 2, pon: 10, do: 15 } }, { serije: 2, pon: 10, do: 15, sek: false }, 'Podizanje kolena u visu', 0, '2026-12-21').razlog.includes('mali teg'), true);
-// stari upis bez raspona (lateralno 7×15 kad je cilj bio 3×12) prelazi u raspon bez skoka
-const lat2 = { serije: 2, pon: 12, do: 20, sek: false };
-assert.deepStrictEqual(N.predlog(latBio([[7, 15], [7, 15]]), lat2, 'Lateralno podizanje', 6, '2026-12-21').kg, 7);
-assert.deepStrictEqual(N.predlog(latBio([[7, 15], [7, 15]]), lat2, 'Lateralno podizanje', 6, '2026-12-21').pon, 16);
-// upis do otkaza gde je druga serija ispod donjeg broja nije promašaj za lakšu nedelju, a kad ni prva ne stigne jeste
-assert.strictEqual(N.palo(ob([[22, 12], [22, 7]])), false);
-assert.strictEqual(N.palo(ob([[22, 7], [22, 5]])), true);
+
 // kucanje sa telefona
 assert.strictEqual(N.srediTekst('Sklekovi 3x15'), 'Sklekovi 3×15');
 assert.strictEqual(N.srediTekst('Pregib 2 x 8-12 do otkaza'), 'Pregib 2×8–12 do otkaza');
@@ -272,8 +196,6 @@ assert.deepStrictEqual(N.serijePoMisicu(nedeljaPlana), {
 // izabrani mišići prolaze proveru kopije, a neispravni ne
 assert.ok(L.ispravnoStanje({ ...st, misici: svoji }));
 for (const lose of [[], { x: [] }, { x: 'Grudi' }, { x: [1] }, { x: ['Grudi', 'Grudi'] }, null]) assert.ok(!L.ispravnoStanje({ ...st, misici: lose }), JSON.stringify(lose));
-assert.strictEqual(N.predlog({ ...plank, osecaj: 'tesko' }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
-assert.strictEqual(N.predlog({ ...plank, sets: [[0, 40]] }, { serije: 2, pon: 60, sek: true }, 'Plank', 0, '2026-12-22').pon, 60);
 const log = { '2026-12-14': { a: { ime: 'Zgib', sets: [[0, 8]], cilj, osecaj: 'taman' } } };
 assert.strictEqual(N.istorija(log, 'Zgib', '2026-12-21').length, 1);
 assert.strictEqual(N.istorija(log, 'Zgib', '2026-12-14').length, 0);
@@ -486,11 +408,9 @@ assert.ok(!L.izborPredloga([L.PREDLOZI[1]], 0).includes(L.PREDLOZI[1])); // već
 assert.deepStrictEqual(L.izborPredloga([], L.PREDLOZI.length - 1), [L.PREDLOZI.at(-1), L.PREDLOZI[0], L.PREDLOZI[1]]); // prelazi preko kraja
 assert.strictEqual(L.izborPredloga(L.PREDLOZI.slice(1), 5).length, 1); // ostao samo jedan slobodan
 
-// oprema: boja i sličica za svaki nivo, mirna slika kartice za svaki nivo
-const { lik, predmet, BOJE_OPREME: B } = require('./lik.js');
-assert.strictEqual(B.length, L.NIVOI.length);
-for (let i = 0; i < 10; i++) assert.ok(lik(i).includes(`p-${i}.webp`) && predmet(i).includes('<svg') && predmet(i).includes(B[i]), `oprema ${i}`);
-assert.ok(lik(99).includes('p-9.webp') && lik(NaN).includes('p-0.webp'));
+// lik: osnovne slike i svaki stadion iz ormara postoje kao kartica i kao podloga za duel
+for (const f of ['lik', 'ti', 'bos', 'stari']) assert.ok(require('node:fs').existsSync(`lik3d/slike/${f}.webp`), f);
+for (const s of [...L.TERENI, 'noc']) for (const v of ['kartica', 'duel']) assert.ok(require('node:fs').existsSync(`lik3d/stadioni/${s}-${v}.webp`), `${s}-${v}`);
 
 // mišići od pravog treninga: deo tela po najboljoj seriji, prema punoj snazi (rekord ili dvostruka početna procena)
 const sn = (log, rekordi, svoji) => N.snagaMisica(log, rekordi, 75, svoji);
@@ -572,22 +492,16 @@ assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12
 assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 360 } } }, '2026-12-15'), 0.5);
 assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 480 } } }, '2026-12-15'), 0);
 assert.deepStrictEqual([{ ti: 30, pro: 20 }, { ti: 21, pro: 12 }, { ti: 5, pro: 15 }].map(L.raspolozenjeStarog), ['nervozan', 'miran', 'zavaljen']);
-// teniseri na terenu su sličice 3D modela: list se bira po nivou, mišićima i kosi, kadar po stanju
+// teniseri na terenu su sličice 3D modela; kadar po umoru
 const LK = require('./lik.js');
 const fs = require('fs');
-assert.strictEqual(LK.teniserSlika(0, { misici: 0 }), 'ti-0-0-0');
-assert.strictEqual(LK.teniserSlika(3, { misici: 0.5, kosa: 0.5 }), 'ti-3-1-1');
-assert.strictEqual(LK.teniserSlika(9, { misici: 1, kosa: 1 }), 'ti-9-2-0'); // ispod kačketa se kosa ne vidi
-assert.strictEqual(LK.teniserSlika(2, { misici: { ruke: 1 } }), 'ti-2-0-0'); // jedan deo tela nije ceo lik
-for (let i = 0; i < 10; i++) for (const m of [0, 0.5, 1]) for (const kosa of [0, 1]) for (const umor of [0, 1]) {
-  const s = LK.teniserBocno(i, { misici: m, kosa, umor });
-  assert.ok(fs.existsSync(s.match(/href="([^"]+)"/)[1]), `nema lista za nivo ${i}`);
-  assert.ok(s.includes(LK.kadarTransform('ti', umor ? 'umor' : 'mir')) && !/NaN|undefined|Infinity/.test(s));
+for (const umor of [0, 1]) {
+  const s = LK.teniserBocno('lik3d/slike/ti.webp', umor);
+  assert.ok(s.includes('lik3d/slike/ti.webp') && s.includes(LK.kadarTransform('ti', umor ? 'umor' : 'mir')) && !/NaN|undefined|Infinity/.test(s));
 }
 for (const st of ['miran', 'nervozan', 'zavaljen']) assert.ok(LK.stariJaBocno(st).includes(LK.kadarTransform('pro', st)) && LK.stariJaBocno(st).includes('stari.webp'));
 assert.strictEqual(new Set(['miran', 'nervozan', 'zavaljen'].map(LK.stariJaBocno)).size, 3);
-for (const f of ['bos', ...Array.from({ length: 10 }, (_, i) => `p-${i}`)]) assert.ok(fs.existsSync(`lik3d/slike/${f}.webp`), f);
-for (const f of ['lik.gz', 'dlake.gz', 'scena.js', 'lik3d.js', 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
+for (const f of ['lik.gz', 'dlake.gz', 'udarci.gz', 'scena.js', 'lik3d.js', 'duel3d.js', 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
 // servis: svaki kadar postoji na oba lista, udarac je iznad glave i ispred tela, trenuci idu redom
 for (const ko of ['ti', 'pro']) {
   for (const t of LK.SERVIS_KADROVI) assert.ok(LK.LIST[ko].red.includes(`s${t}`) && LK.rukaU(ko, `s${t}`).every(Number.isFinite), `${ko} s${t}`);

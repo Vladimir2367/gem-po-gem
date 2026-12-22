@@ -1,6 +1,7 @@
 'use strict';
-// ishrana.js se u pregledaču učitava pre ovog fajla; u testovima ga učitava require.
+// ishrana.js i ormar.js se u pregledaču učitavaju pre ovog fajla; u testovima ih učitava require.
 const ISH = typeof module !== 'undefined' ? require('./ishrana.js') : ISHRANA;
+const ORM = typeof module !== 'undefined' ? require('./ormar.js') : ORMAR;
 // Čista logika (datumi, XP, nivoi, vreme) – koristi je aplikacija i test.js.
 
 const XP_STAVKA = 10;
@@ -25,18 +26,18 @@ const novaAktivnost = (aktivnosti, ime, id) => {
   return boja ? { id, ime, boja } : null;
 };
 
-// oprema: šta tvoj teniser dobija na tom nivou (crta se u Karijeri i na terenu, ostaje i posle)
+// oprema: komplet koji nivo donosi u ormar (ORMAR.KOMPLETI, isti redosled)
 const NIVOI = [
-  { xp: 0, ime: 'Početnik', opis: 'Svaki šampion je krenuo od nule.', oprema: 'reket' },
-  { xp: 60, ime: 'Nikola Tesla', opis: 'Radoznalost i upornost.', oprema: 'traka za glavu' },
-  { xp: 150, ime: 'Brus Li', opis: 'Disciplina tela i uma.', oprema: 'znojnica' },
-  { xp: 300, ime: 'Marija Kiri', opis: 'Strpljenje i istraživanje.', oprema: 'majica sa prugom' },
-  { xp: 500, ime: 'Novak Đoković', opis: 'Mirna glava kad je najteže.', oprema: 'patike' },
-  { xp: 800, ime: 'Muhamed Ali', opis: 'Vera u sebe.', oprema: 'kačket' },
-  { xp: 1200, ime: 'Kobi Brajant', opis: 'Rad kad niko ne gleda.', oprema: 'naočare za sunce' },
-  { xp: 1700, ime: 'Leonardo da Vinči', opis: 'Učenje bez granica.', oprema: 'torba za rekete' },
-  { xp: 2500, ime: 'Marko Aurelije', opis: 'Vlast nad samim sobom.', oprema: 'rezervna loptica' },
-  { xp: 3500, ime: 'Legenda', opis: 'Tvoj sopstveni nivo.', oprema: 'pehar' },
+  { xp: 0, ime: 'Početnik', opis: 'Svaki šampion je krenuo od nule.', oprema: 'početni komplet' },
+  { xp: 60, ime: 'Nikola Tesla', opis: 'Radoznalost i upornost.', oprema: 'majica bez rukava i bela traka' },
+  { xp: 150, ime: 'Brus Li', opis: 'Disciplina tela i uma.', oprema: 'plavi komplet' },
+  { xp: 300, ime: 'Marija Kiri', opis: 'Strpljenje i istraživanje.', oprema: 'komplet za travu' },
+  { xp: 500, ime: 'Novak Đoković', opis: 'Mirna glava kad je najteže.', oprema: 'krem komplet' },
+  { xp: 800, ime: 'Muhamed Ali', opis: 'Vera u sebe.', oprema: 'crveni komplet' },
+  { xp: 1200, ime: 'Kobi Brajant', opis: 'Rad kad niko ne gleda.', oprema: 'komplet „Loptica“' },
+  { xp: 1700, ime: 'Leonardo da Vinči', opis: 'Učenje bez granica.', oprema: 'komplet „Suton“' },
+  { xp: 2500, ime: 'Marko Aurelije', opis: 'Vlast nad samim sobom.', oprema: 'komplet „Ponoć“' },
+  { xp: 3500, ime: 'Legenda', opis: 'Tvoj sopstveni nivo.', oprema: 'zlatni komplet' },
 ];
 
 // "Umesto skrola": kratko, bez telefona, može odmah. Poređano izmešano (vežba, telo, glava, kuća), da trojke budu raznolike.
@@ -255,7 +256,7 @@ const novoStanje = (danas) => ({
 const CILJ = 100;
 const TERENI = ['beton', 'trava', 'dvorana', 'sljaka'];
 const IME_TERENA = { beton: 'Beton', trava: 'Trava', dvorana: 'Dvorana', sljaka: 'Šljaka' };
-const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4, ceoTrening: 3 };
+const BODOVI = { tik: 1, rekord: 3, uspeh: 3, san: 2, bezSkrola: 4, ceoTrening: 3, duel: 2 };
 
 // Težina stavke: lako 1, srednje 2, teško 3 poena. Nova stavka nosi 1, a više se bira dodirom na crtice.
 // Kvačica pamti težinu u trenutku štikliranja (s.tez), pa promena važi od sledeće kvačice, ne unazad.
@@ -303,7 +304,8 @@ const poeniZaDan = (s, k) => {
   const u = s.done[k] || {};
   const kvacice = Object.keys(u).reduce((n, id) => n + (s.tez?.[k]?.[id] ?? BODOVI.tik), 0);
   const ceo = s.tez?.[k]?._trening ? BODOVI.ceoTrening : 0;
-  return { ti: kvacice + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro + (pauza ? 0 : poeniZamke(s.zamka?.[k])) };
+  const duel = s.dueli?.[k]?.pobeda ? BODOVI.duel : 0;
+  return { ti: kvacice + duel + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro + (pauza ? 0 : poeniZamke(s.zamka?.[k])) };
 };
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
@@ -329,14 +331,95 @@ const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno, skrolUpis
   pro: 2 * (stavki - stavkiUradjeno) + (trening > 0 && treningUradjeno === 0 ? 10 : 0) + (skrolUpisan ? 0 : BODOVI.bezSkrola),
 });
 
+// Trening pomeren prevlačenjem: S.pomereno[dan iz plana] = dan kad se radi. Dan iz plana je tada slobodan (nema kazne),
+// a vežbe koje su tog dana ipak urađene ostaju na njemu i ne ponavljaju se.
+const treninziDana = (s, k) => {
+  const p = s.pomereno || {};
+  const u = s.done[k] || {};
+  const iz = (d, uradjeno) => vidljive(s.training.filter((t) => t.day === danUNedelji(d)), d, uradjeno);
+  const svoji = p[k] ? iz(k, u).filter((t) => t.id in u) : iz(k, u);
+  const stigli = Object.keys(p).filter((d) => p[d] === k).sort().flatMap((d) => iz(d, {}).filter((t) => t.id in u || !(t.id in (s.done[d] || {}))));
+  return [...svoji, ...stigli];
+};
+const nedeljaKraj = (k) => pomeri(k, 6 - danUNedelji(k));
+// Pomera trening sa dana `od` na `na`. Ako je tamo već trening, on i svi iza njega idu dan kasnije, do nedelje; ako nema mesta, rade se zajedno.
+// Vraća novo S.pomereno (staro ostaje za „Vrati“).
+const pomeriTrening = (s, od, na) => {
+  const p = { ...(s.pomereno || {}) };
+  const planDan = (k) => p[k] ? [] : s.training.some((t) => t.day === danUNedelji(k) && t.from <= k && (!t.to || k < t.to)) ? [k] : [];
+  const naDanu = (k) => [...planDan(k), ...Object.keys(p).filter((d) => p[d] === k)];
+  const kraj = nedeljaKraj(od);
+  let nosim = naDanu(od);
+  let lanac = [];
+  for (let k = na; nosim.length; k = pomeri(k, 1)) {
+    if (k > kraj) { lanac = null; break; }
+    const tu = naDanu(k);
+    lanac.push([nosim, k]);
+    nosim = tu;
+  }
+  for (const [izvori, k] of lanac || [[naDanu(od), na]]) for (const d of izvori) p[d] = k;
+  for (const d of Object.keys(p)) if (p[d] === d) delete p[d];
+  return p;
+};
 // Stavke koje važe za dan k (obrisane od tog dana nestaju, urađene ostaju).
-const stavkeZa = (s, k) => {
-  const uradjeno = s.done[k] || {};
-  return {
-    habits: vidljive(s.habits, k, uradjeno),
-    tasks: [...(s.tasks[k] || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99')),
-    training: vidljive(s.training.filter((t) => t.day === danUNedelji(k)), k, uradjeno),
-  };
+const stavkeZa = (s, k) => ({
+  habits: vidljive(s.habits, k, s.done[k]),
+  tasks: [...(s.tasks[k] || [])].sort((a, b) => (a.time || '99').localeCompare(b.time || '99')),
+  training: treninziDana(s, k),
+});
+
+// ---------- gem dana: svaki dan je jedan gem, četiri dela dana su četiri poena (15, 30, 40, gem) ----------
+const POENI_GEMA = ['0', '15', '30', '40', 'gem'];
+// Delovi dana, uvek ista četiri: jutro, trening (na dan odmora oporavak), umesto skrola, plan dana. `ima` = poen je osvojen.
+const deloviDana = (s, k) => {
+  const { habits, tasks, training } = stavkeZa(s, k);
+  const u = s.done[k] || {};
+  const broj = (a) => a.filter((x) => x.id in u).length;
+  const deo = (id, ime, a, cilj) => ({ id, ime, ura: broj(a), od: a.length, cilj, ima: a.length > 0 && broj(a) >= cilj });
+  const jutro = habits.filter((h) => h.jutro);
+  const ostale = habits.filter((h) => !h.jutro);
+  const san = s.time[k]?.san || 0;
+  return [
+    deo('jutro', 'Jutro', jutro, jutro.length),
+    training.length ? deo('trening', 'Trening', training, Math.ceil((training.length * 2) / 3)) : { id: 'oporavak', ime: 'Oporavak', ura: san, od: SAN_CILJ, cilj: SAN_CILJ, ima: san >= SAN_CILJ },
+    deo('navike', 'Umesto skrola', ostale, Math.ceil(ostale.length / 2)),
+    deo('plan', 'Plan dana', tasks, Math.ceil((tasks.length * 2) / 3)),
+  ];
+};
+// Stari ja uzima poen za svakih pola sata skrola i za svaka tri kažnjena otvaranja iz zamke. Na loš dan su tri urađene stvari dovoljne.
+// Vraća { ti, pro (0–4), delovi, tvoj }; tvoj = gem je osvojen. Na dan tajm-auta se ne igra (null).
+const gemDana = (s, k) => {
+  if (s.tajmaut?.includes(k)) return null;
+  const delovi = deloviDana(s, k);
+  const los = Boolean(s.losDani?.includes(k)) && Object.keys(s.done[k] || {}).length >= LOS_DAN_MINIMUM;
+  const ti = los ? 4 : delovi.filter((d) => d.ima).length;
+  const pro = Math.min(4, Math.floor((s.time[k]?.skrol || 0) / 30) + Math.floor(poeniZamke(s.zamka?.[k]) / 3));
+  // oba na četiri: izjednačenje, a gem uzimaš ako je urađeno baš sve
+  const sve = delovi.every((d) => d.ura >= d.od);
+  if (ti === 4 && (pro < 4 || sve || los)) return { ti, pro: Math.min(3, pro), delovi, tvoj: true };
+  return { ti: Math.min(3, ti), pro: ti === 4 ? 3 : pro, delovi, tvoj: false };
+};
+// Osvojeni gemovi (S.gemovi) zaredom, do danas; današnji se računa čim je osvojen, a dok nije, niz traje od juče. Tajm-aut ga ne prekida.
+const nizGemova = (s, danas) => {
+  const g = s.gemovi || {};
+  let k = g[danas] ? danas : pomeri(danas, -1);
+  let n = 0;
+  for (;;) {
+    if (g[k]) n++;
+    else if (!s.tajmaut?.includes(k)) return n;
+    k = pomeri(k, -1);
+  }
+};
+// Set nedelje: tvoji gemovi i dani koje je uzeo Stari ja (prošli dani bez gema, od početka i bez tajm-auta).
+const setNedelje = (s, danas) => {
+  const pon = pomeri(danas, -danUNedelji(danas));
+  let ti = 0;
+  let pro = 0;
+  for (let k = pon; k <= danas; k = pomeri(k, 1)) {
+    if (s.gemovi?.[k]) ti++;
+    else if (k < danas && k >= (s.pocetak || '') && !s.tajmaut?.includes(k)) pro++;
+  }
+  return { ti, pro };
 };
 
 // Skrol se traži tek od dana kad je pravilo stiglo (skrolOd), da stari dani ne budu kažnjeni unazad.
@@ -411,7 +494,8 @@ const ispravnoStanje = (s) => {
   const brojevi = (o) => obj(o) && Object.values(o).every(Number.isFinite);
   const zapis = (z) =>
     obj(z) && typeof z.ime === 'string' && obj(z.cilj) && brojevi({ a: z.cilj.serije, b: z.cilj.pon }) &&
-    Array.isArray(z.sets) && z.sets.length > 0 && z.sets.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite));
+    Array.isArray(z.sets) && z.sets.length > 0 && z.sets.every((x) => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) &&
+    (z.rez === undefined || (Array.isArray(z.rez) && z.rez.length === z.sets.length && z.rez.every((r) => r === null || (Number.isInteger(r) && r >= 0 && r <= 4))));
   const datum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
   const serija = (kg, pon) => Number.isFinite(kg) && kg >= 0 && Number.isInteger(pon) && pon > 0;
   const rekord = (r) => obj(r) && /^r-[a-z0-9]+$/.test(r.id) && typeof r.ime === 'string' && r.ime.length > 0 && r.ime.length <= 60 &&
@@ -439,6 +523,10 @@ const ispravnoStanje = (s) => {
     (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
     [s.skrolOd, s.izvestaj, s.kopija, s.bodovanjeOd, s.sisanje].every((d) => d === undefined || datum(d)) &&
+    (s.pomereno === undefined || (obj(s.pomereno) && Object.entries(s.pomereno).every((x) => x.every(datum)))) &&
+    (s.gemovi === undefined || (obj(s.gemovi) && Object.entries(s.gemovi).every(([k, v]) => datum(k) && v === true))) &&
+    (s.ormar === undefined || ORM.ispravan(s.ormar)) &&
+    (s.dueli === undefined || (obj(s.dueli) && Object.entries(s.dueli).every(([k, d]) => datum(k) && obj(d) && brojevi({ a: d.ti, b: d.pro }) && typeof d.pobeda === 'boolean'))) &&
     (s.tez === undefined || (obj(s.tez) && Object.entries(s.tez).every(([k, d]) => datum(k) && obj(d) && Object.values(d).every((w) => [1, 2, 3].includes(w))))) &&
     (s.jutroV === undefined || Number.isInteger(s.jutroV)) &&
     (s.jutroSat === undefined || /^(0[5-9]|10):(00|15|30|45)$/.test(s.jutroSat)) &&
@@ -490,5 +578,6 @@ if (typeof module !== 'undefined') {
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
     STARI_JA, ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
+    treninziDana, pomeriTrening, POENI_GEMA, deloviDana, gemDana, nizGemova, setNedelje,
   };
 }

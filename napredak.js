@@ -1,5 +1,5 @@
 'use strict';
-// Kilaže: šta predložiti sledeći put na osnovu onoga što je upisano.
+// Čitanje vežbi iz teksta, istorija, rekordi i mišići. Predlog kilaže za sledeću seriju je u trener.js.
 
 // Oprezne početne procene (kg) za povratak posle pauze. Kod bučica: jedna bučica.
 const POCETNE = {
@@ -21,7 +21,6 @@ const POCETNE = {
   'Dead bug': 0, 'Plank': 0, 'Bočni plank': 0, 'Pallof press': 10, 'Trbušnjaci na sajli': 25,
   'Podizanje kolena u visu': 0, 'Podizanje nogu u visu': 0, 'Podizanje nogu ležeći': 0, 'Točak za stomak': 0,
 };
-const VELIKE_NOGE = new Set(['Čučanj', 'Hack čučanj', 'Potisak nogama', 'Rumunsko mrtvo dizanje', 'Hip thrust', 'Glute bridge', 'Listovi na presi']);
 
 // "3×8", "3×20 s" ili raspon "2×8–12" (serije do otkaza: `do` je gornji broj ponavljanja) iz teksta vežbe.
 const mera = (tekst) => {
@@ -54,94 +53,8 @@ const radnaKg = (sets) => {
   return [...broj].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
 };
 
-// Kako je prošlo (`osecaj` u upisu): lako, taman (uspeo), tesko (jedva, ali uspeo), nije (nisam uspeo), bol.
-const minPonZa = (z) => Math.min(...z.sets.map((s) => s[1]));
-const proslo = (z) => z.osecaj !== 'nije' && z.sets.length >= z.cilj.serije && minPonZa(z) >= z.cilj.pon;
-// Stvarno nije išlo: bolelo, „nisam uspeo“, ili ni najbolja serija do otkaza (kod obične: najslabija) nije stigla do cilja.
-const palo = (z) => z.osecaj === 'nije' || z.osecaj === 'bol' || (z.cilj.do ? Math.max(...z.sets.map((s) => s[1])) : minPonZa(z)) < z.cilj.pon;
-
-// Lakša nedelja (deload): prethodne nedelje je bar pola upisanih vežbi palo (vidi `palo`).
-// Gleda se kalendarska nedelja pre one u kojoj je `datum`; treba bar 4 upisa, da jedan loš dan ne obori sve.
 const pomakDana = (k, n) => new Date(Date.parse(k) + n * 864e5).toISOString().slice(0, 10);
 const razmakDana = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-const ponedeljakNedelje = (k) => pomakDana(k, -((new Date(Date.parse(k)).getUTCDay() + 6) % 7));
-const lakaNedelja = (log, datum) => {
-  const pon = ponedeljakNedelje(datum);
-  const od = pomakDana(pon, -7);
-  const zapisi = Object.keys(log || {}).filter((k) => k >= od && k < pon).flatMap((k) => Object.values(log[k]));
-  return zapisi.length >= 4 && zapisi.filter(palo).length * 2 >= zapisi.length;
-};
-
-// prosli: poslednji upis te vežbe; pretprosli: onaj pre njega (zastoj); laka: lakša nedelja (lakaNedelja).
-const predlog = (prosli, cilj, ime, pocetna, datum, { pretprosli, laka = false } = {}) => {
-  const p = (kg, razlog, pon = cilj.pon) => ({ kg, pon, razlog });
-  if (!prosli) return p(pocetna, 'Prva procena, ispravi po osećaju.');
-  const kg = radnaKg(prosli.sets);
-  const minPon = minPonZa(prosli);
-  const sveProslo = proslo(prosli);
-  const korak = kg < 15 ? 1 : kg < 30 ? 2 : VELIKE_NOGE.has(ime) ? 5 : 2.5;
-  const zaokruzi = (x) => Math.round(x / korak) * korak;
-  if (prosli.osecaj === 'bol') return p(zaokruzi(kg * 0.8), 'Prošli put je bolelo, zato 20% lakše. Ako opet zaboli, stani i javi se lekaru.');
-  if ((Date.parse(datum) - Date.parse(prosli.datum)) / 864e5 > 21) return p(zaokruzi(kg * 0.9), 'Prošlo je više od 3 nedelje, kreni 10% lakše.');
-  if (laka) { // bez tega (zgib, plank) lakše znači 80% ponavljanja ili vremena; drugi put iste nedelje se ne spušta ponovo
-    const pon = kg === 0 ? Math.max(1, Math.round(cilj.pon * 0.8)) : cilj.pon;
-    if (prosli.datum >= ponedeljakNedelje(datum)) return p(kg, 'Lakša nedelja: isto kao ranije ove nedelje, bez otkaza.', pon);
-    return p(zaokruzi(kg * 0.9), 'Lakša nedelja: prošle je dosta serija palo. Malo lakše i bez otkaza, da se telo oporavi, pa opet jače.', pon);
-  }
-  // Raspon do otkaza (2×8–12): isti teg dok prva serija ne stigne do gornjeg broja, a ostale bar do donjeg; onda teže.
-  // Teg je najteži koji je ušao u raspon (40, 40, 45 × 15 → 45), da predlog nikad ne bude lakši od urađenog.
-  if (cilj.do) {
-    const uRasponu = prosli.sets.filter((s) => s[1] >= cilj.pon);
-    const teg = uRasponu.length ? Math.max(...uRasponu.map((s) => s[0])) : kg;
-    const naTegu = prosli.sets.filter((s) => s[0] === teg).map((s) => s[1]);
-    const najvise = Math.max(...naTegu);
-    const jos = Math.min(cilj.do, Math.max(cilj.pon, najvise + 1));
-    if (teg === 0) {
-      return najvise >= cilj.do ? p(0, 'Stigao si do gornjeg broja: dodaj mali teg ili teži oblik vežbe.', cilj.do)
-        : p(0, `Do otkaza. Cilj: bar ${jos} u prvoj seriji.`, jos);
-    }
-    if (prosli.osecaj !== 'nije' && najvise >= cilj.do && Math.min(...naTegu) >= cilj.pon) {
-      return p(teg + (najvise >= cilj.do + 3 ? 2 : 1) * korak, 'Prva serija do gornjeg broja: teže, pa opet od donjeg broja do otkaza.', cilj.pon);
-    }
-    if (najvise < cilj.pon - 2) return p(Math.max(0, teg - korak), 'Preteško za ovaj raspon: malo lakše, pa do otkaza.', cilj.pon);
-    return p(teg, `Isti teg do otkaza. Cilj: bar ${jos} u prvoj seriji.`, jos);
-  }
-  const novaMera = cilj.pon !== prosli.cilj.pon;
-  // Kod držanja se gleda vreme; manje serija od cilja znači isto vreme, ali u svim serijama.
-  if (cilj.sek) {
-    if (minPon < cilj.pon || prosli.osecaj === 'nije') return p(kg, 'Ciljaj puno vreme.');
-    if (prosli.sets.length < cilj.serije) return p(kg, 'Vreme je tu, sad ga drži u svim serijama.', minPon);
-    return prosli.osecaj === 'tesko' ? p(kg, 'Prošlo je, ali jedva. Isto vreme.', minPon) : p(kg, 'Sve je prošlo, probaj 5 s duže.', Math.min(minPon + 5, 90));
-  }
-  if (kg === 0) {
-    if (!sveProslo || novaMera) return p(0, 'Ciljaj sva ponavljanja.');
-    return minPon >= cilj.pon + 4 ? p(2.5, 'Daleko iznad cilja, dodaj mali teg.') : p(0, 'Sve je prošlo, probaj ponavljanje više.', minPon + 1);
-  }
-  // Drugi broj ponavljanja (nova faza ili drugi dan): preračunaj, najviše dva koraka naviše.
-  if (novaMera) return p(Math.min(zaokruzi((kg * (30 + minPon)) / (30 + cilj.pon)), kg + 2 * korak), 'Drugi broj ponavljanja, kilaža je preračunata iz prošlog puta.');
-  if (!sveProslo) {
-    // Zastoj: i prošli put nije prošlo, na istoj ili većoj kilaži. Spust od 10% pa ponovo gore probija zastoj.
-    if (pretprosli && !proslo(pretprosli) && radnaKg(pretprosli.sets) >= kg) return p(zaokruzi(kg * 0.9), 'Dva puta zaredom nije prošlo. 10% lakše, pa se gradi ponovo: tako se probija zastoj.');
-    return minPon <= cilj.pon - 3 ? p(Math.max(0, kg - korak), 'Falilo je dosta ponavljanja, malo lakše.') : p(kg, 'Ista kilaža dok ne prođu sve serije.');
-  }
-  if (prosli.osecaj === 'tesko') return p(kg, 'Uspeo si, ali jedva. Ista kilaža još jednom; kad prođe sigurnije, ide teže.');
-  // Polazi od najteže serije koja je prošla cilj. Ako je urađena u manje serija od cilja, sledeći put sve serije na njoj;
-  // mnogo ponavljanja preko cilja (45×15 kad je cilj 12) daje veći skok, najviše 3 koraka.
-  const vrh = Math.max(...prosli.sets.filter((s) => s[1] >= cilj.pon).map((s) => s[0]));
-  const naVrhu = prosli.sets.filter((s) => s[0] === vrh);
-  const ponNaVrhu = Math.min(...naVrhu.map((s) => s[1]));
-  const sviNaVrhu = naVrhu.length >= prosli.cilj.serije;
-  const lako = prosli.osecaj === 'lako';
-  // Mali teg (korak je preko 10%, npr. bučica od 7 kg): prvo ponavljanja, pa tek onda teži teg.
-  const mali = korak / vrh > 0.1;
-  if (mali && !lako && sviNaVrhu && ponNaVrhu < cilj.pon + 3) return p(vrh, 'Mali teg skače previše odjednom: prvo 2 ponavljanja više, pa teži.', ponNaVrhu + 2);
-  const preko = ponNaVrhu >= cilj.pon + 3 ? zaokruzi((vrh * (30 + ponNaVrhu)) / (30 + cilj.pon)) : 0;
-  const osnova = vrh + (sviNaVrhu ? korak : 0);
-  const novo = Math.min(Math.max(osnova, preko) + (lako && !mali ? korak : 0), vrh + 3 * korak);
-  if (preko > osnova) return p(novo, 'Bilo je dosta ponavljanja preko cilja, veći skok.');
-  if (!sviNaVrhu) return p(novo, lako ? 'Najteža serija je bila laka: sve serije malo teže od nje.' : 'Sve serije sa težinom tvoje najteže serije.');
-  return p(novo, lako ? 'Bilo je lako, veći skok.' : 'Sve serije su prošle, dodajemo malo.');
-};
 
 // ---------- rekordi ----------
 // Vežbe gde se diže sopstveno telo: snaga se računa sa telesnom težinom (zgib sa +20 kg je telo + 20).
@@ -279,7 +192,7 @@ const opisSerija = (sets, sek) => sets.map(([kg, pon]) => `${kg ? `${broj(kg)}×
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, palo, lakaNedelja, predlog, opisSerija,
+    POCETNE, mera, srediTekst, bezKg, pocetnaKg, istorija, najbolja, jeBolje, radnaKg, opisSerija,
     jedanPut, kaRekordu, MISICI, RADE, uprosti, misiciVezbe, serijePoMisicu, DELOVI, snagaMisica, bezRamena, SIPKA, tegovi, zagrevanje,
     korakBosa, pobediBosa,
   };

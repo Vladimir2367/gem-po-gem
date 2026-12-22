@@ -154,7 +154,7 @@ for (const [opis, losi] of [
 // ---------- u pregledaču je jedino globalno ime ISHRANA (napredak.js već ima `broj` i `mera` na vrhu) ----------
 const vrh = (f) => [...fs.readFileSync(f, 'utf8').matchAll(/^(?:const|let|var|function|class)\s+([\w$]+)/gm)].map((m) => m[1]);
 assert.deepStrictEqual(vrh('./ishrana.js'), ['ISHRANA']);
-for (const f of ['index.html', 'logika.js', 'napredak.js', 'plan.js', 'vezbe.js', 'lik.js', 'tenis.js', 'izvestaj.js', 'zzfx.js']) {
+for (const f of ['index.html', 'logika.js', 'ormar.js', 'pocetna.js', 'duel.js', 'napredak.js', 'trener.js', 'plan.js', 'vezbe.js', 'lik.js', 'tenis.js', 'izvestaj.js', 'zzfx.js']) {
   assert.ok(!vrh(f).includes('ISHRANA'), f);
 }
 

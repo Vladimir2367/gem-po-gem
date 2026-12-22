@@ -5,7 +5,7 @@ const KES = 'gem-po-gem-';
 const STRANA = new URL('./', location).href;
 // Bez ovoga aplikacija ne radi. Ostalo (3D lik, sličice sa terena) ulazi u komplet kad prvi put zatreba.
 const FAJLOVI = [
-  './', 'ishrana.js', 'logika.js', 'plan.js', 'vezbe.js', 'napredak.js', 'zzfx.js', 'izvestaj.js', 'tenis.js', 'lik.js', 'vidzet.js',
+  './', 'ishrana.js', 'ormar.js', 'logika.js', 'plan.js', 'vezbe.js', 'napredak.js', 'trener.js', 'zzfx.js', 'izvestaj.js', 'tenis.js', 'lik.js', 'vidzet.js', 'pocetna.js', 'duel.js',
   'sah.js', 'sah-radnik.js', 'barkod.js', 'manifest.webmanifest', 'ikone/ikona-180.png', 'ikone/ikona-192.png',
   'fonts/sofia-sans-condensed-latin.woff2', 'fonts/sofia-sans-condensed-latin-ext.woff2',
   'zvuci/udarac.mp3', 'zvuci/odskok.mp3', 'zvuci/povik.mp3',

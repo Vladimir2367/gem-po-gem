@@ -2,7 +2,9 @@
 import * as THREE from './three/three.module.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, v3 = (a) => new V3(a[0], a[1], a[2]), st = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-export const BOJE = ['#ff5f3c', '#f04a37', '#f04a37', '#2b5fd0', '#ff5f3c', '#f3efe4', '#22324d', '#f04a37', '#d9f04a', '#e8b23a']; // oprema po nivou
+// Šta lik nosi: { majica: { kroj: 'rukav' | 'bez', tip, boja, b1, b2, rukav, okov }, sorc: { boja, pruga }, patike: { osn, boja, pertle }, carape: { boja, pruga }, reket: { ram, zice, drska },
+// traka, znojnica, sat, lancic, torba: boja ili null, pehar, lopta: true/false }. Komadi i boje su u ormar.js; ovde je samo ono što se podrazumeva.
+export const OSNOVNO = { majica: { kroj: 'rukav', tip: 0, boja: '#e9e7e0' }, sorc: { boja: '#24345a', pruga: '#e9e7e0' }, patike: { osn: '#f6f5f1', boja: '#c9ced8' }, carape: { boja: '#f1f0ec' }, reket: { ram: '#ff5f3c' }, sat: '#1b1e26' };
 
 /* ---------- svetlo za sve materijale ---------- */
 { const C = THREE.ShaderChunk, z = (k, a, b) => { if (!C[k].includes(a)) throw new Error('three: ' + k); C[k] = C[k].replace(a, b); };
@@ -15,12 +17,13 @@ export const BOJE = ['#ff5f3c', '#f04a37', '#f04a37', '#2b5fd0', '#ff5f3c', '#f3
 }
 
 /* ---------- učitavanje ---------- */
-function raspakuj(buf) {
+function raspakuj(buf, uz = null) { // uz = već učitan model: fajl nosi samo dodatne poze tkanine
   const n = new Uint32Array(buf, 0, 1)[0], z = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), o0 = 4 + n, geo = {}, u8 = new Uint8Array(buf, o0);
   for (const [o, n, k, w] of z.blok) { // polja su zapisana koordinata po koordinata, kao razlike (vidi upis() u spakuj.py)
     const t = u8.slice(o, o + n * w), c = w === 2 ? new Uint16Array(buf, o0 + o, n) : u8.subarray(o, o + n); let i = 0;
     for (let a = 0; a < k; a++) for (let j = a, v = 0; j < n; j += k, i++) { const d = w === 2 ? t[i] | t[i + n] << 8 : t[i]; c[j] = v += d >>> 1 ^ -(d & 1); }
   }
+  if (uz) { for (const d of z.poze) { const g = uz.geo[d.ime]; if (!g || g.attributes.position.count !== d.n) throw new Error('poze: ' + d.ime); for (const [k, [o, s]] of Object.entries(d.poze)) { const a = new Int16Array(buf, o0 + o, d.n * 3), b = new Float32Array(d.n * 3); for (let i = 0; i < b.length; i++) b[i] = a[i] * s; g.userData.poze[k] = b; } } return uz; }
   for (const d of z.delovi) {
     const g = new THREE.BufferGeometry(), N = d.n, f = (T, o, k) => new T(buf, o0 + o, k), A = (ime, niz, k, nor) => g.setAttribute(ime, new THREE.BufferAttribute(niz, k, nor));
     const q = f(Uint16Array, d.p[0], N * 3), P = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) P[i] = d.p[2][i % 3] + q[i] * d.p[1];
@@ -35,9 +38,12 @@ function raspakuj(buf) {
   }
   return { ...z, geo };
 }
-const PUT = new URL('.', import.meta.url).href; let _pod;
+const PUT = new URL('.', import.meta.url).href; let _pod, _ud;
+const uzmi = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).then((b) => { const [x, y] = new Uint8Array(b, 0, 2); return x === 31 && y === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }); // neki serveri .gz sami otpakuju
+/** Poze za udarce iz igre (forhend, bekhend, stav pred lopticu): poseban fajl, učita se tek kad zatreba. */
+export const ucitajUdarce = () => _ud ||= Promise.all([ucitaj(), uzmi(PUT + 'udarci.gz')]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _ud = null; throw e; });
 export function ucitaj(stari) { // jednom po stranici; `stari` je adresa modela „starog ja“ (samo za pravljenje sličica)
-  const uzmi = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).then((b) => { const [x, y] = new Uint8Array(b, 0, 2); return x === 31 && y === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }) /* neki serveri .gz sami otpakuju */, sl = (f, boja) => new THREE.TextureLoader().loadAsync(PUT + f).then((t) => { t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
+  const sl = (f, boja) => new THREE.TextureLoader().loadAsync(PUT + f).then((t) => { t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
   return _pod ||= Promise.all([uzmi(PUT + 'lik.gz'), uzmi(PUT + 'dlake.gz'), sl('koza.webp', 1), sl('oko.webp', 1), sl('patika.webp'), sl('patika_n.webp'), stari ? uzmi(stari) : null]).then(([a, b, koza, oko, patika, patikaN, c]) => { const d = raspakuj(a); if (c) Object.assign(d.geo, raspakuj(c).geo); return { ...d, dlake: b, koza, oko, patika, patikaN }; }).catch((e) => { _pod = null; throw e; });
 }
 
@@ -100,8 +106,33 @@ function tkanina(boja, { tip = 0, pruga = null, rap = .92, sjaj = .35, rebra = 0
         `vec2 kc = vP.xz - vec2(.001, .034); float rk = length(kc), kr = step(vTk.y, .815), du = (fract(atan(kc.x, kc.y) * .95493 + .5) - .5) * 1.0472 * rk; sav = kr * step(.03, vTk.y) * max(tr(du, .0007), .55 * tr(abs(du) - .0042, .0005) * step(-.4, sin(vTk.y * 420.)));
         sav = max(sav, (1. - kr) * .5 * tr((fract((vTk.y - .84) * 42.) - .5) / 42., .0011)); vec2 zn = vec2(vP.x - .001, (vP.y - 1.822) * 1.20); float rz = length(zn), px2 = fwidth(rz) + 1e-6, lz = max(tr(length(zn - vec2(.0245, 0.)) - .0180, .0011), tr(length(zn + vec2(.0245, 0.)) - .0180, .0011));
         if (kr > .5 && vP.z > .05) { sav *= smoothstep(.0165, .0185, rz); diffuseColor.rgb = mix(diffuseColor.rgb, mix(uPruga, vec3(.86, .83, .75), lz), smoothstep(.0165 + px2, .0165 - px2, rz)); }` : ''}
+      ${tip === 5 ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uPruga, uIma * tr(vMera.x, .0042));' : ''}
       ${rebra ? 'diffuseColor.rgb *= 1. - .16 * (.5 + .5 * sin(vTk.x * uRebra)) * clamp(1. / (fwidth(vTk.x) * uRebra), 0., 1.);' : ''}
       diffuseColor.rgb *= 1. - .32 * sav; if (!gl_FrontFacing) diffuseColor.rgb *= .55;`); };
+  return m;
+}
+// Majice: svi uzorci su u jednom programu (uTip), pa promena odeće ne prevodi šejder ponovo. vP je mesto na telu u mirovanju, u metrima (x levo, y gore, z napred).
+const UZORAK = `
+  float px3 = fwidth(vP.x) + fwidth(vP.y) + 1e-6, r_ = uRukav, x_ = vP.x, y_ = vP.y, ax_ = abs(vP.x), pr_ = step(0., vP.z); vec3 b_ = uB1, c_ = uB2; float m1 = 0., m2 = 0.;
+  #define IV(d) smoothstep(px3, -px3, d)
+  if (uTip == 1) { if (r_ < .5) { m1 = IV(abs(y_ - 1.318) - .019); m2 = max(IV(abs(y_ - 1.349) - .0035), IV(abs(y_ - 1.287) - .0035)); } else m1 = tr(vMera.y - .034, .006); }                       // jedna široka pruga preko grudi
+  else if (uTip == 2) { float f = abs(fract(x_ / .030 + .5) - .5) * .030; m1 = (r_ < .5) ? IV(f - .0011) : 0.; }                                                                                         // tanke uspravne pruge
+  else if (uTip == 3) { float d = (y_ - 1.27) - .62 * x_; m1 = (r_ < .5) ? IV(abs(d) - .040) : 0.; m2 = (r_ < .5) ? IV(abs(d - .062) - .0045) : 0.; }                                                     // lenta preko grudi
+  else if (uTip == 4) { m1 = (r_ < .5) ? IV(1.262 - y_ + .07 * ax_) : 1.; m2 = (r_ < .5) ? IV(abs(y_ - 1.258 - .07 * ax_) - .0048) : 0.; }                                                                // gornji deo i rukavi u drugoj boji
+  else if (uTip == 5) { float s = .150 - .10 * (y_ - 1.1); m1 = (r_ < .5) ? IV(s - ax_) : 0.; m2 = (r_ < .5) ? IV(abs(ax_ - s) - .0026) : 0.; }                                                           // bočni paneli: struk izgleda uži
+  else if (uTip == 6) { m1 = r_; }                                                                                                                                                                       // rukavi u drugoj boji
+  else if (uTip == 7) { float d = abs(length(vec2(x_ + .245, (y_ - 1.24) * .92)) - .205); m1 = (r_ < .5) ? IV(d - .0085) : 0.; d = abs(length(vec2(x_ - .245, (y_ - 1.24) * .92)) - .205); m1 = max(m1, (r_ < .5) ? IV(d - .0085) : 0.); } // šav teniske loptice
+  else if (uTip == 8) { m1 = clamp((1.42 - y_) / .52, 0., 1.); m1 = m1 * m1 * (3. - 2. * m1); if (r_ > .5) m1 = 0.; }                                                                                     // preliv naniže
+  else if (uTip == 9) { float d = y_ - 1.24 - .55 * ax_; m1 = (r_ < .5) ? IV(abs(d) - .016) : 0.; m2 = (r_ < .5) ? IV(abs(d - .046) - .008) : 0.; }                                                      // ševron ka ramenima
+  else if (uTip == 10) { vec2 g = vec2(x_, y_) / .021; g.x += .5 * mod(floor(g.y), 2.); vec2 q = fract(g) - .5; m1 = (1. - smoothstep(.17, .17 + px3 / .021, length(q))) * clamp(.006 / px3, 0., 1.); }     // sitne loptice
+  else if (uTip == 11) { vec2 g = vec2(x_ + y_ * .5, y_) / .052; vec2 c0 = floor(g), q = fract(g); float h = fract(sin(dot(c0, vec2(12.99, 78.23))) * 437.58), t_ = step(q.x + q.y, 1.); h = fract(h + t_ * .37); m1 = step(.62, h) * step(h, .82); m2 = step(.82, h); if (r_ > .5) { m1 = 0.; m2 = 0.; } } // mozaik
+  else if (uTip == 12) { m1 = (r_ < .5) ? IV(-x_) : step(0., -x_); m2 = (r_ < .5) ? IV(ax_ - .0038) : 0.; }                                                                                              // dve polovine
+  else if (uTip == 13) { float d = min(abs(y_ - 1.335), min(abs(y_ - 1.300), abs(y_ - 1.265))); m1 = (r_ < .5) ? IV(d - .0075) : 0.; }                                                                    // tri pruge
+  if (uZnak > .5 && r_ < .5 && vP.z > 0.) { vec2 zn = vec2(x_ - .078, (y_ - 1.372) * 1.05); float rz = length(zn); m1 *= smoothstep(.0145, .0155, rz); m2 *= smoothstep(.0145, .0155, rz); float lz = max(tr(length(zn - vec2(.0165, 0.)) - .0120, .0009), tr(length(zn + vec2(.0165, 0.)) - .0120, .0009)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(uB1, diffuseColor.rgb, lz), IV(rz - .0112)); } // mala loptica na srcu
+  diffuseColor.rgb = mix(diffuseColor.rgb, b_, m1); diffuseColor.rgb = mix(diffuseColor.rgb, c_, m2);`;
+function majicaMat(o, rukav) {
+  const m = tkanina(rukav && o.rukav ? o.rukav : o.boja, { tip: 1 }), pre = m.onBeforeCompile, U = { uTip: { value: o.tip || 0 }, uRukav: { value: rukav ? 1 : 0 }, uZnak: { value: o.znak ? 1 : 0 }, uB1: { value: new THREE.Color(o.b1 || o.boja) }, uB2: { value: new THREE.Color(o.b2 || o.b1 || o.boja) } };
+  m.customProgramCacheKey = () => 'majica'; m.onBeforeCompile = (s) => { pre(s); Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('uniform vec3 uPruga;', 'uniform vec3 uPruga, uB1, uB2; uniform int uTip; uniform float uRukav, uZnak;').replace('float d = abs(vMera.x); if (vMera.x < 5.)', UZORAK + '\n      if (false)').replace('if (vMera.x > .7) diffuseColor.rgb = mix(diffuseColor.rgb, uPruga, uIma * tr(vMera.y - .034, .006)); ', ''); };
   return m;
 }
 function patikaMat(d, osn, boja) { // R svetlina, G gde ide boja, B hrapavost
@@ -112,8 +143,8 @@ function patikaMat(d, osn, boja) { // R svetlina, G gde ide boja, B hrapavost
 const gladak = (boja, rap = .5, o = {}) => new THREE.MeshPhysicalMaterial({ color: boja, roughness: rap, ...o });
 function okoMat(d) { // senka gornjeg kapka na beonjači, tamna dužica, oštar odsjaj
   const m = new THREE.MeshPhysicalMaterial({ map: d.oko, roughness: .4, specularIntensity: .4, clearcoat: .6, clearcoatRoughness: .08, envMapIntensity: .10 });
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n { vec2 e = vMapUv - .5; diffuseColor.rgb *= mix(1., .42, smoothstep(.06, .24, e.y)) * mix(1., .62, smoothstep(.20, .42, abs(e.x))); }')
-    .replace('#include <opaque_fragment>', 'vec3 vv = normalize(vViewPosition); outgoingLight += vec3(1.05, 1.02, .98) * smoothstep(.9960, .9976, dot(normalize(vNormal), normalize(vv + vec3(-.075, -.095, 0.)))) * 1.1;\n#include <opaque_fragment>'); };
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n { vec2 e = vMapUv - .5; diffuseColor.rgb *= mix(1., .42, smoothstep(.06, .24, e.y)) * mix(1., .62, smoothstep(.20, .42, abs(e.x))) * mix(.60, 1., smoothstep(.150, .185, length(e))); }')
+    .replace('#include <opaque_fragment>', 'vec3 vv = normalize(vViewPosition); outgoingLight += vec3(1.05, 1.02, .98) * smoothstep(.9974, .9986, dot(normalize(vNormal), normalize(vv + vec3(-.105, -.055, 0.)))) * .85 * smoothstep(.19, .16, length(vMapUv - .5));\n#include <opaque_fragment>'); };
   return m;
 }
 function loptaMat() { const m = gladak('#d3ea2e', .95, { sheen: 1, sheenRoughness: .7, sheenColor: new THREE.Color('#eaff70') });
@@ -186,10 +217,11 @@ export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio |
   return { r, s, pod, kadar };
 }
 
-// kartica: ista kamera i ista osnovna linija za živi prikaz i za mirnu sliku ispod njega
+// Kartica: niska kamera sa širim uglom, ista kojom su slikani stadioni (alati/stadioni), pa lik stoji na njihovoj podlozi.
 export const UGAO = .30;
-export function kamera(k, w, h, z = 1) { const cy = .965 + 1.08 * (z - 1), d = 1.08 * z / Math.tan(8 * Math.PI / 180) * Math.max(1, .62 / (w / h)); Object.assign(k, { fov: 16, aspect: w / h, near: .1, far: 40 }); k.position.set(0, cy + d * .085, d); k.lookAt(0, cy, 0); k.updateProjectionMatrix(); return k; }
-export function linije() { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#f4f6f2', transparent: true, opacity: .8, toneMapped: false }); for (const [w, d, x, z] of [[12, .08, 0, .44], [.07, .34, 0, .23]]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); o.rotation.x = -Math.PI / 2; o.position.set(x, .001, z); g.add(o); } return g; }
+export function kamera(k, w, h) { // slika stadiona je 5:6 i drži se dna; kad je kartica šira od toga, gornji deo se seče i na slici i u kameri
+  const A = 5 / 6, puno = w / h > A ? w / A : h; Object.assign(k, { fov: 30, aspect: w / puno, near: .1, far: 40 }); if (puno > h) k.setViewOffset(w, puno, 0, puno - h, w, h); else k.clearViewOffset();
+  k.position.set(0, .55, 5.13); k.lookAt(0, 1.25, 0); k.updateProjectionMatrix(); return k; }
 
 /* ---------- poze: šaka i stopalo imaju cilj, lakat i koleno se savijaju sami (IK) ---------- */
 // mere u metrima, x = njegova leva strana, y gore, z napred; uglovi u stepenima
@@ -199,9 +231,9 @@ const OSN = { k: [0, 0, 0], kR: [0, 0, 0], l1: [0, 0, 0], l2: [0, 0, 0], gr: [0,
 // dRo = kuda gleda glava reketa, dRn = kuda gleda dlan desne; dLd = kuda gledaju prsti leve, dLn = dlan leve; pD/pL = stisak šaka; iz = treptaj, umor, osmeh; oc = pogled
 export const POZE = {
   // opušteno, težina na desnoj nozi, reket uz telo
-  stoji: { k: [-.024, .013, 0], kR: [0, 4, -4], l1: [0, 0, 2.4], l2: [0, -1, 2.6], gr: [-3, -3, 1.4], vr: [4, -3, -1], gl: [-1, -5, -.6], rR: [0, 2, 3], rL: [0, -2, -2.5], dR: [-.270, .922, .045], dRe: [-.45, 0, -1], dRo: [.04, -.54, .84], dRn: [1, .05, .05], dL: [.234, .935, .045], dLe: [.45, 0, -1], dLd: [-.03, -1, .24], dLn: [-.95, 0, -.30], nR: [-.092, .096, -.01], nRk: [-.16, 0, 1], nRy: [-12, 0, 0], nL: [.172, .096, .072], nLk: [.34, 0, 1], nLy: [25, 0, 0] },
+  stoji: { k: [-.020, .016, .006], kR: [-1, 3, -3], l1: [-1, 0, 1.8], l2: [-4, -1, 2], gr: [-7, -2, 1], vr: [-6, -2, -.6], gl: [9, -4, -.4], rR: [0, 9, 1], rL: [0, -9, -.5], dR: [-.300, .918, .040], dRe: [-.55, 0, -1], dRo: [.04, -.54, .84], dRn: [1, .05, .05], dL: [.268, .930, .035], dLe: [.50, 0, -1], dLd: [-.03, -1, .24], dLn: [-.95, 0, -.30], nR: [-.092, .096, -.01], nRk: [-.16, 0, 1], nRy: [-12, 0, 0], nL: [.172, .096, .072], nLk: [.34, 0, 1], nLy: [25, 0, 0] },
   // za sliku izbliza: reket na ramenu
-  portret: { k: [0, .001, 0], kR: [0, 10, 0], gr: [-2, -8, 0], vr: [3, 4, 0], gl: [-1, 6, 1], rR: [0, 0, 3], dR: [-.254, 1.253, .233], dRe: [.16, -.27, -.95], dRo: [-.17, .98, -.1], dRn: [.62, .43, .66], dL: [.247, .902, .057], dLe: [.55, -.32, -.77], dLd: [.02, -.96, .29], dLn: [-.88, -.44, -.17], nR: [-.12, .096, 0], nL: [.14, .096, .05], iz: [0, .05, .35] },
+  portret: { k: [0, .001, 0], kR: [0, 10, 0], l2: [-3, 0, 0], gr: [-6, -8, 0], vr: [-5, 4, 0], gl: [7, 6, 1], rR: [0, 6, 3], rL: [0, -8, 0], dR: [-.254, 1.253, .233], dRe: [.16, -.27, -.95], dRo: [-.17, .98, -.1], dRn: [.62, .43, .66], dL: [.247, .902, .057], dLe: [.55, -.32, -.77], dLd: [.02, -.96, .29], dLn: [-.88, -.44, -.17], nR: [-.12, .096, 0], nL: [.14, .096, .05], iz: [0, .05, .35] },
   // pred servis: bokom ka mreži, loptica u levoj
   ceka: { k: [0, -.014, .01], kR: [0, -30, 0], l1: [3, 0, 0], gr: [6, 0, 0], vr: [4, 10, 0], gl: [2, 16, 0], dR: [-.185, 1.094, .257], dRe: [-.48, -.75, -.45], dRo: [.47, .45, .76], dRn: [.64, -.57, -.52], dL: [.092, 1.129, .495], dLe: [.4, -.47, -.78], dLd: [-.3, -.09, .95], dLn: [-.64, .76, .11], pL: [.42, 0, 0], nR: [-.095, .096, -.155], nRk: [-.7, 0, .8], nRy: [-58, 0, 0], nL: [.075, .096, .20], nLk: [.15, 0, 1], nLy: [-8, 0, 0] },
   spusti: { k: [-.02, -.049, .0], kR: [4, -48, 0], l1: [4, 0, 0], gr: [6, -8, 0], vr: [2, 14, 0], gl: [0, 26, 0], dR: [-.34, .862, -.089], dRe: [-.31, .83, -.47], dRo: [-.27, -.74, .62], dRn: [.61, .55, -.58], dL: [.088, .695, .653], dLe: [-.04, .3, -.95], dLd: [0, -.45, .9], dLn: [-.15, .75, -.64], pL: [.35, 0, 0], nR: [-.095, .096, -.155], nRk: [-.7, 0, .8], nRy: [-58, 0, 0], nL: [.075, .096, .20], nLk: [.15, 0, 1], nLy: [-8, 0, 0] },
@@ -215,6 +247,19 @@ export const POZE = {
   slavi: { k: [0, .011, .02], kR: [-3, 10, 0], l1: [-3, 0, 0], gr: [-7, 8, -4], vr: [-6, -6, 0], gl: [-8, -10, 0], rL: [0, 0, 8], dR: [-.443, 1.027, .179], dRe: [-.17, .03, -.98], dRo: [-.11, -.26, .96], dRn: [.67, -.31, -.68], dL: [.358, 1.722, .114], dLe: [.61, -.61, .5], dLd: [-.16, .95, .27], dLn: [-.77, .63, -.11], pL: [1, 0, 0], nR: [-.13, .096, -.06], nL: [.13, .096, .14], iz: [0, .12, 1], oc: [0, 0, .6] },
   spreman: { k: [0, -.104, .03], kR: [14, 0, 0], l1: [7, 0, 0], gr: [6, 0, 0], vr: [-8, 0, 0], gl: [-12, 0, 0], dR: [-.144, 1.002, .45], dRe: [-.61, .05, -.79], dRo: [.51, .54, .67], dRn: [.6, -.38, -.7], dL: [.147, 1.05, .576], dLe: [.55, -.55, -.63], dLd: [-.34, -.07, .94], dLn: [-.56, .46, -.69], pL: [.42, 0, 0], nR: [-.215, .096, -.01], nRk: [-.35, 0, 1], nL: [.215, .096, -.01], nLk: [.35, 0, 1] },
   zakasni: { k: [-.26, -.189, .10], kR: [14, -34, 10], l1: [6, 0, 5], l2: [4, 0, 5], gr: [4, -10, 5], vr: [-6, 6, -6], gl: [-8, 8, -8], rR: [0, 0, 4], dR: [-1.175, .797, .31], dRe: [-.63, -.76, .12], dRo: [-.87, .24, .43], dRn: [.01, .7, .72], dL: [.031, 1.186, .287], dLe: [-.66, .03, -.75], dLd: [.73, .25, .64], dLn: [-.67, -.74, .01], pL: [.15, 3, 0], nR: [-.52, .096, .20], nRk: [-.5, 0, .9], nRy: [-46, 0, 0], nL: [.20, .126, -.08], nLk: [0, 0, 1], nLy: [6, 28, 26], iz: [0, 0, 0], oc: [0, 0, .7] },
+  // forhend: zamah, pogodak, izbačaj preko levog ramena
+  fpri: { k: [-.03, -.085, .0], kR: [4, -52, 0], l1: [3, -4, 0], l2: [0, -4, 0], gr: [2, -20, 0], vr: [-6, 34, 0], gl: [-2, 34, 0], rR: [0, 6, 2], rL: [0, 0, 4], dR: [-.62, 1.10, -.26], dRe: [-.5, -.3, -.8], dRo: [-.25, .82, -.52], dRn: [.35, .1, .93], dL: [-.02, 1.20, .50], dLe: [.7, -.55, .1], dLd: [-.9, .15, .3], dLn: [-.2, .1, -1], pL: [.15, 0, 0], nR: [-.27, .096, -.12], nRk: [-.8, 0, .7], nRy: [-62, 0, 0], nL: [.17, .100, .24], nLk: [-.1, 0, 1], nLy: [-12, 6, 6] },
+  fudar: { k: [.03, -.060, .13], kR: [6, 4, 0], l1: [2, 4, 0], l2: [0, 4, 0], gr: [2, 10, 0], vr: [-6, -4, 0], gl: [-2, -8, 0], rR: [0, -10, 4], rL: [0, -4, 2], dR: [-.52, 1.02, .58], dRe: [-.55, -.8, -.2], dRo: [-.93, .16, .33], dRn: [.28, .05, .96], dL: [.26, 1.22, .28], dLe: [.6, -.7, -.3], dLd: [-.6, .3, .7], dLn: [-.7, .2, -.6], pL: [.35, 0, 0], nR: [-.24, .150, -.14], nRk: [-.2, 0, 1], nRy: [-24, 38, 30], nL: [.16, .096, .27], nLk: [.2, 0, 1], nLy: [6, 0, 0] },
+  fkraj: { k: [.04, -.020, .17], kR: [2, 34, 0], l1: [0, 6, 0], l2: [-2, 6, 0], gr: [-3, 22, 0], vr: [-4, -26, 0], gl: [0, -28, 0], rR: [0, -14, 8], rL: [0, -2, 2], dR: [.16, 1.50, .46], dRe: [-.55, .35, .6], dRo: [.72, .22, -.66], dRn: [-.4, -.55, -.6], dL: [.36, 1.36, .30], dLe: [.7, -.7, -.2], dLd: [-.8, .4, .3], dLn: [-.3, -.2, -1], pL: [.4, 0, 0], nR: [-.16, .235, -.08], nRk: [-.1, 0, 1], nRy: [0, 56, 26], nL: [.15, .096, .28], nLk: [.3, 0, 1], nLy: [16, 0, 0] },
+  // bekhend jednom rukom: rame ka mreži, udarac ispred tela, izbačaj visoko desno
+  bpri: { k: [.03, -.085, .0], kR: [4, 62, 0], l1: [3, 5, 0], l2: [0, 5, 0], gr: [2, 24, 0], vr: [-6, -40, 0], gl: [-2, -40, 0], rR: [0, -14, 2], rL: [0, -4, 2], dR: [.34, 1.06, -.02], dRe: [.1, -.75, .6], dRo: [.50, .66, -.56], dRn: [-.1, .62, .78], dL: [.52, 1.24, -.16], dLe: [.6, -.7, -.2], dLd: [.1, .5, -.8], dLn: [-.9, .2, 0], pL: [.3, 0, 0], nR: [-.15, .098, .24], nRk: [.3, 0, 1], nRy: [34, 6, 6], nL: [.27, .096, -.12], nLk: [.8, 0, .6], nLy: [62, 0, 0] },
+  budar: { k: [-.03, -.060, .14], kR: [6, 48, 0], l1: [2, 2, 0], l2: [0, 0, 0], gr: [2, 4, 0], vr: [-6, -26, 0], gl: [-2, -24, 0], rR: [0, 4, 4], rL: [0, 6, 0], dR: [.02, 1.04, .82], dRe: [-.5, -.85, .1], dRo: [.92, .18, .30], dRn: [-.28, .02, -.96], dL: [.50, 1.10, -.12], dLe: [.5, -.4, -.8], dLd: [.4, -.6, -.6], dLn: [-.8, -.3, -.3], pL: [.2, 0, 0], nR: [-.13, .096, .30], nRk: [0, 0, 1], nRy: [16, 0, 0], nL: [.24, .150, -.14], nLk: [.5, 0, 1], nLy: [46, 36, 30] },
+  bkraj: { k: [-.05, -.025, .17], kR: [2, 24, 0], l1: [0, -4, 0], l2: [-2, -4, 0], gr: [-3, -16, 0], vr: [-6, 0, 0], gl: [2, 0, 0], rR: [0, 12, -8], rL: [0, 14, 0], dR: [-.52, 1.62, .54], dRe: [-.6, -.75, .1], dRo: [-.48, .82, .30], dRn: [.5, .45, -.7], dL: [.62, 1.06, -.22], dLe: [.3, -.2, -1], dLd: [.6, -.5, -.6], dLn: [-.6, -.7, 0], pL: [.2, 0, 0], nR: [-.12, .096, .30], nRk: [-.2, 0, 1], nRy: [0, 0, 0], nL: [.20, .210, -.10], nLk: [.3, 0, 1], nLy: [24, 54, 28] },
+  // proslave: raširene ruke ka tribinama; skok sa pesnicom
+  sirom: { k: [0, .012, .02], kR: [-3, 0, 0], l1: [-3, 0, 0], l2: [-4, 0, 0], gr: [-8, 0, 0], vr: [-8, 0, 0], gl: [-4, 0, 0], rR: [0, 8, -12], rL: [0, -8, 12], dR: [-.70, 1.58, .16], dRe: [-.4, -1, -.1], dRo: [-.42, .86, .28], dRn: [.5, .1, .86], dL: [.70, 1.60, .16], dLe: [.4, -1, -.1], dLd: [.5, .82, .2], dLn: [-.5, .25, .8], pL: [.1, 3, 0], nR: [-.17, .096, -.02], nL: [.17, .096, .05], iz: [0, .1, 1], oc: [0, 0, .6] },
+  skok: { k: [0, .300, .02], kR: [-2, -8, 0], l1: [-2, 0, 0], l2: [-3, 0, 0], gr: [-6, -8, -4], vr: [-6, 6, 0], gl: [-6, 6, 0], rR: [0, 0, -4], rL: [0, 0, 24], dR: [-.46, 1.36, .20], dRe: [-.6, -.3, -.8], dRo: [-.3, .5, .8], dRn: [.8, -.2, -.5], dL: [.24, 2.32, .20], dLe: [.9, -.3, .1], dLd: [-.05, 1, .05], dLn: [-.2, 0, -1], pL: [1, 0, 0], nR: [-.13, .46, -.26], nRk: [-.15, 0, 1], nRy: [-10, 60, 8], nL: [.13, .50, -.10], nLk: [.15, 0, 1], nLy: [10, 52, 8], iz: [0, .1, 1], oc: [0, 0, .7] },
+  // prekršta ruke ispod grudi (reket pod miškom ne ide, pa je reket spušten a leva šaka na kuku): samouveren stav
+  ponos: { k: [.022, .014, .004], kR: [-1, -6, 3], l1: [-1, 0, -1.8], l2: [-4, 0, -2], gr: [-8, 2, -1], vr: [-7, 4, 0], gl: [6, 4, 2], rR: [0, 9, 1], rL: [0, -8, 2], dR: [-.36, 1.30, .22], dRe: [-.5, -.6, -.6], dRo: [-.16, .95, -.28], dRn: [.7, .3, .6], dL: [.262, 1.075, .035], dLe: [1, .05, -.35], dLd: [-.75, -.35, .55], dLn: [-.5, -.1, -.85], pL: [.25, 0, 0], nR: [-.15, .096, .05], nRk: [-.3, 0, 1], nRy: [-22, 0, 0], nL: [.115, .096, -.01], nLk: [.12, 0, 1], nLy: [12, 0, 0], iz: [0, 0, .35] },
   // Stari ja: pogrbljen nad telefonom; nervozan kad gubi; zavaljen kad vodi
   miran: { k: [.02, -.019, .055], kR: [-7, 4, -2], l1: [6, 0, 0], l2: [10, 0, 1], gr: [17, 0, 2], vr: [22, 0, 0], gl: [13, 0, 2], rR: [0, 12, 4], rL: [0, -12, -4], dR: [-.262, .846, .236], dRe: [-.9, .03, -.43], dRo: [0, -.75, .67], dRn: [.22, .67, -.7], dL: [.147, 1.188, .397], dLe: [.64, -.5, -.59], dLd: [-.81, .2, .55], dLn: [.16, .5, -.85], pL: [.32, 0, 0], nR: [-.115, .096, -.02], nRy: [-18, 0, 0], nL: [.155, .096, .06], nLk: [.25, 0, 1], nLy: [24, 0, 0], iz: [0, .55, 0], oc: [0, -12, 0] },
   nervozan: { k: [0, -.024, .02], kR: [2, 0, 0], l1: [6, 0, 0], l2: [6, 0, 0], gr: [10, 6, 0], vr: [8, 4, 0], gl: [-8, 6, 4], rR: [0, 8, 10], rL: [0, -8, 16], dR: [-.293, .853, .312], dRe: [-.44, -.1, -.89], dRo: [.06, -.62, .78], dRn: [.73, -.13, -.67], dL: [.166, 1.672, .226], dLe: [.63, .3, .71], dLd: [-.94, .07, -.34], dLn: [-.46, -.88, .09], pL: [.18, 3, 0], nR: [-.12, .096, -.02], nRk: [.05, 0, 1], nRy: [-4, 0, 0], nL: [.12, .096, .05], nLk: [-.05, 0, 1], nLy: [4, 0, 0], iz: [0, 0, -.7], oc: [0, 0, 1] },
@@ -228,6 +273,10 @@ const TELEFON = [0.0341, 0.0691, 0.0434, 0.340, 0.869]; // sredina telefona kao 
 export const POKRETI = {
   servis: [[0, 'ceka'], [.17, 'spusti'], [.40, 'baci', 'prav'], [.56, 'trofej', 'spor'], [.66, 'petlja', 'brz'], [.72, 'udar', 'prav'], [.84, 'prati', 'prav'], [1.0, 'zavrsi', 'spor'], [1.12, 'zavrsi'], [1.45, 'ceka']],
   slavlje: [[0, 'stoji'], [.22, 'stisni'], [.46, 'slavi', 'spor'], [.66, 'stisni'], [.86, 'slavi', 'spor'], [1.15, 'slavi'], [1.6, 'stoji']],
+  sirom: [[0, 'stoji'], [.55, 'sirom', 'spor'], [1.7, 'sirom'], [2.3, 'stoji']],
+  skok: [[0, 'stoji'], [.26, 'stisni'], [.52, 'skok', 'spor'], [.86, 'stisni', 'brz'], [1.05, 'stisni'], [1.5, 'stoji']],
+  ponos: [[0, 'stoji'], [.6, 'ponos'], [2.2, 'ponos'], [2.8, 'stoji']],
+  forhend: [[0, 'stoji'], [.42, 'fpri'], [.66, 'fpri'], [.84, 'fudar', 'brz'], [1.08, 'fkraj', 'spor'], [1.35, 'fkraj'], [1.95, 'stoji']],
 };
 const D = Math.PI / 180, spoji = (a) => { const o = { t: { ...a.t } }; for (const k in OSN) o[k] = (a[k] || OSN[k]).slice(); return o; }, mesaj = (a, b, t) => { const o = { t: {} }; for (const k in OSN) o[k] = a[k].map((v, i) => v + (b[k][i] - v) * t); for (const [s, w] of [[a.t, 1 - t], [b.t, t]]) for (const k in s) o.t[k] = (o.t[k] || 0) + s[k] * w; return o; };
 export const poza = (a) => spoji(typeof a === 'string' ? { ...POZE[a], t: { [a]: 1 } } : a), izmedju = mesaj; // t = udeo svake poze, po njemu se mešaju nabori
@@ -237,29 +286,28 @@ export function traka(kljucevi, t) { // [[vreme, poza, 'mek'|'brz'|'spor']...] -
 const okvir = (a, b) => { const x = a.clone().normalize(), z = new V3().crossVectors(x, b).normalize(), y = new V3().crossVectors(z, x); return new Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }, uKvat = (a1, b1, a2, b2) => okvir(a2, b2).multiply(okvir(a1, b1).invert());
 const eul = (a) => new Q4().setFromEuler(new THREE.Euler(a[0] * D, a[1] * D, a[2] * D, 'YXZ'));
 
-export function napravi(d, { nivo = 0, misici = {}, kosa = 0, umor = 0, stari = false } = {}) {
+export function napravi(d, { odelo = {}, misici = {}, kosa = 0, umor = 0, nered = 0, stari = false } = {}) {
+  const O = { ...OSNOVNO, ...odelo };
   const kost = {}, kosti = d.kosti.map((k) => { const b = new THREE.Bone(); b.name = k; return kost[k] = b; }), P = d.poz.map(v3), I = Object.fromEntries(d.kosti.map((k, i) => [k, i])), grupa = new THREE.Group(); let koren;
   kosti.forEach((b, i) => { const o = d.otac[i]; b.position.copy(P[i]); if (o >= 0) { b.position.sub(P[o]); kosti[o].add(b); } else koren = b; }); grupa.add(koren); grupa.updateMatrixWorld(true); const skelet = new THREE.Skeleton(kosti), del = {};
-  const M = { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0, ...misici }, kroji = [], dodaj = (ime, mat, o = {}) => { let g = d.geo[ime]; if (!g) return null; if (g.userData.morf || g.userData.poze) { const k = kroj(g, M); g = k.g; kroji.push(k); } const m = new THREE.SkinnedMesh(g, mat); m.bind(skelet, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.senka !== false; m.receiveShadow = o.prima !== false; grupa.add(m); del[ime] = m; return m; };
+  const M = { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0, ...misici, uvuci: O.majica.kroj === 'bez' ? 0 : 1 }, kroji = [], dodaj = (ime, mat, o = {}) => { let g = d.geo[ime]; if (!g) return null; if (g.userData.morf || g.userData.poze) { const k = kroj(g, M); g = k.g; kroji.push(k); } const m = new THREE.SkinnedMesh(g, mat); m.bind(skelet, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.senka !== false; m.receiveShadow = o.prima !== false; grupa.add(m); del[ime] = m; return m; };
   const kruto = (ime, mat, senka = true) => { const m = new THREE.Mesh(d.geo[ime] || new THREE.BufferGeometry(), mat); m.castShadow = senka; m.receiveShadow = true; return m; };
-  const ten = new THREE.Color().setRGB(...d.ten.map((v) => v / 255), THREE.SRGBColorSpace), bela = '#e9e7e0', tamna = '#24345a', ima = (n) => nivo >= n && !stari, B = BOJE;
+  const ten = new THREE.Color().setRGB(...d.ten.map((v) => v / 255), THREE.SRGBColorSpace);
   dodaj('glava', kozaSjaj(new THREE.MeshPhysicalMaterial({ map: d.koza, ...KOZA })), { }); const telo = kozaSjaj(new THREE.MeshPhysicalMaterial({ color: ten, vertexColors: true, ...KOZA, roughness: .52 })); dodaj('sake', telo);
   if (stari) { dodaj('ruke', telo); const du = '#8a8f98', tr = '#2b3142'; dodaj('duks', tkanina(du, { tip: 3 })); dodaj('duks_kragna', tkanina(du, { rebra: 520 })); dodaj('kapuljaca', tkanina(du)); dodaj('vrpce', gladak('#e4e2da', .9)); dodaj('trenerka', tkanina(tr, { tip: 3 })); }
-  else { dodaj('ruke', telo); dodaj('trup', telo); dodaj('sija', telo); dodaj('noge', telo); dodaj('majica', tkanina(bela, { tip: 1, pruga: ima(3) ? B[3] : null })); dodaj('kragna', tkanina(ima(3) ? B[3] : bela, { rebra: 520 })); dodaj('sorc', tkanina(tamna, { tip: 2, pruga: bela, rap: .8 })); }
-  dodaj('carape', tkanina('#f1f0ec')); dodaj('patike', patikaMat(d, stari ? '#d9d5cb' : '#f6f5f1', ima(4) ? B[4] : stari ? '#a8a69e' : '#c9ced8')); dodaj('pertle', gladak(ima(4) ? '#ffffff' : '#ececec', .9));
+  else { const mj = O.majica, bez = mj.kroj === 'bez', ok = mj.okov || mj.boja; dodaj('ruke', telo); dodaj('trup', telo); dodaj('sija', telo); dodaj('noge', telo); dodaj('majica', majicaMat(mj, false)); dodaj('kragna', tkanina(ok, { rebra: 520 })); if (bez) { dodaj('rame', telo); dodaj('paspul', tkanina(ok, { rebra: 520 })); } else dodaj('rukavi', majicaMat(mj, true)); dodaj('sorc', tkanina(O.sorc.boja, { tip: 2, pruga: O.sorc.pruga || O.sorc.boja, rap: .8 })); }
+  dodaj('carape', tkanina(stari ? '#f1f0ec' : O.carape.boja, { tip: 5, pruga: stari ? null : O.carape.pruga || null, rebra: 380 })); dodaj('patike', patikaMat(d, stari ? '#d9d5cb' : O.patike.osn, stari ? '#a8a69e' : O.patike.boja)); dodaj('pertle', gladak(stari ? '#ececec' : O.patike.pertle || '#ffffff', .9));
   if (!stari) {
-    dodaj('sat', gladak('#1b1e26', .45)); dodaj('sat_staklo', gladak('#0b0f18', .12, { clearcoat: 1 }), { senka: false });
-    if (ima(1) && !ima(5)) dodaj('traka', tkanina(B[1], { rebra: 0 })); if (ima(2)) dodaj('znojnica', tkanina(B[2], { rebra: 420 })); if (ima(5)) dodaj('kacket', tkanina(B[5], { tip: 4, pruga: B[0], rap: .85 }));
-    if (ima(6)) { dodaj('naocare', gladak(B[6], .35, { clearcoat: .6 })); dodaj('stakla', gladak('#0d1a33', .05, { clearcoat: 1, transparent: true, opacity: .90, envMapIntensity: 2.2, side: THREE.DoubleSide, specularIntensity: 1 }), { senka: false }); }
-    
+    if (O.sat) { dodaj('sat', gladak(O.sat, .45)); dodaj('sat_staklo', gladak('#0b0f18', .12, { clearcoat: 1 }), { senka: false }); }
+    if (O.traka) dodaj('traka', tkanina(O.traka, { rebra: 0 })); if (O.znojnica) dodaj('znojnica', tkanina(O.znojnica, { rebra: 420 })); if (O.lancic) dodaj('lancic', gladak(O.lancic, .24, { metalness: 1, envMapIntensity: 1.7 }), { senka: false });
   }
-  const ram = stari ? '#9aa1ad' : B[0]; dodaj('reket_ram', ramMat(ram)); dodaj('reket_drska', gladak('#22252d', .85)); dodaj('reket_zice', gladak('#f2f2ee', .5), { senka: false });
+  const R_ = stari ? { ram: '#9aa1ad' } : O.reket; dodaj('reket_ram', ramMat(R_.ram, R_.b2)); dodaj('reket_drska', gladak(R_.drska || '#22252d', .85)); dodaj('reket_zice', gladak(R_.zice || '#f2f2ee', .5), { senka: false });
   const nosac = (k, o) => { kost[k].add(o); o.position.sub(P[I[k]]); return o; };
   const oci = d.oci.map((o) => { const g = new THREE.SphereGeometry(o[3], 40, 28), a = g.attributes, uv = a.uv; g.rotateX(Math.PI / 2); for (let i = 0; i < uv.count; i++) { const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); uv.setXY(i, z > -.0002 ? .5 + x / (1.78 * o[3]) : .03, z > -.0002 ? .5 + y / (1.78 * o[3]) : .5); } const m = new THREE.Mesh(g, okoMat(d)); m.receiveShadow = true; m.position.set(o[0], o[1], o[2]); return nosac('head', m); });
-  const kose = dlake(d.dlake, new V3(.0313, .2796, .102)); kose.position.set(...d.glava); nosac('head', kose); const uk = kose.material.uniforms; uk.uKosa.value = stari ? .85 : kosa; uk.uNered.value = stari ? 1 : 0; uk.uKapa.value = ima(5) ? 2 : ima(1) ? 1 : 0;
-  const lopta = kruto('loptica', loptaMat()); lopta.visible = ima(8); grupa.add(lopta); if (ima(7)) { const t = new THREE.Group(); for (const [i, m] of [['torba', torbaMat(B[7])], ['torba_traka', tkanina('#dcd7c9', { rebra: 1500 })], ['torba_drske', gladak('#22252d', .85)]]) t.add(del[i] = kruto(i, m)); t.position.set(.27, 0, -.37); t.rotation.y = -.40; grupa.add(t); }
-  if (ima(8)) { const m = kruto('loptica', lopta.material); m.position.set(-.43, .0335, .26); m.rotation.set(.5, .9, .2); grupa.add(m); } // rezervna loptica na podlozi; u šaci se spreda ne vidi
-  let pehar = null; if (ima(9)) { pehar = new THREE.Group(); const zl = gladak(B[9], .22, { metalness: 1, envMapIntensity: 1.8, side: THREE.DoubleSide }); pehar.add(kruto('pehar', zl), kruto('pehar_postolje', gladak('#1b1d24', .35, { clearcoat: .7 }))); grupa.add(pehar); }
+  const kose = dlake(d.dlake, new V3(.0313, .2796, .102)); kose.position.set(...d.glava); nosac('head', kose); const uk = kose.material.uniforms; uk.uKosa.value = stari ? .85 : kosa; uk.uNered.value = stari ? 1 : nered; uk.uKapa.value = !stari && O.traka ? 1 : 0;
+  const lopta = kruto('loptica', loptaMat()); lopta.visible = Boolean(!stari && O.lopta); grupa.add(lopta); if (!stari && O.torba) { const t = new THREE.Group(); for (const [i, m] of [['torba', torbaMat(O.torba)], ['torba_traka', tkanina('#dcd7c9', { rebra: 1500 })], ['torba_drske', gladak('#22252d', .85)]]) t.add(del[i] = kruto(i, m)); t.position.set(.27, 0, -.37); t.rotation.y = -.40; grupa.add(t); }
+  if (!stari && O.lopta) { const m = kruto('loptica', lopta.material); m.position.set(-.43, .0335, .26); m.rotation.set(.5, .9, .2); grupa.add(m); } // rezervna loptica na podlozi; u šaci se spreda ne vidi
+  let pehar = null; if (!stari && O.pehar) { pehar = new THREE.Group(); const zl = gladak(O.pehar, .22, { metalness: 1, envMapIntensity: 1.8, side: THREE.DoubleSide }); pehar.add(kruto('pehar', zl), kruto('pehar_postolje', gladak('#1b1d24', .35, { clearcoat: .7 }))); grupa.add(pehar); }
   let telefon = null; if (stari && d.geo.telefon) { telefon = new THREE.Group(); telefon.add(kruto('telefon', gladak('#15171c', .3, { metalness: .3 })), kruto('telefon_ekran', new THREE.MeshBasicMaterial({ color: '#a9cdf5' }), false)); grupa.add(telefon); }
   const oblik = (o) => { const m = del.glava, k = m?.geometry.userData.izrazi; if (k) k.forEach((n, i) => { if (n in o) m.morphTargetInfluences[i] = o[n]; }); };
   const bind = (k) => P[I[k]], smer = (a, b) => bind(b).clone().sub(bind(a)), rep = (k) => v3(d.rep[I[k]]), [hv, osa] = d.reket.map(v3);
@@ -280,7 +328,7 @@ export function napravi(d, { nivo = 0, misici = {}, kosa = 0, umor = 0, stari = 
   const pripremi = (k) => { const q = kroji.filter((o) => o.u.poze?.[k] && !o.u.nor?.[k]); if (!q.length) return; const [a, b] = k.split('>'); postavi(b ? mesaj(poza(a), poza(b), .5) : poza(k), true); grupa.updateMatrixWorld(true); skelet.update(); for (const o of q) o.normaleZa(k, skelet.boneMatrices); };
   function postavi(p, samoKosti = false) {
     if (!samoKosti) { const t = Object.keys(p.t).filter((k) => p.t[k] > .002); t.forEach(pripremi); if (t.length === 2) { pripremi(t[0] + '>' + t[1]); pripremi(t[1] + '>' + t[0]); } }
-    if (umor && !stari) { p = spoji(p); p.k[1] -= .012 * umor; p.gr[0] += 9 * umor; p.vr[0] += 11 * umor; p.gl[0] += 5 * umor; p.rR[2] += 4 * umor; p.rL[2] -= 4 * umor; } // posle loše noći ramena i glava padnu
+    if (umor && !stari) { p = spoji(p); p.gl[0] += 2.5 * umor; } // posle loše noći vidi se samo na očima (kapci), držanje ostaje uspravno
     gr0.copy(grupa.getWorldQuaternion(new Q4())); const pe = kost.pelvis, mk = I.pelvis; pe.position.copy(P[mk]).sub(P[d.otac[mk]]).add(v3(p.k)); pe.quaternion.copy(eul(p.kR)); for (const [k, a] of [['spine_01', p.l1], ['spine_02', p.l2], ['spine_03', p.gr], ['neck_01', p.vr], ['head', p.gl]]) kost[k].quaternion.copy(eul(a));
     kost.clavicle_r.quaternion.copy(eul(p.rR)); kost.clavicle_l.quaternion.copy(eul(p.rL)); grupa.updateMatrixWorld(true);
     for (const s of ['r', 'l']) { const S = s.toUpperCase(), o = ST[s];
@@ -293,10 +341,13 @@ export function napravi(d, { nivo = 0, misici = {}, kosa = 0, umor = 0, stari = 
   }
   const uSaci = (s, od, duz, ka = 0) => { const o = ST[s], b = kost['hand_' + s], q = b.getWorldQuaternion(new Q4()); return uL(b.getWorldPosition(new V3()).add(o.dl.clone().multiplyScalar(od).addScaledVector(o.pr, duz + .045).addScaledVector(o.zg, ka).applyQuaternion(q))); };
   const vrhReketa = (u = .505) => uL(hv.clone().addScaledVector(osa, u).sub(bind('hand_r')).applyMatrix4(kost.hand_r.matrixWorld));
-  kost.head.scale.setScalar(1.08); // malo veća glava: crtani stil, a lice se vidi i na maloj kartici
+  kost.head.scale.setScalar(1.05); // malo veća glava: crtani stil, a lice se vidi i na maloj kartici
   postavi(poza('stoji')); return { grupa, del, kost, postavi, pripremi, pozeTkanine: [...new Set(kroji.flatMap((k) => Object.keys(k.u.poze || {})))], oblik, lopta, telefon, pehar, kose, uSaci, vrhReketa, mesto: (k) => uL(mesto(k)), otpusti() { skelet.dispose(); for (const k of kroji) k.g.dispose(); for (const m of Object.values(del)) m.material.dispose(); kose.material.dispose(); } };
 }
-function ramMat(boja) { const m = gladak(boja, .28, { clearcoat: 1, clearcoatRoughness: .12 }); return m; }
+function ramMat(boja, b2) { // druga boja na vrhu i pri dnu glave reketa (vUvR.y ide duž cevi)
+  const m = gladak(boja, .28, { clearcoat: 1, clearcoatRoughness: .12 }); if (!b2) return m; const U = { uB2: { value: new THREE.Color(b2) } }; m.customProgramCacheKey = () => 'ram2';
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvR;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vUvR = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vUvR; uniform vec3 uB2;').replace('#include <color_fragment>', '#include <color_fragment>\n float dr = abs(vUvR.y - .5); diffuseColor.rgb = mix(diffuseColor.rgb, uB2, smoothstep(.137, .133, dr) + smoothstep(.40, .405, dr));'); };
+  return m; }
 function torbaMat(boja) { // vTk = (luk od gornje ivice, dužina) u metrima; vMera.x = rastojanje do ivice džepa
   const m = tkanina('#24304a', { rap: .72 }), pre = m.onBeforeCompile; m.customProgramCacheKey = () => 'torba'; m.userData.u.uPruga.value.set(boja);
   m.onBeforeCompile = (s) => { pre(s); s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb *= 1. - .32 * sav;', `float a = vTk.x, v = vTk.y, dg = v - .150 + .38 * abs(a), px1 = fwidth(v) + 1e-6, e = length(vec2(a - .150, v - .262)); vec3 krem = vec3(.80, .77, .68);
