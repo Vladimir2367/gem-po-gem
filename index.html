@@ -554,17 +554,18 @@
   .unos button { justify-self: end; min-width: 120px; }
   .zapis { padding: 10px 0; border-bottom: 1px solid var(--crta); }
   .zapis p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  /* karijera: lik levo, nivo desno, kao kartica igrača u programu turnira */
-  .karijera-red { display: flex; align-items: center; gap: 16px; }
-  .karijera-red > div { min-width: 0; }
-  .karijera .avatar { width: 108px; height: 108px; margin: 0; flex: none; box-shadow: 0 0 0 3px var(--ploca), 0 0 0 4.5px rgb(244 246 242 / .35); }
+  /* karijera: teniser preko cele širine kartice, na terenu, ispod njega nivo */
   .karijera h2 { margin-top: 3px; font-size: 1.55rem; line-height: 1.05; }
-  .karijera .karijera-red p { margin: 5px 0 0; }
+  .karijera h2 + p { margin: 5px 0 0; }
   .karijera .oprema-red { margin-top: 12px; }
   .znak { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--kreda); display: grid; place-items: center; flex: none; font: 800 1rem/1 var(--naslovi); letter-spacing: .02em; }
-  .avatar { width: 208px; height: 208px; margin: 0 auto 14px; border-radius: 50%; background: var(--teren); box-shadow: 0 0 0 5px var(--okolina), 0 0 0 7px rgb(244 246 242 / .4); overflow: hidden; }
-  .avatar .lik { display: block; width: 100%; height: 100%; }
-  dialog .avatar { width: 180px; height: 180px; }
+  .avatar { position: relative; height: 380px; margin: 0 0 14px; border-radius: 20px; background: linear-gradient(var(--teren) 78%, color-mix(in oklab, var(--teren) 88%, #000)); overflow: hidden; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .avatar:active { cursor: grabbing; }
+  .avatar .lik { position: absolute; top: 0; left: 50%; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
+  .avatar .lik3d { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+  .avatar.zivo .lik3d { opacity: 1; }
+  .avatar.zivo .lik { opacity: 0; }
+  dialog .avatar { height: 340px; }
   .znak .lik-predmet { width: 30px; height: 30px; }
   .znak.zakljucan .lik-predmet { opacity: .4; filter: grayscale(1); }
   .oprema-red { display: inline-flex; align-items: center; gap: 8px; }
@@ -614,7 +615,7 @@
   .bosovi { display: grid; gap: 10px; margin-top: 14px; }
   .bos { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; background: var(--ploca); border-radius: 20px; text-align: left; font-weight: 400; }
   .bos-lik { flex: none; width: 72px; height: 72px; border-radius: 50%; overflow: hidden; background: #070d19; box-shadow: 0 0 0 2px rgb(244 246 242 / .28); }
-  .bos-lik svg { display: block; width: 100%; height: 100%; filter: grayscale(1) contrast(1.15) brightness(.82); opacity: .9; }
+  .bos-lik img { display: block; width: 100%; height: 100%; filter: grayscale(1) contrast(1.15) brightness(.82); opacity: .9; }
   .bos-telo { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .bos-nivo { font-size: .8rem; }
   .bos-ime { font: 800 1.15rem/1.15 var(--naslovi); }
@@ -1220,27 +1221,36 @@ const posmatrac = new IntersectionObserver((e) => {
 const DUZ = 23.77, SIR = 10.97, POLA = DUZ / 2, KOR = 1.37, SERVIS = 6.4;
 const PR = { k: 11.4, a: 2, b: 5.8, y0: 196, vis: 2.9 }; // px po metru duž, pomak dubine, uveličana visina (kao kod tenisera)
 PR.x0 = 180 - POLA * PR.k - (SIR + 0.914) * PR.a; // dalji stub mreže tačno ispod crte između brojeva
-const SKALA = 1.3; // teniser je oko 75 px: krupniji nego u stvarnosti, da se vide lice i oprema
-const IGRACI = { ti: { x: -0.95, d: 4.9, m: 1 }, pro: { x: DUZ + 0.95, d: 6.1, m: -1 } }; // m: na koju stranu gleda
+const SKALA = 0.52; // px po centimetru tenisera: oko 96 px, krupniji nego u stvarnosti, da se vide lice i oprema
+const IGRACI = { ti: { x: 0.1, d: 4.9, m: 1 }, pro: { x: DUZ - 0.1, d: 6.1, m: -1 } }; // m: na koju stranu gleda
 const tacka = (x, d, z = 0) => [PR.x0 + x * PR.k + d * PR.a, PR.y0 - d * PR.b - z * PR.k * PR.vis];
 const tt = (x, d, z) => tacka(x, d, z).map((n) => +n.toFixed(1)).join(' ');
 const pomak = ([x, y]) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-// tačka na teniseru (njegove jedinice, gleda nadesno, stopala u 0 0) → metri na terenu
-const uSvet = (ko, fx, fy) => { const p = IGRACI[ko]; return [p.x + (p.m * fx * SKALA) / PR.k, p.d, (-fy * SKALA) / (PR.k * PR.vis)]; };
-const RUKA = [9, -30]; // lopta u ruci kojom se izbacuje
+// tačka na teniseru (metri desno i gore od stopala, iz lik.js) → metri na terenu
+const uSvet = (ko, [fx, fy]) => { const p = IGRACI[ko]; return [p.x + (fx * 100 * SKALA) / PR.k, p.d, (fy * 100 * SKALA) / (PR.k * PR.vis)]; };
+const LOPTA_TI = rukaU('ti', 'mir'); // loptica u tvojoj ruci između poena
 let likNaTerenu = ''; // nivo i mišići koji su trenutno nacrtani, da se teniser ne crta ponovo bez potrebe
 
-// Teniseri na terenu su iz lik.js (isti kostur: .telo, .reket, .baca). Oprema ide po XP-u, mišići po treningu, držanje po snu,
+// Teniseri na terenu su sličice 3D modela (lik.js). Oprema ide po XP-u, mišići po treningu, držanje po snu,
 // a Stari ja po rezultatu. Za poen (zaIgru) oba stanu kao za igru, posle se vrate u svoje stanje.
 const snagaSada = () => snagaMisica(S.log, S.rekordi, telesna(), S.misici);
-// Kosa na crtežu ide do 0,55: puna dužina iz lik.js izgleda kao duga frizura, a šest nedelja kratke kose je otprilike pola toga.
+// Kosa na liku ide do 0,55: puna dužina iz lik3d.js izgleda kao duga frizura, a šest nedelja kratke kose je otprilike pola toga.
 const kosaSada = () => 0.55 * kosaZa(S, danasKljuc());
 const stanjeLika = (zaIgru = false) => ({ nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: zaIgru ? 0 : umorLika(S, danasKljuc()), stari: zaIgru ? 'miran' : raspolozenjeStarog(S.mec), kosa: kosaSada() });
 const teniserTi = (st) => teniserBocno(st.nivo, { misici: st.misici, umor: st.umor, kosa: st.kosa });
 const kljucLika = (st) => JSON.stringify({ ...st, misici: Object.values(st.misici).map((x) => Math.round(x * 90)) }); // 90 koraka po delu tela
 
-// Karijera i novi nivo: detaljan teniser u bojama (lik.js); `novo` zasija opremu koja je upravo stigla.
-const avatar = (n, novo = -1) => `<div class="avatar">${lik(n.i, { novo, misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() })}</div>`;
+// Karijera i novi nivo: živ 3D teniser (lik3d/scena.js). Prvo se vidi mirna slika, a 3D se učita tek kad je kartica blizu ekrana.
+const avatar = (n, novo = -1) => `<div class="avatar" data-novo="${novo}" role="img" tabindex="0" aria-label="Tvoj teniser, nivo ${n.i + 1}. Okreće se prevlačenjem ili strelicama.">${lik(n.i)}</div>`;
+const blizuLika = new IntersectionObserver((e) => { for (const z of e) if (z.isIntersecting) { blizuLika.unobserve(z.target); oziviLika(z.target); } }, { rootMargin: '300px' });
+async function oziviLika(el) {
+  if (!('DecompressionStream' in window) || navigator.connection?.saveData) return; // ostaje mirna slika
+  try {
+    const m = await import('./lik3d/scena.js');
+    if (el.isConnected) await m.ozivi(el, { nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() }, el.dataset.novo >= 0);
+  } catch (g) { console.warn('3D lik nije učitan', g); }
+}
+const pratiLika = (gde) => gde.querySelectorAll('.avatar').forEach((el) => blizuLika.observe(el));
 
 function terenSvg() {
   const put = (...t) => `M${t.map(([x, d, z]) => tt(x, d, z)).join('L')}`;
@@ -1258,9 +1268,9 @@ function terenSvg() {
   const igrac = (ko, crtez) => {
     const p = IGRACI[ko];
     const [x, y] = tacka(p.x, p.d);
-    return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${p.m * SKALA} ${SKALA})">${crtez}</g>`;
+    return `<g id="igrac-${ko}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${SKALA})">${crtez}</g>`;
   };
-  const [rx, rd, rz] = uSvet('ti', ...RUKA);
+  const [rx, rd, rz] = uSvet('ti', LOPTA_TI);
   const st = stanjeLika();
   likNaTerenu = kljucLika(st);
   return `<svg id="teren" viewBox="0 0 360 206" aria-hidden="true">${LIK_TEREN_STIL}
@@ -1300,11 +1310,11 @@ function igrajPoen() {
   igraSe = true;
   odskok?.cancel();
   const pocetak = performance.now();
-  if (!mirno) setTimeout(() => natpisPoena(ko), 820);
+  if (!mirno) setTimeout(() => natpisPoena(ko), TOK.odskok * TOK.traje + 150);
   osveziLikNaTerenu(true);
   servis(ko).onfinish = () => {
     const dalje = () => { igraSe = false; osveziLikNaTerenu(); igrajPoen(); };
-    const posle = () => (trazi ? setTimeout(() => jastrebovoOko('izazov', dalje), Math.max(0, pocetak + 2450 - performance.now())) : dalje()); // kad natpis „As“ ode
+    const posle = () => (trazi ? setTimeout(() => jastrebovoOko('izazov', dalje), Math.max(0, pocetak + 2950 - performance.now())) : dalje()); // kad natpis „As“ ode
     if (ko !== 'ti' || !slavi) return posle();
     slavi = false;
     pesnica().onfinish = posle;
@@ -1441,7 +1451,7 @@ let odskok = null;
 function odbijLopticu() {
   setTimeout(odbijLopticu, 6500 + Math.random() * 5000);
   if (mirno || igraSe || naCekanju || !vidiTeren || tab !== 'nivo' || document.hidden) return;
-  const [rx, rd, rz] = uSvet('ti', ...RUKA);
+  const [rx, rd, rz] = uSvet('ti', LOPTA_TI);
   const ruka = pomak(tacka(rx, rd, rz));
   const pod = pomak(tacka(rx, rd + 0.15, 0.03));
   const dole = { easing: 'cubic-bezier(.55, 0, 1, .45)' };
@@ -1461,12 +1471,9 @@ setTimeout(odbijLopticu, 4000);
 // Oboren rekord na treningu: posle tvog poena teniser podigne pesnicu (ruka bez reketa).
 let slavi = false;
 function pesnica() {
-  const op = { duration: 1300, easing: 'cubic-bezier(.3, .7, .4, 1)' };
+  const op = { duration: 1650 };
   $('lopta').animate([{ opacity: 0 }, { opacity: 0 }], op); // loptica iz ruke se skloni dok slavi
-  $('igrac-ti').querySelector('.telo').animate([{ transform: 'none' }, { transform: 'translateY(-3px) rotate(-3deg)', offset: 0.25 }, { transform: 'none', offset: 0.5 },
-    { transform: 'translateY(-2px) rotate(-2deg)', offset: 0.72 }, { transform: 'none' }], op);
-  return $('igrac-ti').querySelector('.baca').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(-155deg)', offset: 0.2 }, { transform: 'rotate(-120deg)', offset: 0.4 },
-    { transform: 'rotate(-155deg)', offset: 0.6 }, { transform: 'rotate(-125deg)', offset: 0.8 }, { transform: 'rotate(0deg)' }], op);
+  return $('igrac-ti').querySelector('.kadar').animate(kadroviZa('ti', [[0, 'mir'], [70, 'f1'], [150, 'f2'], [280, 'f3'], [350, 'f4'], [620, 'f3'], [700, 'f2'], [800, 'f3'], [870, 'f4'], [1430, 'f5'], [1540, 'mir'], [1650, 'mir']], op.duration), op);
 }
 
 // Nova oprema, jači mišići, san ili rezultat i na terenu; nikad usred poena, da se servis ne prekine (stiže čim se poen odigra).
@@ -1484,19 +1491,20 @@ function osveziLikNaTerenu(zaIgru = false) {
 const TRAG = [2.6, 1.05]; // trag loptice na podlozi, poluose u jedinicama crteža (krupan kao i kreda)
 function letServisa(ko) {
   const sv = IGRACI[ko];
-  const [ax, , az] = uSvet(ko, 12.5, -64);
+  const [ax, , az] = uSvet(ko, UDARAC[ko]);
   const bx = POLA + sv.m * 5.6;
   const uz = (0.9 + TRAG[1] - 0.4) / PR.b; // pola krede + pola traga − preklop, u metrima dubine
   const bd = ko === 'ti' ? SIR - KOR - uz : KOR + uz;
   return { ko, ax, az, d0: sv.d, bx, bd, ex: bx + (bx - ax) * 0.62, ed: bd + (bd - sv.d) * 0.62 };
 }
 let poslednjiServis = null;
+// Trenuci servisa kao deo trajanja: puštanje loptice, udarac, odskok. Po njima idu i zvuk i natpis.
+const TOK = { traje: 1650, pusti: SERVIS_IZBACAJ / 1.65, udarac: SERVIS_UDAR / 1.65, odskok: 0.58 };
 
 function servis(ko) {
   const prima = ko === 'ti' ? 'pro' : 'ti';
   const sv = IGRACI[ko];
   const pr = IGRACI[prima];
-  const [hx, , hz] = uSvet(ko, ...RUKA);
   const { ax, az, bx, bd, ex, ed } = poslednjiServis = letServisa(ko);
   const lopta = [];
   const senka = [];
@@ -1504,68 +1512,51 @@ function servis(ko) {
     lopta.push({ transform: pomak(tacka(x, d, z)), opacity: op, offset });
     senka.push({ transform: `${pomak(tacka(x, d))} scale(${Math.max(0.5, 1 - z * 0.25).toFixed(2)})`, opacity: op * Math.max(0.3, 1 - z * 0.3), offset });
   };
-  for (let i = 0; i <= 4; i++) { // izbačaj, usporava ka vrhu
-    const u = i / 4;
-    kadar(hx + (ax - hx) * u, sv.d, hz + (az - hz) * (1 - (1 - u) ** 2), 0.3 * u, ko === 'ti' || i ? 1 : 0);
+  const T = TOK.traje / 1000;
+  const [ix, , iz] = uSvet(ko, rukaU(ko, `s${SERVIS_IZBACAJ}`));
+  // dok je u ruci, loptica prati šaku iz kadra u kadar (Stari ja je prvo izvadi iz džepa)
+  const mirna = ko === 'ti' ? 'mir' : `s${SERVIS_KADROVI[0]}`;
+  { const [x, d, z] = uSvet(ko, rukaU(ko, mirna)); kadar(x, d, z, 0, ko === 'ti' ? 1 : 0); }
+  for (const t of SERVIS_KADROVI) if (t < SERVIS_IZBACAJ) { const [x, d, z] = uSvet(ko, rukaU(ko, `s${t}`)); kadar(x, d, z, t / T); }
+  // izbačaj: prava parabola od šake do reketa, u merama tenisera
+  const let_ = SERVIS_UDAR - SERVIS_IZBACAJ;
+  const g = (9.81 * 100 * SKALA) / (PR.k * PR.vis);
+  for (let i = 0; i <= 8; i++) {
+    const t = (let_ * i) / 8;
+    kadar(ix + ((ax - ix) * i) / 8, sv.d, iz + ((az - iz) / let_ + (g * let_) / 2) * t - (g * t * t) / 2, TOK.pusti + t / T);
   }
-  kadar(ax, sv.d, az - 0.04, 0.36); // lebdi dok reket stiže
   for (let i = 1; i <= 4; i++) { // udarac, pa odskok
     const u = i / 4;
-    kadar(ax + (bx - ax) * u, sv.d + (bd - sv.d) * u, az * (1 - u) * (1 - 0.25 * u), 0.36 + 0.22 * u);
+    kadar(ax + (bx - ax) * u, sv.d + (bd - sv.d) * u, az * (1 - u) * (1 - 0.25 * u), TOK.udarac + (TOK.odskok - TOK.udarac) * u);
   }
   for (let i = 1; i <= 4; i++) { // posle odskoka prolazi pored primača
     const u = i / 4;
-    kadar(bx + (ex - bx) * u, bd + (ed - bd) * u, 1.7 * (1 - (1 - u) ** 2), 0.58 + 0.28 * u);
+    kadar(bx + (ex - bx) * u, bd + (ed - bd) * u, 1.7 * (1 - (1 - u) ** 2), TOK.odskok + 0.19 * u);
   }
-  kadar(ex + (ex - bx) * 0.12, ed + (ed - bd) * 0.12, 1.75, 0.9, 0);
-  const [tx, td, tz] = uSvet('ti', ...RUKA); // nova lopta ti je u ruci
+  kadar(ex + (ex - bx) * 0.12, ed + (ed - bd) * 0.12, 1.75, 0.81, 0);
+  const [tx, td, tz] = uSvet('ti', LOPTA_TI); // nova lopta ti je u ruci
   kadar(tx, td, tz, 0.9001, 0);
   kadar(tx, td, tz, 1, 1);
 
-  const op = { duration: 1150 };
+  const op = { duration: TOK.traje };
   zvukServisa(ko, op.duration);
-  const glatko = 'cubic-bezier(.45, 0, .55, 1)';
-  const brze = 'cubic-bezier(.6, 0, .9, .5)'; // ubrzava ka lopti
-  const smiri = 'cubic-bezier(.1, .6, .3, 1)';
   const deo = (k, sel) => $(`igrac-${k}`).querySelector(sel);
-  deo(ko, '.telo').animate([
-    { transform: 'rotate(0deg)', easing: glatko },
-    { transform: 'rotate(-6deg)', offset: 0.24, easing: brze },
-    { transform: 'rotate(7deg)', offset: 0.38, easing: glatko },
-    { transform: 'rotate(0deg)', offset: 0.8 },
-    { transform: 'rotate(0deg)' },
-  ], op);
-  deo(ko, '.reket').animate([ // pun krug: nazad, gore iza glave, udarac, kroz zamah i opet uz telo
-    { transform: 'rotate(0deg)', easing: glatko },
-    { transform: 'rotate(110deg)', offset: 0.24, easing: brze },
-    { transform: 'rotate(185deg)', offset: 0.36, easing: smiri },
-    { transform: 'rotate(300deg)', offset: 0.52, easing: glatko },
-    { transform: 'rotate(360deg)', offset: 0.82 },
-    { transform: 'rotate(360deg)' },
-  ], op);
-  deo(ko, '.baca').animate([
-    { transform: 'rotate(0deg)', easing: glatko },
-    { transform: 'rotate(-140deg)', offset: 0.24 },
-    { transform: 'rotate(-140deg)', offset: 0.38, easing: glatko },
-    { transform: 'rotate(0deg)', offset: 0.64 },
-    { transform: 'rotate(0deg)' },
-  ], op);
-  // primač krene ka lopti i ne stigne
+  const mir = (k) => (k === 'ti' ? 'mir' : 'miran');
+  deo(ko, '.kadar').animate(kadroviZa(ko, [[0, mir(ko)], ...SERVIS_KADROVI.map((t) => [t * 1000, `s${t}`]), [SERVIS_KRAJ * 1000, mir(ko)], [op.duration, mir(ko)]], op.duration), op);
+  // primač se spusti u stav, krene ka lopti i ne stigne
+  const o = TOK.odskok * op.duration;
+  deo(prima, '.kadar').animate(kadroviZa(prima, [[0, mir(prima)], [220, 'p1'], [310, 'p2'], [o - 90, 'p3'], [o - 30, 'p4'], [o + 40, 'p5'], [o + 400, 'p6'], [o + 500, mir(prima)], [op.duration, mir(prima)]], op.duration), op);
+  const smiri = 'cubic-bezier(.1, .6, .3, 1)';
   const dd = (ed - pr.d) * 0.2; // mali iskorak: veći bi ga na ekranu gurnuo baš u putanju lopte
-  const korak = `translate(${((dd * PR.a * pr.m) / SKALA).toFixed(1)}px, ${((-dd * PR.b) / SKALA).toFixed(1)}px)`;
+  const korak = `translate(${((dd * PR.a) / SKALA).toFixed(1)}px, ${((-dd * PR.b) / SKALA).toFixed(1)}px)`;
+  const stoji = 'translate(0px, 0px)';
   deo(prima, '.telo').animate([
-    { transform: 'translate(0px, 0px) rotate(0deg)' },
-    { transform: 'translate(0px, 0px) rotate(0deg)', offset: 0.5, easing: smiri },
-    { transform: `${korak} rotate(12deg)`, offset: 0.72, easing: glatko },
-    { transform: `${korak} rotate(9deg)`, offset: 0.84, easing: glatko },
-    { transform: 'translate(0px, 0px) rotate(0deg)' },
-  ], op);
-  deo(prima, '.reket').animate([
-    { transform: 'rotate(0deg)' },
-    { transform: 'rotate(0deg)', offset: 0.5, easing: smiri },
-    { transform: 'rotate(-120deg)', offset: 0.72 },
-    { transform: 'rotate(-110deg)', offset: 0.84, easing: glatko },
-    { transform: 'rotate(0deg)' },
+    { transform: stoji },
+    { transform: stoji, offset: TOK.odskok - 0.06, easing: smiri },
+    { transform: korak, offset: TOK.odskok + 0.08 },
+    { transform: korak, offset: TOK.odskok + 0.2, easing: 'cubic-bezier(.45, 0, .55, 1)' },
+    { transform: stoji, offset: TOK.odskok + 0.32 },
+    { transform: stoji },
   ], op);
   $('senka').animate(senka, op);
   return $('lopta').animate(lopta, op);
@@ -1839,7 +1830,8 @@ const PRIKAZI = {
     const pobede = S.turniri.filter((t) => t.pobeda).length;
     const niz = nizDana(S, danasKljuc());
     return `<section class="deo karijera">
-        <div class="karijera-red">${avatar(n)}<div><span class="sivo">Nivo ${n.i + 1} od ${NIVOI.length}</span><h2>${n.ime}</h2><p class="sivo">${n.opis}</p></div></div>
+        ${avatar(n)}
+        <span class="sivo">Nivo ${n.i + 1} od ${NIVOI.length}</span><h2>${n.ime}</h2><p class="sivo">${n.opis}</p>
         <div class="staza ti xp" style="--p:${deo}%"><i></i></div>
         <p class="sivo">${xp} XP${n.sledeci ? ` · još ${n.sledeci.xp - xp} do nivoa ${n.i + 2}` : ' · najviši nivo'}${niz ? ` · niz ${niz} ${mnozina(niz, 'dan', 'dana', 'dana')}` : ''}</p>
         ${n.sledeci ? `<p class="oprema-red">${predmet(n.i + 1)}<span>Sledeća oprema: <b>${n.sledeci.oprema}</b></span></p>` : '<p>Tvoj teniser ima svu opremu.</p>'}</section>
@@ -2181,6 +2173,7 @@ function crtaj() {
   osveziLikNaTerenu();
   $('mini').innerHTML = `<span>Ti</span><b class="broj" data-rez="ti"><span>${prikaz.ti}</span></b><i></i><b class="broj" data-rez="pro"><span>${prikaz.pro}</span></b><span>Stari ja</span>`;
   $('prikaz').innerHTML = PRIKAZI[tab]();
+  if (!$('prozor').open) pratiLika($('prikaz')); // dok je prozor otvoren, 3D platno je u njemu
   $('sociva').style.setProperty('--i', TABOVI.findIndex(([id]) => id === tabMenija(tab)));
   $('meni').querySelectorAll('button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === tabMenija(tab) ? 'page' : 'false'));
   posmatrac.disconnect();
@@ -2250,7 +2243,7 @@ function zvukServisa(ko, traje) {
   if (!zvuk || zzfxX.state !== 'running') return; // bez dodira iPhone bi ih pustio kasnije, u pogrešnom trenutku
   const ti = ko === 'ti';
   try {
-    [['udarac', .36, ti ? .5 : .35], ['odskok', .58, .3], ...(ti ? [['povik', .87, .55]] : [])]
+    [['udarac', TOK.udarac, ti ? .5 : .35], ['odskok', TOK.odskok, .3], ...(ti ? [['povik', .8, .55]] : [])]
       .forEach(([ime, kad, jacina]) => SNIMCI[ime] && svira(SNIMCI[ime], kad * traje, jacina));
   } catch {}
 }
@@ -2680,13 +2673,14 @@ function prozor(html) {
   p.classList.remove('igra'); // ceo ekran samo za mini tenis, on ga sam vrati
   p.innerHTML = html;
   if (!p.open) p.showModal();
+  pratiLika(p);
 }
 
 function nagradi(nivoPre) {
   const n = nivoZa(ukupnoXp(S));
   if (n.i > nivoPre && !ceka && !posleCeremonije) {
     prozor(`${avatar(n, n.i)}<h1>Novi nivo: ${n.ime}!</h1><p class="sivo">${n.opis}</p><p class="oprema-red">${predmet(n.i)}<span>Tvoj teniser dobija: <b>${n.oprema}</b></span></p>
-      <div class="red"><button class="glavno" data-akcija="zatvori">Idemo dalje</button></div>`);
+      <div class="red"><button class="glavno" data-akcija="zatvori" autofocus>Idemo dalje</button></div>`);
     konfete();
     pusti('nivo');
     return;
@@ -2708,6 +2702,7 @@ function mozdaIgra() {
 }
 
 $('prozor').addEventListener('close', () => {
+  pratiLika($('prikaz')); // 3D platno se vraća na karticu
   $('prozor').classList.remove('list', 'bos-scena');
   if (T && $('teretana').open) crtajTeretanu();
   if (!$('prozor').open) zaustaviGem(); // signal zatvaranja stiže kasnije; nova igra ga ne sme da ugasi
@@ -2759,8 +2754,8 @@ function tempoRekorda(k) {
 }
 
 // Krug je kredom nacrtan luk, a loptica je „sada“: koliko si blizu starog rekorda.
-// Najjači stari ja: ti u punoj snazi, bledo kao sećanje (lik.js sa punim mišićima i svom opremom).
-const likBosa = () => `<div class="bos-lik" aria-hidden="true">${lik(NIVOI.length - 1, { misici: 1 })}</div>`;
+// Najjači stari ja: ti u punoj snazi, bledo kao sećanje (slika 3D modela sa punim mišićima i svom opremom).
+const likBosa = () => `<div class="bos-lik" aria-hidden="true">${LIK_BOS}</div>`;
 const opisBosa = (r) => `${r.kg ? `${SA_TELOM.has(r.ime) ? '+' : ''}${broj(r.kg)} × ` : ''}${r.pon}${r.kg ? '' : ' pon.'}`;
 
 // Kartica bosa: tvoja loptica putuje stazom do njega (prazan krug na kraju), kao trke do 100 na semaforu.

@@ -6,7 +6,7 @@ const L = require('./logika.js');
 // skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
 for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
 
-for (const f of ['./test-kosa.js', './test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -478,16 +478,11 @@ assert.ok(!L.izborPredloga([L.PREDLOZI[1]], 0).includes(L.PREDLOZI[1])); // već
 assert.deepStrictEqual(L.izborPredloga([], L.PREDLOZI.length - 1), [L.PREDLOZI.at(-1), L.PREDLOZI[0], L.PREDLOZI[1]]); // prelazi preko kraja
 assert.strictEqual(L.izborPredloga(L.PREDLOZI.slice(1), 5).length, 1); // ostao samo jedan slobodan
 
-// teniser u Karijeri: svaki nivo dodaje svoju opremu u svojoj boji, viši nivoi se ne vide ranije
+// oprema: boja i sličica za svaki nivo, mirna slika kartice za svaki nivo
 const { lik, predmet, BOJE_OPREME: B } = require('./lik.js');
 assert.strictEqual(B.length, L.NIVOI.length);
-for (let i = 0; i < 10; i++) {
-  const s = lik(i);
-  assert.ok(s.startsWith('<svg') && predmet(i).includes('<svg'));
-  for (const j of [2, 3, 4, 5, 6, 7, 9]) assert.strictEqual(s.includes(B[j]), j <= i, `${i}/${j}`);
-  assert.strictEqual(s.includes(B[1]), i >= 1 && i < 5); // traku zamenjuje kačket
-}
-assert.ok(lik(3, { novo: 3 }).includes('class="lik-novo"') && !lik(3).includes('class="lik-novo"'));
+for (let i = 0; i < 10; i++) assert.ok(lik(i).includes(`p-${i}.webp`) && predmet(i).includes('<svg') && predmet(i).includes(B[i]), `oprema ${i}`);
+assert.ok(lik(99).includes('p-9.webp') && lik(NaN).includes('p-0.webp'));
 
 // mišići od pravog treninga: deo tela po najboljoj seriji, prema punoj snazi (rekord ili dvostruka početna procena)
 const sn = (log, rekordi, svoji) => N.snagaMisica(log, rekordi, 75, svoji);
@@ -569,22 +564,33 @@ assert.strictEqual(L.umorLika({ time: { '2026-12-14': { san: 300 } } }, '2026-12
 assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 360 } } }, '2026-12-15'), 0.5);
 assert.strictEqual(L.umorLika({ time: { '2026-12-15': { san: 480 } } }, '2026-12-15'), 0);
 assert.deepStrictEqual([{ ti: 30, pro: 20 }, { ti: 21, pro: 12 }, { ti: 5, pro: 15 }].map(L.raspolozenjeStarog), ['nervozan', 'miran', 'zavaljen']);
-// deblja nadlaktica i šira ramena kad su mišići jači
-const nadlaktica = (s) => Number(s.match(/d="M0 0\.4 L-2\.7 5\.9" stroke="#d29b74" stroke-width="([\d.]+)"/)[1]);
+// teniseri na terenu su sličice 3D modela: list se bira po nivou, mišićima i kosi, kadar po stanju
 const LK = require('./lik.js');
-assert.ok(nadlaktica(LK.teniserBocno(0, { misici: 1 })) > nadlaktica(LK.teniserBocno(0, { misici: 0 })) + 1.5);
-assert.ok(lik(0, { misici: 1 }).includes('M-18.8 -88') && lik(0, { misici: 0 }).includes('M-15 -88'));
-// svaki deo tela raste za sebe; posle loše noći kapci, podočnjaci i pognuta glava
-assert.ok(nadlaktica(LK.teniserBocno(0, { misici: { ruke: 1 } })) > nadlaktica(LK.teniserBocno(0, { misici: { grudi: 1, noge: 1 } })) + 1.5);
-assert.ok(lik(0, { umor: 1 }).includes('#8c6470') && !lik(0).includes('#8c6470') && LK.teniserBocno(0, { umor: 1 }).includes('rotate(7 0 -25)'));
-assert.ok(LK.stariJaBocno('nervozan').includes('stari-znoj') && !LK.stariJaBocno('nervozan').includes('stari-ekran'));
-assert.ok(LK.stariJaBocno('zavaljen').includes('stari-ekran') && LK.stariJaBocno('zavaljen').includes('class="telo'));
-// teniseri na terenu: isti kostur kao pre (servis se okreće oko ramena), oprema po nivou, Stari ja ima telefon
-for (const crtez of [LK.teniserBocno(0), LK.teniserBocno(9), LK.stariJaBocno(), LK.stariJaBocno('nervozan')]) {
-  for (const deo of ['class="telo lik-bocno"', 'translate(-1 -40)"><g class="reket"', 'translate(2 -41)"><g class="baca"']) assert.ok(crtez.includes(deo), deo);
+const fs = require('fs');
+assert.strictEqual(LK.teniserSlika(0, { misici: 0 }), 'ti-0-0-0');
+assert.strictEqual(LK.teniserSlika(3, { misici: 0.5, kosa: 0.5 }), 'ti-3-1-1');
+assert.strictEqual(LK.teniserSlika(9, { misici: 1, kosa: 1 }), 'ti-9-2-0'); // ispod kačketa se kosa ne vidi
+assert.strictEqual(LK.teniserSlika(2, { misici: { ruke: 1 } }), 'ti-2-0-0'); // jedan deo tela nije ceo lik
+for (let i = 0; i < 10; i++) for (const m of [0, 0.5, 1]) for (const kosa of [0, 1]) for (const umor of [0, 1]) {
+  const s = LK.teniserBocno(i, { misici: m, kosa, umor });
+  assert.ok(fs.existsSync(s.match(/href="([^"]+)"/)[1]), `nema lista za nivo ${i}`);
+  assert.ok(s.includes(LK.kadarTransform('ti', umor ? 'umor' : 'mir')) && !/NaN|undefined|Infinity/.test(s));
 }
-for (let i = 0; i < 10; i++) for (const j of [2, 3, 4, 5, 6, 7, 9]) assert.strictEqual(LK.teniserBocno(i).includes(B[j]), j <= i, `teren ${i}/${j}`);
-assert.ok(LK.stariJaBocno().includes('stari-ekran') && !LK.stariJaBocno().includes(B[0]));
+for (const st of ['miran', 'nervozan', 'zavaljen']) assert.ok(LK.stariJaBocno(st).includes(LK.kadarTransform('pro', st)) && LK.stariJaBocno(st).includes('stari.webp'));
+assert.strictEqual(new Set(['miran', 'nervozan', 'zavaljen'].map(LK.stariJaBocno)).size, 3);
+for (const f of ['bos', ...Array.from({ length: 10 }, (_, i) => `p-${i}`)]) assert.ok(fs.existsSync(`lik3d/slike/${f}.webp`), f);
+for (const f of ['lik.gz', 'dlake.gz', 'scena.js', 'lik3d.js', 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
+// servis: svaki kadar postoji na oba lista, udarac je iznad glave i ispred tela, trenuci idu redom
+for (const ko of ['ti', 'pro']) {
+  for (const t of LK.SERVIS_KADROVI) assert.ok(LK.LIST[ko].red.includes(`s${t}`) && LK.rukaU(ko, `s${t}`).every(Number.isFinite), `${ko} s${t}`);
+  for (const k of ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']) assert.ok(LK.LIST[ko].red.includes(k));
+  assert.ok(LK.UDARAC[ko][1] > 2.2 && Math.sign(LK.UDARAC[ko][0]) === (ko === 'ti' ? 1 : -1), ko);
+  const k = LK.kadroviZa(ko, [[0, LK.LIST[ko].red[0]], [500, 's0.72'], [1000, 'p1']], 1000);
+  assert.deepStrictEqual(k.map((x) => x.offset), [0, 0.5, 1]);
+  assert.ok(k.every((x) => /^translate\(-?[\d.]+px, -?[\d.]+px\)$/.test(x.transform)));
+}
+for (const k of ['f1', 'f2', 'f3', 'f4', 'f5']) assert.ok(LK.LIST.ti.red.includes(k));
+assert.ok(LK.SERVIS_IZBACAJ < LK.SERVIS_UDAR && LK.SERVIS_UDAR < LK.SERVIS_KRAJ && LK.SERVIS_KADROVI.includes(LK.SERVIS_UDAR));
 assert.ok(LK.LIK_TEREN_STIL.includes('prefers-reduced-motion'));
 
 // podsetnik: server prima samo pravu pretplatu poznatog servisa za obaveštenja
