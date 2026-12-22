@@ -4,7 +4,15 @@ const assert = require('node:assert');
 const L = require('./logika.js');
 
 // skripta u index.html mora da se prevede (greška u sintaksi gasi celu aplikaciju, a ostali testovi je ne vide)
-for (const [, kod] of require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('node:vm').Script)(kod);
+const skripte = [...require('node:fs').readFileSync('./index.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, kod]) => new (require('node:vm').Script)(kod));
+
+// podloga iz zaglavlja strane (pre prvog crtanja) je ista koju posle računa terenZa; bez stanja ostaje početna
+for (let n = 0; n < 6; n++) {
+  const turniri = Array.from({ length: n + 2 }, (_, i) => ({ teren: 'trava', ti: 100, pro: 90, datum: '2026-12-12', pobeda: i < n }));
+  const dataset = {};
+  skripte[0].runInNewContext({ document: { documentElement: { dataset } }, localStorage: { getItem: () => (n < 5 ? JSON.stringify({ ...L.novoStanje('2026-12-12'), notes: [{ id: 'a', text: '"pobeda":true', date: '2026-12-12' }], turniri }) : null) } });
+  assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
+}
 
 for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js']) if (require('node:fs').existsSync(f)) require(f);
 
@@ -624,7 +632,7 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
     require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
       self: { addEventListener: (v, f) => { h[v] = f; }, registration: { showNotification: async (t, o) => { prikazano.push(o); } },
         clients: { matchAll: async () => prozori.map(() => ({ postMessage: (m) => poslato.push(m), focus: async () => {} })), openWindow: async (u) => { otvoreno.push(u); } } },
-      location: { origin: 'https://x' }, URL, Response, setTimeout, caches: {}, fetch: () => {},
+      location: new URL('https://x/sw.js'), URL, Response, setTimeout, caches: {}, fetch: () => {},
     });
     const dogadjaj = async (vrsta, e) => { let p; h[vrsta]({ ...e, waitUntil: (x) => { p = x; } }); await p; };
     return { h, otvoreno, poslato, prikazano, dogadjaj };
@@ -665,44 +673,117 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   }
   assert.strictEqual((await zahtev({}, { 'content-length': '5000000' })).status, 413);
   assert.ok(L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: '2026-12-18' }) && !L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), kopija: 'juče' }));
-  // service worker: spora mreža (teretana) → sačuvana verzija posle 1,5 s; bez mreže odmah; brza mreža → nova verzija ide i u keš
-  // jedan service worker za više zahteva (pamti odluku stranice); mreza i kes se zadaju za svaki zahtev
-  const noviSw = (punKes = false) => {
-    const h = {}; const stavljeno = []; let mreza, kes;
-    require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
-      self: { addEventListener: (vrsta, f) => { h[vrsta] = f; } }, location: { origin: 'https://x' }, URL, Response, setTimeout,
-      caches: { match: async () => kes, open: async () => { if (punKes) throw new Error('QuotaExceededError'); return { put: async (z, o) => { stavljeno.push(o); } }; } }, fetch: () => mreza,
+  // service worker: strana se otvara iz kompleta bez čekanja mreže, nova objava važi od sledećeg otvaranja, a verzije se nikad ne mešaju
+  // server = { put: tekst }, oznaka je sam tekst; skladište (keševi) preživi gašenje SW-a
+  const adresaZa = (z) => (z.url || new URL(z, 'https://x/').href);
+  const skladiste = () => {
+    const k = new Map();
+    const kes = (m) => ({
+      put: async (z, o) => { if (k.pun) throw new Error('QuotaExceededError'); m.set(adresaZa(z), [z, await o.text(), Object.fromEntries(o.headers)]); },
+      match: async (z) => { const n = m.get(adresaZa(z).split('?')[0]); return n && new Response(n[1], { headers: n[2] }); },
+      keys: async () => [...m.values()].map(([z]) => z),
     });
-    return { stavljeno, trazi: (url, mode, m, k) => {
-      [mreza, kes] = [m, k];
-      let odgovor;
-      h.fetch({ request: { method: 'GET', url: `https://x/${url}`, mode }, respondWith: (o) => { odgovor = o; }, waitUntil: () => {} });
-      return odgovor;
-    } };
+    const open = async (ime) => { if (!k.has(ime)) k.set(ime, new Map()); return kes(k.get(ime)); };
+    return Object.assign(k, { caches: { open, keys: async () => [...k.keys()], delete: async (ime) => k.delete(ime), match: async (z, { cacheName }) => (await open(cacheName)).match(z) } });
   };
-  const pokreniSw = (mreza, kes) => { const sw = noviSw(); return { odgovor: sw.trazi('', 'navigate', mreza, kes), stavljeno: sw.stavljeno }; };
-  const sacuvana = new Response('stara');
-  let pocetak = Date.now();
-  assert.strictEqual(await pokreniSw(new Promise(() => {}), sacuvana).odgovor, sacuvana);
+  const noviSw = (kesevi, mreza) => {
+    const h = {}; const poruke = []; let kraj = [];
+    require('node:vm').runInNewContext(require('node:fs').readFileSync('./sw.js', 'utf8'), {
+      self: { addEventListener: (v, f) => { h[v] = f; }, skipWaiting: () => {}, clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (m) => poruke.push(m) }] } },
+      location: new URL('https://x/sw.js'), URL, Request, Response, setTimeout, caches: kesevi.caches, fetch: async (z, o) => mreza(adresaZa(z).slice('https://x/'.length), o?.method || 'GET'),
+    });
+    const posao = async () => { while (kraj.length) { const p = kraj; kraj = []; await Promise.allSettled(p); } }; // sačekaj sve iz waitUntil
+    const dogadjaj = (v, e = {}) => { let o; h[v]({ ...e, waitUntil: (p) => kraj.push(p), respondWith: (p) => { o = p; } }); return o; };
+    return { poruke, posao, install: async () => { dogadjaj('install'); const [p] = kraj; await p; dogadjaj('activate'); await posao(); },
+      trazi: async (put, mode = 'no-cors') => { const o = dogadjaj('fetch', { request: { method: 'GET', url: `https://x/${put}`, mode } }); return o && (await o).text(); } };
+  };
+  const fajloviSw = [...require('node:fs').readFileSync('./sw.js', 'utf8').match(/const FAJLOVI = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1].replace('./', ''));
+  const objava = (v, veliki = v) => Object.fromEntries([...fajloviSw.map((f) => [f, `${f} ${v}`]), ['lik3d/lik.gz', `lik ${veliki}`], ['lik3d/koza.webp', 'koza']]);
+  const sa = (server) => async (put, metod) => {
+    const t = server.sada[put.split('?')[0]];
+    if (t === undefined) return new Response('', { status: 404 });
+    return new Response(metod === 'HEAD' ? null : t, { headers: { etag: `${metod === 'HEAD' ? '' : 'W/'}"${t}"` } });
+  };
+  const bezMreze = async () => { throw new TypeError('offline'); };
+  const s1 = { sada: objava(1) };
+  const k1 = skladiste();
+  await k1.caches.open('gem-po-gem'); // keš od pre kompleta
+  await noviSw(k1, sa(s1)).install();
+  // bez mreže i sa mrežom koja ćuti: strana i skripte odmah, iz kompleta; ?kraj i index.html su ista strana
+  for (const mreza of [bezMreze, () => new Promise(() => {})]) {
+    const sw = noviSw(k1, mreza);
+    const pocetak = Date.now();
+    assert.deepStrictEqual([await sw.trazi('?kraj', 'navigate'), await sw.trazi('index.html', 'navigate'), await sw.trazi('logika.js')], [' 1', ' 1', 'logika.js 1']);
+    assert.ok(Date.now() - pocetak < 300);
+  }
+  assert.strictEqual(k1.size, 1); // i keš od pre kompleta je obrisan
+  // api se ne dira i ne pamti; druge strane i tuđe adrese takođe
+  const s0 = noviSw(k1, sa(s1));
+  assert.deepStrictEqual([await s0.trazi('api/kopija'), await s0.trazi('ikone/ikona-512.png', 'navigate')], [undefined, undefined]);
+  // veliki fajlovi ulaze u komplet kad zatrebaju, pa rade i bez mreže
+  assert.strictEqual(await s0.trazi('', 'navigate'), ' 1');
+  await s0.trazi('lik3d/lik.gz'); await s0.trazi('lik3d/koza.webp');
+  await s0.posao();
+  assert.strictEqual(await noviSw(k1, bezMreze).trazi('lik3d/lik.gz'), 'lik 1');
+  assert.deepStrictEqual(s0.poruke, []); // nema nove objave, nema poruke
+  // nova objava: ovo otvaranje ostaje celo staro (i kad se SW ugasi usred rada), sledeće je celo novo i radi bez mreže
+  s1.sada = { ...objava(2), 'lik3d/nov.webp': 'nov' };
+  const s2 = noviSw(k1, sa(s1));
+  assert.strictEqual(await s2.trazi('', 'navigate'), ' 1');
+  await s2.posao();
+  assert.deepStrictEqual(s2.poruke, ['nova-objava']);
+  assert.deepStrictEqual([await s2.trazi('logika.js'), await noviSw(k1, sa(s1)).trazi('sah.js'), await noviSw(k1, sa(s1)).trazi('lik3d/lik.gz')], ['logika.js 1', 'sah.js 1', 'lik 1']);
+  assert.strictEqual(await noviSw(k1, sa(s1)).trazi('lik3d/nov.webp'), ''); // čega u ovom kompletu nema, ne sme da dođe iz nove objave
+  const s3 = noviSw(k1, bezMreze);
+  assert.deepStrictEqual([await s3.trazi('', 'navigate'), await s3.trazi('logika.js'), await s3.trazi('lik3d/lik.gz'), await s3.trazi('lik3d/koza.webp')], [' 2', 'logika.js 2', 'lik 2', 'koza']);
+  assert.strictEqual(k1.size, 1); // stari komplet je obrisan
+  // promenjen samo veliki fajl je takođe nova objava; ako njegovo skidanje padne, ostalo je ipak spremno
+  s1.sada = objava(2, 3);
+  const s4 = noviSw(k1, async (put, metod) => { if (put === 'lik3d/lik.gz' && metod === 'GET') throw new TypeError('veza'); return sa(s1)(put, metod); });
+  await s4.trazi('', 'navigate');
+  await s4.posao();
+  const s5 = noviSw(k1, sa(s1));
+  assert.deepStrictEqual([await s5.trazi('', 'navigate'), await s5.trazi('lik3d/lik.gz')], [' 2', 'lik 3']);
+  await s5.posao();
+  // skidanje prekinuto na pola: sledeće otvaranje sačeka novu objavu; na sporoj mreži čeka najviše 1,5 s, pa otvara staru
+  s1.sada = objava(4);
+  let preostalo = 5;
+  const prekid = noviSw(k1, async (put, metod) => { if (metod === 'GET' && preostalo-- <= 0) throw new TypeError('veza'); return sa(s1)(put, metod); });
+  assert.strictEqual(await prekid.trazi('', 'navigate'), ' 2');
+  await prekid.posao();
+  assert.strictEqual(k1.size, 2);
+  const k2 = skladiste(); for (const [ime, m] of k1) k2.set(ime, new Map(m));
+  assert.strictEqual(await noviSw(k1, sa(s1)).trazi('', 'navigate'), ' 4');
+  const pocetak = Date.now();
+  assert.strictEqual(await noviSw(k2, () => new Promise(() => {})).trazi('', 'navigate'), ' 2');
   assert.ok(Date.now() - pocetak >= 1400 && Date.now() - pocetak < 2500, Date.now() - pocetak);
-  pocetak = Date.now();
-  assert.strictEqual(await pokreniSw(Promise.reject(new TypeError('offline')), sacuvana).odgovor, sacuvana);
-  assert.ok(Date.now() - pocetak < 200);
-  const brzo = pokreniSw(Promise.resolve(new Response('nova')), sacuvana);
-  assert.strictEqual(await (await brzo.odgovor).text(), 'nova');
-  assert.strictEqual(brzo.stavljeno.length, 1);
-  assert.strictEqual((await pokreniSw(Promise.reject(new TypeError('offline')), undefined).odgovor).type, 'error');
-  // strana iz keša (spora mreža) → i skripte iz keša, i kad mreža za njih stigne brzo; strana sa mreže → skripte sa mreže
-  const sporo = noviSw();
-  await sporo.trazi('', 'navigate', new Promise(() => {}), sacuvana);
-  const staraSkripta = new Response('stara skripta');
-  assert.strictEqual(await sporo.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova skripta')), staraSkripta), staraSkripta);
-  const brzaMreza = noviSw();
-  await brzaMreza.trazi('', 'navigate', Promise.resolve(new Response('nova strana')), sacuvana);
-  assert.strictEqual(await (await brzaMreza.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova skripta')), staraSkripta)).text(), 'nova skripta');
-  // pun keš ne kvari odgovor sa mreže
-  const pun = noviSw(true);
-  const odg = pun.trazi('logika.js', 'no-cors', Promise.resolve(new Response('nova')), undefined);
-  assert.strictEqual(await (await odg).text(), 'nova');
+  // objava stigne usred skidanja (prvi fajlovi stari, ostali novi): takav komplet se nikad ne koristi
+  const s6 = { sada: objava(5) };
+  let odgovora = 0;
+  const usred = noviSw(k1, async (put, metod) => { if (++odgovora === 12) s6.sada = objava(6); return sa(s6)(put, metod); });
+  assert.strictEqual(await usred.trazi('', 'navigate'), ' 4');
+  await usred.posao();
+  assert.deepStrictEqual(usred.poruke, []);
+  const posle = noviSw(k1, sa(s6));
+  assert.deepStrictEqual([await posle.trazi('', 'navigate'), await posle.trazi('logika.js'), await posle.trazi('sah.js')], [' 6', 'logika.js 6', 'sah.js 6']);
+  // fajl kog nema u kompletu ne sme da stigne iz nove objave ni dok provera još traje, ni kad se SW ugasio usred rada
+  for (const otvori of [true, false]) {
+    const s7 = { sada: objava(1) }; const k4 = skladiste();
+    await noviSw(k4, sa(s7)).install();
+    s7.sada = objava(2);
+    const sw = noviSw(k4, sa(s7));
+    if (otvori) assert.strictEqual(await sw.trazi('', 'navigate'), ' 1');
+    assert.deepStrictEqual([await sw.trazi('lik3d/lik.gz'), await sw.trazi('sah.js')], ['', 'sah.js 1']);
+  }
+  // pun keš ne kvari odgovor sa mreže; bez ijednog kompleta ide mreža
+  const k3 = skladiste(); k3.pun = true;
+  await assert.rejects(noviSw(k3, sa(s6)).install());
+  const pun = noviSw(k3, sa(s6));
+  assert.deepStrictEqual([await pun.trazi('', 'navigate'), await pun.trazi('logika.js')], [' 6', 'logika.js 6']);
+  await assert.rejects(noviSw(skladiste(), bezMreze).trazi('', 'navigate'));
+  // svaka skripta strane (i ona koja se učitava kasnije) je u kompletu, i svaki fajl iz kompleta postoji
+  const strana = require('node:fs').readFileSync('./index.html', 'utf8');
+  for (const m of strana.matchAll(/<script src="([^"]+)"|ucitajSkriptu\('([^']+)'|url\("(fonts\/[^"]+)"|new Worker\('([^']+)'/g)) assert.ok(fajloviSw.includes(m[1] || m[2] || m[3] || m[4]), `nije u sw.js: ${m[0]}`);
+  for (const f of fajloviSw) assert.ok(require('node:fs').existsSync(`./${f}`), f);
   console.log('Sve provere prolaze.');
 }).catch((e) => { console.error(e); process.exit(1); });

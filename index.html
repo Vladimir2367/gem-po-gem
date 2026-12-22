@@ -9,6 +9,8 @@
 <meta property="og:title" content="Gem po gem">
 <meta property="og:description" content="Svaki dan je meč protiv Starog ja.">
 <meta property="og:image" content="https://gem-po-gem.vercel.app/ikone/ikona-512.png">
+<link rel="preload" href="fonts/sofia-sans-condensed-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sofia-sans-condensed-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="ikone/ikona-180.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,6 +18,10 @@
 <meta name="apple-mobile-web-app-title" content="Gem po gem">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23d9f04a'/%3E%3Cpath d='M3.6 6.3c3.9 3.2 3.9 8.2 0 11.4M20.4 6.3c-3.9 3.2-3.9 8.2 0 11.4' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
+<script>
+  // Podloga pre prvog crtanja (kao terenZa): inače se pri otvaranju pretapa iz betona, i 1,4 s svaki kadar iznova računa celu stranu.
+  try { document.documentElement.dataset.teren = ['beton', 'trava', 'dvorana', 'sljaka'][(localStorage.getItem('nivo-v1').match(/"pobeda":true/g) || []).length % 4]; } catch { /* prvo otvaranje */ }
+</script>
 <style>
   /* avoid-ai-design-ignore-file: K3, SD9, M4 (namerno: stakleni meni traži brif, braon-narandžasta je teren od šljake, opruga je igra) */
   @font-face {
@@ -192,6 +198,8 @@
   #teren .kreda { fill: none; stroke: var(--kreda); stroke-opacity: .88; stroke-width: 1.8; stroke-linejoin: round; }
   #lopta { fill: var(--loptica); }
   .kratka #teren { display: none; }
+  /* igrači ne dišu dok se teren ne vidi ili ga pokriva prozor: svaki udah iznova crta ceo teren */
+  #teren.van *, :root:has(dialog[open]) #teren * { animation-play-state: paused !important; }
   #tabla.skriven { display: none; }
   #tabla.kratka { cursor: pointer; }
   #tabla.skriven + #prikaz { padding-top: env(safe-area-inset-top); }
@@ -849,7 +857,6 @@
 <script src="plan.js"></script>
 <script src="vezbe.js"></script>
 <script src="napredak.js"></script>
-<script src="zzfx.js"></script>
 <script src="izvestaj.js"></script>
 <script src="tenis.js"></script>
 <script src="lik.js"></script>
@@ -1011,8 +1018,9 @@ let vest = ''; // jučerašnji rezultat, red ispod setova na tabli (poruka bi po
 function javiKraj(z) {
   const delovi = [z.pro && `Stari ja ${znakBroj(z.pro)}`, z.ti && `ti ${znakBroj(z.ti)}`].filter(Boolean);
   const skrol = z.bezSkrola ? ` Skrol nije upisan${z.bezSkrola > 1 ? ` ${z.bezSkrola} dana` : ''}.` : '';
+  const pre = vest;
   vest = delovi.length ? `${z.dana > 1 ? 'Propušteni dani' : 'Jučerašnji dan'}: ${delovi.join(', ')}.${skrol} Danas je nova šansa.` : '';
-  crtaj();
+  if (vest !== pre) crtaj();
 }
 
 function proveriKraj() {
@@ -1247,6 +1255,7 @@ async function oziviLika(el) {
   if (!('DecompressionStream' in window) || navigator.connection?.saveData) return; // ostaje mirna slika
   try {
     const m = await import('./lik3d/scena.js');
+    while (igraSe && el.isConnected) await new Promise((r) => { setTimeout(r, 200); }); // sprema se dugo, pa bi servis na terenu zastao
     if (el.isConnected) await m.ozivi(el, { nivo: nivoZa(ukupnoXp(S)).i, misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() }, el.dataset.novo >= 0);
   } catch (g) { console.warn('3D lik nije učitan', g); }
 }
@@ -1293,7 +1302,11 @@ function terenSvg() {
 let igraSe = false;
 let naCekanju = null;
 let vidiTeren = false;
-const gledaTeren = new IntersectionObserver((e) => { vidiTeren = e.at(-1).intersectionRatio > 0.5; igrajPoen(); }, { threshold: [0, 0.5, 1] });
+const gledaTeren = new IntersectionObserver((e) => {
+  vidiTeren = e.at(-1).intersectionRatio > 0.5;
+  $('teren').classList.toggle('van', !e.at(-1).isIntersecting);
+  igrajPoen();
+}, { threshold: [0, 0.5, 1] });
 
 function poen(ko) {
   if (mirno) return;
@@ -2223,8 +2236,9 @@ const TONOVI = {
 };
 // Snimci, CC0 sa freesound.org: udarac i odskok 338122 (jacklilley), povik 457974 (Fabrizio84).
 const SNIMCI = {};
-['udarac', 'odskok', 'povik'].forEach((ime) => fetch(`zvuci/${ime}.mp3`).then((r) => r.arrayBuffer())
-  .then((b) => zzfxX.decodeAudioData(b)).then((b) => { SNIMCI[ime] = b; }).catch(() => {})); // dok ne stignu, svira ZzFX
+// Tek kad je strana prikazana: AudioContext (pravi ga zzfx.js) ume da zadrži otvaranje.
+const ucitajZvuk = () => ucitajSkriptu('zzfx.js').then(() => ['udarac', 'odskok', 'povik'].forEach((ime) => fetch(`zvuci/${ime}.mp3`).then((r) => r.arrayBuffer())
+  .then((b) => zzfxX.decodeAudioData(b)).then((b) => { SNIMCI[ime] = b; }).catch(() => {})), () => {}); // dok ne stignu, svira ZzFX
 function svira(b, za, jacina, brzina = 1) {
   const izvor = new AudioBufferSourceNode(zzfxX, { buffer: b, playbackRate: brzina });
   izvor.connect(new GainNode(zzfxX, { gain: jacina })).connect(zzfxX.destination);
@@ -2240,7 +2254,7 @@ function pusti(ime) {
 }
 // Servis se i čuje: udarac i odskok, a povik „C'mon!“ samo kad poen osvojiš ti.
 function zvukServisa(ko, traje) {
-  if (!zvuk || zzfxX.state !== 'running') return; // bez dodira iPhone bi ih pustio kasnije, u pogrešnom trenutku
+  if (!zvuk || typeof zzfxX === 'undefined' || zzfxX.state !== 'running') return; // bez dodira iPhone bi ih pustio kasnije, u pogrešnom trenutku
   const ti = ko === 'ti';
   try {
     [['udarac', TOK.udarac, ti ? .5 : .35], ['odskok', TOK.odskok, .3], ...(ti ? [['povik', .8, .55]] : [])]
@@ -4351,8 +4365,11 @@ addEventListener('storage', (e) => {
 // Meni i poruka zato prate dno onoga što se stvarno vidi; kad je ekran uvećan prstima, ostaju na mestu.
 if (window.visualViewport) {
   const vv = visualViewport;
+  let dno = 0;
   const uzDno = () => {
     const pomak = vv.scale > 1.01 ? 0 : Math.round(vv.offsetTop + vv.height - innerHeight);
+    if (pomak === dno) return; // promena računa stil cele strane, a događaj stiže i kad se ništa nije pomerilo
+    dno = pomak;
     document.documentElement.style.setProperty('--dno', `${pomak}px`);
   };
   vv.addEventListener('resize', uzDno);
@@ -4364,6 +4381,7 @@ $('tabla').insertAdjacentHTML('afterbegin', terenSvg());
 gledaTeren.observe($('teren'));
 postaviTeren();
 crtajMeni();
+$('dok').addEventListener('touchstart', () => {}, { passive: true }); // iPhone prikaže pritisnuto dugme (:active) odmah samo tamo gde neko sluša dodir
 $('vezbe-lista').innerHTML = Object.keys(VEZBE).filter((v) => v !== 'Zagrevanje').map((v) => `<option value="${v}">`).join(''); // predlozi dok kucaš vežbu
 if (S.spava && Date.now() - S.spava > 16 * 36e5) delete S.spava; // zaboravljeno „Budan sam“
 const paliBosovi = proveriBosove();
@@ -4372,6 +4390,7 @@ proveriKraj();
 sacuvaj();
 crtaj();
 setTimeout(() => { uskladiTablu(); javiKraj(krajPrethodnih); }, 600); // kazne za propuštene dane se vide kako stižu
+setTimeout(ucitajZvuk, 1000);
 if (prviPut || noviPocetak) {
   prozor(`<div class="velika">${ik('lopta', 'xl')}</div><h1 tabindex="-1" autofocus>Meč počinje</h1>
     <p>Od danas igraš protiv <b>Starog ja</b>, onog koji skroluje i odlaže. Ko prvi stigne do 100 poena, osvaja turnir.</p>
@@ -4386,7 +4405,12 @@ if (prviPut || noviPocetak) {
 } else if (noviPlan) {
   poruka(PLAN_PORUKA);
 }
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'kraj-dana') otvoriKrajDana(); });
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (e.data === 'kraj-dana') otvoriKrajDana();
+  // Nova objava je skinuta u pozadini (sw.js). Prikaži je odmah samo ako strana još nije dirnuta; inače važi od sledećeg otvaranja.
+  if (e.data === 'nova-objava' && !navigator.userActivation?.hasBeenActive && !scrollY && !document.querySelector('dialog[open]') &&
+    performance.getEntriesByType('navigation')[0]?.type !== 'reload') location.reload();
+});
 if (new URLSearchParams(location.search).has('kraj')) {
   history.replaceState(null, '', location.pathname);
   if (!prviPut && !noviPocetak && !novaPravila) otvoriKrajDana();
