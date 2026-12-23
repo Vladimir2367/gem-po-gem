@@ -6,13 +6,13 @@
 // ---------- scena: stadion, živ lik i rezultat dana ----------
 // #scena je stalan element (van #prikaz), da se 3D platno ne premešta pri svakom crtanju.
 const SLIKA_LIKA = 'gem-lik'; // baza sa mirnom slikom lika i sličicama za teren, u odeći koju sad nosi
-const bazaLika = () => new Promise((da, ne) => { const r = indexedDB.open(SLIKA_LIKA, 1); r.onupgradeneeded = () => r.result.createObjectStore('slike'); r.onsuccess = () => da(r.result); r.onerror = () => ne(r.error); });
-const slikaLika = async (sta, vrednost) => {
-  const b = await bazaLika();
+const bazaSlika_ = (ime) => new Promise((da, ne) => { const r = indexedDB.open(ime, 1); r.onupgradeneeded = () => r.result.createObjectStore('slike'); r.onsuccess = () => da(r.result); r.onerror = () => ne(r.error); });
+const slikaIz = async (baza, sta, vrednost) => {
+  const b = await bazaSlika_(baza);
   return new Promise((da, ne) => { const t = b.transaction('slike', vrednost ? 'readwrite' : 'readonly').objectStore('slike'); const r = vrednost ? t.put(vrednost, sta) : t.get(sta); r.onsuccess = () => da(r.result); r.onerror = () => ne(r.error); });
 };
+const slikaLika = (sta, vrednost) => slikaIz(SLIKA_LIKA, sta, vrednost);
 const auraSada = () => ORMAR.AURE.find(([id]) => id === S.ormar.aura)[2];
-const stadionSada = () => (S.ormar.stadion === 'noc' ? 'noc' : teren);
 const izgledLika = () => ({ odelo: ORMAR.odelo(S.ormar), misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() });
 const kljucIzgleda = (i) => JSON.stringify([i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
 
@@ -28,14 +28,15 @@ function osveziScenu() {
   const slika = `lik3d/stadioni/${stadionSada()}-kartica.webp`;
   const st = el.querySelector('.stadion');
   if (st.getAttribute('src') !== slika) st.src = slika;
-  $('scena-vrh').innerHTML = tab === 'danas' ? vrhScene(danas) : tab === 'ormar' ? `<button class="okruglo" data-akcija="tab" data-v="danas" aria-label="Nazad na Danas">${ik('levo')}</button><span class="niz"><b>${Object.keys(S.ormar.ima).length}</b> od ${ORMAR.KOMADI.length}</span>` : '';
+  $('scena-vrh').innerHTML = tab === 'danas' ? vrhScene(danas) : tab === 'ormar' ? `<button class="okruglo" data-akcija="tab" data-v="danas" aria-label="Nazad na Danas">${ik('levo')}</button><span class="niz"><b>${Object.keys(S.ormar.ima).length}</b> od ${ORMAR.ukupno(S.ormar)}</span>` : '';
   $('scena-dno').innerHTML = tab === 'danas' ? tvSemafor(danas) : '';
-  if (!$('prozor').open || !$('prozor').querySelector('.avatar')) oziviScenu();
+  if (!likUProzoru()) oziviScenu();
 }
+const likUProzoru = () => $('prozor').open && Boolean($('prozor').querySelector('.avatar')); // platno je jedno: dok je u prozoru, početna ga ne dira
 async function oziviScenu() {
   const el = $('scena-lik');
   const izgled = izgledLika();
-  const st = { ...izgled, stav: S.ormar.potez === 'ponos' ? 'ponos' : 'stoji', potez: S.ormar.potez, aura: auraSada(), sija: S.ormar.aura !== 'zuta', x: tab === 'danas' ? 0.34 : 0, ugao: tab === 'danas' ? -0.16 : 0.3 };
+  const st = { ...izgled, stav: S.ormar.potez === 'ponos' ? 'ponos' : 'stoji', potez: S.ormar.potez, aura: auraSada(), sija: S.ormar.aura !== 'zuta', x: tab === 'danas' ? 0.34 : 0, ugao: tab === 'danas' ? -0.16 : 0.3, stadion: stadionZaScenu() };
   const kljuc = JSON.stringify([st, tab]);
   if (kljuc === kljucScene && el.classList.contains('zivo')) return;
   kljucScene = kljuc;
@@ -47,21 +48,29 @@ async function oziviScenu() {
     if (kljucScene !== kljuc) return;
     const m = await import('./lik3d/scena.js');
     while (igraSe && el.isConnected) await new Promise((r) => { setTimeout(r, 200); });
-    if (kljucScene !== kljuc || el.closest('[hidden]')) return;
-    await m.ozivi(el, st, novo, () => { if (tab === 'danas') setTimeout(() => zapamtiLika(m, izgled), 900); });
+    if (kljucScene !== kljuc || el.closest('[hidden]') || likUProzoru()) return; // prozor se mogao otvoriti dok se ovo spremalo; kad se zatvori, početna kreće iznova
+    await m.ozivi(el, st, novo, () => { if (tab === 'danas') setTimeout(() => zapamtiLika(m, izgled), 3200); });
   } catch (g) { console.warn('3D lik nije učitan', g); }
 }
-// Mirna slika za sledeće otvaranje: dok se 3D učitava, vidi se lik u odeći koju stvarno nosi.
+// Mirne slike za sledeće otvaranje: dok se 3D učitava, vidi se lik u odeći koju stvarno nosi i publika kakva je bila.
+const kljucPublike = () => { const { koji, doba, puno, zima } = stadionZaScenu(); return JSON.stringify([koji, doba, zima, Math.round(puno * 20)]); };
 async function zapamtiLika(m, izgled) {
   const k = kljucIzgleda(izgled);
+  const kp = kljucPublike();
   try {
-    if ((await slikaLika('kljuc')) === k || tab !== 'danas' || document.hidden) return;
-    const b = await m.snimak();
-    if (b) { await slikaLika('lik', b); await slikaLika('kljuc', k); }
+    if (((await slikaLika('kljuc')) === k && (await slikaLika('kljucPublike')) === kp) || tab !== 'danas' || document.hidden) return;
+    const s = await m.snimci();
+    if (s?.lik) { await slikaLika('lik', s.lik); await slikaLika('kljuc', k); }
+    if (s?.publika) { await slikaLika('publika', s.publika); await slikaLika('kljucPublike', kp); }
   } catch { /* bez baze ostaje početna slika */ }
 }
 async function pokaziMirnuSliku() {
-  try { const b = await slikaLika('lik'); if (b) $('scena-lik').querySelector('.lik').src = URL.createObjectURL(b); } catch { /* početna slika */ }
+  const u = $('scena-lik');
+  try {
+    const [b, p, kp] = await Promise.all([slikaLika('lik'), slikaLika('publika'), slikaLika('kljucPublike')]);
+    if (b) u.querySelector('.lik').src = URL.createObjectURL(b);
+    if (p && kp === kljucPublike()) { const el = u.querySelector('.publika'); el.src = URL.createObjectURL(p); el.hidden = false; }
+  } catch { /* početna slika */ }
 }
 const potezLika = (sta) => { if (!$('scena').hidden && scrollY < 420) import('./lik3d/scena.js').then((m) => m.dodir(sta), () => {}); };
 
@@ -82,7 +91,7 @@ function tvSemafor(danas) {
   const red = (ko, ime) => `<tr class="${ko}"><th scope="row">${ko === 'ti' ? ik('lopta', 'mala') : ''}${ime}</th><td>${set[ko]}</td><td class="tv-poen"><b data-gem="${ko}">${osvojen && ko === 'ti' ? 'GEM' : POENI_GEMA[Math.min(3, g[ko])]}</b></td></tr>`;
   const paketi = neotvoreniPaketi().length;
   return `<button class="tv" data-akcija="oGemu" aria-label="Gem dana: ti ${osvojen ? 'gem' : POENI_GEMA[Math.min(3, g.ti)]}, Stari ja ${POENI_GEMA[Math.min(3, g.pro)]}. Kako se osvaja?">
-      <table aria-hidden="true"><tbody>${red('ti', 'Ti')}${red('pro', 'Stari ja')}</tbody></table></button>
+      ${tvKup()}<table aria-hidden="true"><tbody>${red('ti', 'Ti')}${red('pro', 'Stari ja')}</tbody></table></button>
     ${paketi ? `<button class="paket-poziv" data-akcija="paket">${ik('paket')}Otvori paket${paketi > 1 ? ` (${paketi})` : ''}</button>` : ''}`;
 }
 function prozorGema() {
@@ -91,6 +100,7 @@ function prozorGema() {
   const opis = { jutro: 'cela jutarnja lista', trening: 'bar dve trećine vežbi', oporavak: 'dan odmora: san od 7 sati', navike: 'bar pola liste „Umesto skrola“', plan: 'bar dve trećine plana dana' };
   prozor(`<h1 tabindex="-1" autofocus>Gem dana</h1><p class="sivo">Četiri dela dana su četiri poena. Kad ih skupiš, gem je tvoj i stiže paket za ormar.</p>
     <ul class="gem-delovi">${g.delovi.map((d) => `<li class="${d.ima ? 'ima' : ''}"><i></i><span class="raste"><b>${d.ime}</b><span class="sivo">${opis[d.id]}</span></span><b>${d.id === 'oporavak' ? trajanje(d.ura) : `${d.ura}/${d.od}`}</b></li>`).join('')}</ul>
+    <p class="sivo">Na tribinama je sada <b>${gledalaca().toLocaleString('sr')}</b> ljudi od ${KAPACITET[kojiStadion()].toLocaleString('sr')}. Svaki gem zaredom dovodi nove, a posle 30 stadion je pun.</p>
     <p class="sivo">Stari ja uzima poen za svakih pola sata skrola. Ako stigne do 40 : 40, gem je tvoj samo ako uradiš baš sve.</p>
     <button class="siroko" data-akcija="zatvori">Jasno</button>`);
   $('prozor').classList.add('list');
@@ -104,6 +114,8 @@ function proveriGem() {
   sacuvaj();
   crtaj();
   const niz = nizGemova(S, danas);
+  const kup = kupSada();
+  const kolo_ = kup?.kola[kup.sad]?.stanje === 'dobijeno' && S.sezone?.[kup.mesec]?.kola[kup.kola[kup.sad].pon] !== 'dobijeno' ? kup.kola[kup.sad] : null; // ovaj gem je odlučio kolo
   setTimeout(() => {
     if ($('prozor').open || $('teretana').open) return;
     scrollTo({ top: 0, behavior: mirno ? 'auto' : 'smooth' });
@@ -112,7 +124,11 @@ function proveriGem() {
     haptika();
     sudija('Game.');
     potezLika(S.ormar.potez);
-    poruka(`Gem je tvoj${niz > 1 ? `, ${niz}. zaredom` : ''}! Paket te čeka na semaforu.`);
+    import('./lik3d/scena.js').then((m) => m.publikaRadi(niz % 7 === 0 ? 'talas' : 'slavlje', niz % 7 === 0 ? 9 : 5, 0.95), () => {});
+    const novih = gledalaca() - gledalaca(publikaPuna({ ...S, gemovi: { ...S.gemovi, [danas]: undefined } }, danas));
+    setTimeout(proveriSezonu, mirno ? 0 : 3200);
+    if (kolo_) return poruka(`Gem je tvoj, i to odlučujući: ${kolo_.ime.toLowerCase()} je ${/a$/.test(kolo_.ime) ? 'tvoja' : 'tvoje'}!`);
+    poruka(`Gem je tvoj${niz > 1 ? `, ${niz}. zaredom` : ''}! Paket te čeka na semaforu${novih > 0 ? `, a na tribine je stiglo još ${novih} ljudi` : ''}.`);
   }, mirno ? 0 : 900);
   return true;
 }
@@ -281,55 +297,9 @@ function kartaTreninga(d, s, u) {
   const gotovo = s.training.every((t) => t.id in u);
   const jos = pomeri(k, 6 - danUNedelji(k)) > k && mozeDaSePomeri(k);
   return karta({ ...d, ime: imeTreninga(k) }, `
-    ${gotovo ? '<p class="karta-red">Odrađeno. Mišići rastu dok spavaš.</p>' : k === danas ? `<button class="glavno siroko kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>` : ''}
+    ${gotovo ? '<p class="karta-red">Odrađeno. Mišići rastu dok spavaš.</p>' : k === danas ? `<button class="glavno siroko kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>${spremnost()}` : ''}
     ${jos ? `<p class="sivo karta-savet">Nemaš vremena? Prevuci trening na drugi dan.</p>${trakaDana(k)}` : ''}`, { podnaslov: `${vezbi} ${mnozina(vezbi, 'vežba', 'vežbe', 'vežbi')}`, klasa: 'karta-trening' });
 }
-
-// ---------- brojčanik za san: luk od 4 do 10 sati, kazaljka se vuče prstom ----------
-const SAN_OD = 240;
-const SAN_DO = 600;
-function brojcanikSna(k) {
-  const san = S.time[k]?.san || 0;
-  const u = san ? Math.min(1, Math.max(0, (san - SAN_OD) / (SAN_DO - SAN_OD))) : 0;
-  const crte = Array.from({ length: 49 }, (_, i) => {
-    const a = Math.PI * (1 - i / 48);
-    const dug = i % 8 === 0;
-    const r = dug ? 96 : 102;
-    return `<path data-i="${i}" class="${san && i / 48 <= u ? 'puna' : ''}${dug ? ' duga' : ''}" d="M${(140 + r * Math.cos(a)).toFixed(1)} ${(128 - r * Math.sin(a)).toFixed(1)}L${(140 + 116 * Math.cos(a)).toFixed(1)} ${(128 - 116 * Math.sin(a)).toFixed(1)}"/>`;
-  }).join('');
-  const cilj = Math.PI * (1 - (SAN_CILJ - SAN_OD) / (SAN_DO - SAN_OD));
-  return `<div class="brojcanik" data-san="${k}" role="slider" tabindex="0" aria-label="San" aria-valuemin="4" aria-valuemax="10" aria-valuenow="${(san / 60).toFixed(2)}" aria-valuetext="${san ? trajanje(san) : 'nije upisano'}">
-    <svg viewBox="0 0 280 150" aria-hidden="true"><g class="crte">${crte}</g><text x="${(140 + 128 * Math.cos(cilj)).toFixed(0)}" y="${(128 - 128 * Math.sin(cilj)).toFixed(0)}" class="cilj-sna">7</text>
-      <g class="kazaljka" style="--a:${(-90 + u * 180).toFixed(1)}deg"${san ? '' : ' hidden'}><circle cx="140" cy="30" r="8"/></g></svg>
-    <p class="san-broj"><b>${san ? trajanje(san) : '–'}</b><span>${san ? (san >= SAN_CILJ ? 'odmoran' : `do 7 sati fali ${trajanje(SAN_CILJ - san)}`) : 'prevuci da upišeš san'}</span></p></div>`;
-}
-(() => {
-  let v = null; // { el, san }
-  const uMinute_ = (e) => {
-    const r = v.el.querySelector('svg').getBoundingClientRect();
-    const a = Math.atan2(r.top + (128 / 150) * r.height - e.clientY, e.clientX - (r.left + r.width / 2));
-    const u = Math.min(1, Math.max(0, 1 - (a < -Math.PI / 2 ? Math.PI : Math.max(0, a)) / Math.PI));
-    return Math.round((SAN_OD + u * (SAN_DO - SAN_OD)) / 15) * 15;
-  };
-  const crtaj_ = (san) => {
-    if (san === v.san) return;
-    v.san = san;
-    haptika();
-    const u = (san - SAN_OD) / (SAN_DO - SAN_OD);
-    v.el.querySelectorAll('.crte path').forEach((p) => p.classList.toggle('puna', p.dataset.i / 48 <= u + 1e-6));
-    const kz = v.el.querySelector('.kazaljka');
-    kz.removeAttribute('hidden');
-    kz.style.setProperty('--a', `${-90 + u * 180}deg`);
-    v.el.querySelector('.san-broj').innerHTML = `<b>${trajanje(san)}</b><span>${san >= SAN_CILJ ? 'odmoran' : `do 7 sati fali ${trajanje(SAN_CILJ - san)}`}</span>`;
-  };
-  const upisi_ = (k, san) => { dodajVreme('san', san - (S.time[k]?.san || 0), k); osvezi(); proveriGem(); };
-  document.addEventListener('pointerdown', (e) => { const el = e.target.closest?.('.brojcanik'); if (!el || e.button || el.dataset.san > danasKljuc()) return; v = { el, san: 0 }; el.setPointerCapture(e.pointerId); crtaj_(uMinute_(e)); });
-  document.addEventListener('pointermove', (e) => { if (v) crtaj_(uMinute_(e)); });
-  const kraj = (e) => { if (!v) return; const { el, san } = v; v = null; if (e.type === 'pointerup') upisi_(el.dataset.san, san); else crtaj(); };
-  document.addEventListener('pointerup', kraj);
-  document.addEventListener('pointercancel', kraj);
-  document.addEventListener('keydown', (e) => { const el = e.target.closest?.('.brojcanik'); const d = { ArrowLeft: -15, ArrowDown: -15, ArrowRight: 15, ArrowUp: 15 }[e.key]; if (!el || !d) return; e.preventDefault(); const k = el.dataset.san; upisi_(k, Math.min(SAN_DO, Math.max(SAN_OD, (S.time[k]?.san || SAN_CILJ - d) + d))); document.querySelector('.brojcanik')?.focus(); });
-})();
 
 // ---------- ormar ----------
 let ormarVrsta = 'majica';
@@ -340,15 +310,16 @@ function stranaOrmara() {
   const o = S.ormar;
   const ima = (id) => id in o.ima;
   const paketi = neotvoreniPaketi().length;
-  const grupa = ORMAR.KOMADI.filter((k) => k.vrsta === ormarVrsta).sort((a, b) => ima(b.id) - ima(a.id));
+  const kupMeseca = +SEZONA.mesecZa(danasKljuc()).slice(5); // od nagrada iz kupa vidi se samo ovomesečna, ostale su iznenađenje
+  const grupa = ORMAR.KOMADI.filter((k) => k.vrsta === ormarVrsta && (k.retkost < 4 || ima(k.id) || k.mesec === kupMeseca)).sort((a, b) => ima(b.id) - ima(a.id) || (b.retkost === 4) - (a.retkost === 4));
   const izbor = (lista, polje, broj, jedinica) => `<div class="izbor-redovi">${lista.map((x) => { const otk = ORMAR.otkljucano(lista, x[0], broj); return `<button data-akcija="ormarIzbor" data-polje="${polje}" data-v="${x[0]}" aria-pressed="${o[polje] === x[0]}"${otk ? '' : ' disabled'}>${polje === 'aura' ? `<i style="background:${x[2]}"></i>` : ''}<span class="raste">${x[1]}</span><small>${o[polje] === x[0] ? 'izabrano' : otk ? '' : `${x.at(-1)} ${jedinica}`}</small></button>`; }).join('')}</div>`;
   return `<h1 class="vh">Ormar</h1>
     ${paketi ? `<button class="glavno siroko" data-akcija="paket">${ik('paket')}Otvori paket${paketi > 1 ? ` (${paketi})` : ''}</button>` : ''}
     <div class="vrste" role="tablist">${ORMAR.VRSTE.map(([v, ime]) => `<button role="tab" data-akcija="ormarVrsta" data-v="${v}" aria-selected="${v === ormarVrsta}">${ime}<small>${ORMAR.KOMADI.filter((k) => k.vrsta === v && ima(k.id)).length}</small></button>`).join('')}</div>
     <div class="komadi">${grupa.map((k) => (ima(k.id)
       ? `<button class="komad r${k.retkost}" data-akcija="obuci" data-id="${k.id}" aria-pressed="${o.nosi[k.vrsta] === k.id}">${ORMAR.slika(k)}<b>${k.ime}</b>${k.retkost > 1 ? `<small>${ORMAR.RETKOST[k.retkost]}</small>` : ''}</button>`
-      : `<div class="komad nema r${k.retkost}">${ORMAR.slika(k)}<b>?</b><small>${ORMAR.RETKOST[k.retkost]}</small></div>`)).join('')}</div>
-    <p class="sivo">Svaki osvojen gem dana donosi nov komad, a nivo ceo komplet.</p>
+      : `<div class="komad nema r${k.retkost}">${ORMAR.slika(k)}<b>${k.retkost === 4 ? k.ime : '?'}</b><small>${ORMAR.RETKOST[k.retkost]}</small></div>`)).join('')}</div>
+    <p class="sivo">Svaki osvojen gem dana donosi nov komad, nivo ceo komplet, a mesečni kup komade kojih nema nigde drugde.</p>
     <section class="deo"><h2>Stadion</h2><p class="sivo">Otključava se brojem osvojenih gemova: sada ${gemovaUkupno()}.</p>${izbor(ORMAR.STADIONI, 'stadion', gemovaUkupno(), 'gemova')}</section>
     <section class="deo"><h2>Potez posle gema</h2>${izbor(ORMAR.POTEZI, 'potez', gemovaUkupno(), 'gemova')}</section>
     <section class="deo"><h2>Aura <small>trag loptice i svetlo pod nogama</small></h2><p class="sivo">Otključava je najduži niz gemova: tvoj je ${najduziNiz()}.</p>${izbor(ORMAR.AURE, 'aura', najduziNiz(), 'zaredom')}</section>`;

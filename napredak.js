@@ -5,6 +5,9 @@
 const POCETNE = {
   'Ravni benč': 55, 'Kosi benč': 50, 'Kosi potisak bučicama': 20, 'Kosi potisak na mašini': 40, 'Kosi benč na Smit mašini': 45,
   'Potisak bučicama na ravnoj klupi': 22, 'Potisak na mašini za grudi': 45, 'Sklekovi': 0, 'Sklekovi sa podignutim nogama': 0,
+  'Leptir mašina': 35, 'Ukrštanje sajli': 10, 'Visoko veslanje na mašini': 40, 'T-veslanje': 30, 'Pulover na sajli': 25, 'Potisak za ramena na Smit mašini': 30,
+  'Lateralno na sajli': 5, 'Zadnje rame na sajli': 5, 'Skotova klupa': 20, 'Biceps na mašini': 20, 'Čekić na sajli': 20, 'Triceps na mašini': 25,
+  'Čučanj na Smit mašini': 40, 'Nožni pregib stojeći': 15, 'Abduktor': 40, 'Odguravanje nogom na sajli': 10, 'Mašina za stomak': 30,
   'Zgib': 0, 'Zgib sa tegom': 15, 'Zgib širokim hvatom': 0, 'Zgib sa gumom': 0, 'Australijski zgib': 0,
   'Lat mašina': 45, 'Povlačenje V ručkom': 45, 'Veslanje na mašini': 40, 'Veslanje na sajli': 40, 'Veslanje šipkom': 40, 'Veslanje bučicom': 22,
   'Potisak bučicama za ramena': 14, 'Potisak na mašini za ramena': 30, 'Vojnički potisak': 35, 'Arnold potisak': 12,
@@ -102,24 +105,27 @@ const MISICI = ['Grudi', 'Leđa', 'Prednje rame', 'Bočno rame', 'Zadnje rame', 
 // [glavni, pomoćni, vežbe]
 const RADE = [
   ['Grudi', ['Triceps', 'Prednje rame'], ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Sklekovi', 'Sklekovi sa podignutim nogama']],
-  ['Leđa', ['Biceps'], ['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom']],
-  ['Prednje rame', ['Triceps', 'Bočno rame'], ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Vojnički potisak', 'Arnold potisak']],
-  ['Bočno rame', [], ['Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći']],
+  ['Grudi', ['Prednje rame'], ['Leptir mašina', 'Ukrštanje sajli']],
+  ['Leđa', [], ['Pulover na sajli']],
+  ['Leđa', ['Biceps'], ['Visoko veslanje na mašini', 'T-veslanje', 'Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom']],
+  ['Prednje rame', ['Triceps', 'Bočno rame'], ['Potisak bučicama za ramena', 'Potisak na mašini za ramena', 'Potisak za ramena na Smit mašini', 'Vojnički potisak', 'Arnold potisak']],
+  ['Bočno rame', [], ['Lateralno podizanje', 'Lateralno podizanje gumom', 'Lateralno podizanje sedeći', 'Lateralno na sajli']],
   ['Zadnje rame', ['Leđa'], ['Face pull']],
-  ['Zadnje rame', [], ['Zadnje rame', 'Razvlačenje u pretklonu']],
-  ['Biceps', ['Podlaktice'], ['Biceps pregib', 'Biceps pregib bučicama', 'Čekić pregib', 'Biceps na sajli']],
-  ['Triceps', [], ['Triceps na sajli', 'Triceps iznad glave', 'Skull crusher']],
+  ['Zadnje rame', [], ['Zadnje rame', 'Zadnje rame na sajli', 'Razvlačenje u pretklonu']],
+  ['Biceps', ['Podlaktice'], ['Biceps pregib', 'Biceps pregib bučicama', 'Čekić pregib', 'Biceps na sajli', 'Skotova klupa', 'Biceps na mašini', 'Čekić na sajli']],
+  ['Triceps', [], ['Triceps na sajli', 'Triceps iznad glave', 'Triceps na mašini', 'Skull crusher']],
   ['Triceps', ['Grudi', 'Prednje rame'], ['Propadanja', 'Propadanja sa tegom', 'Propadanja na mašini', 'Benč uskim hvatom']],
   ['Prednja loža', ['Zadnjica', 'Zadnja loža', 'Donja leđa'], ['Čučanj']],
-  ['Prednja loža', ['Zadnjica', 'Zadnja loža'], ['Goblet čučanj', 'Hack čučanj', 'Potisak nogama', 'Hodajući iskorak', 'Iskorak unazad', 'Penjanje na klupu', 'Bugarski čučanj']],
+  ['Prednja loža', ['Zadnjica', 'Zadnja loža'], ['Goblet čučanj', 'Hack čučanj', 'Čučanj na Smit mašini', 'Potisak nogama', 'Hodajući iskorak', 'Iskorak unazad', 'Penjanje na klupu', 'Bugarski čučanj']],
   ['Prednja loža', [], ['Nožna ekstenzija']],
-  ['Zadnja loža', [], ['Nožni pregib', 'Nožni pregib sedeći']],
+  ['Zadnja loža', [], ['Nožni pregib', 'Nožni pregib sedeći', 'Nožni pregib stojeći']],
   ['Zadnja loža', ['Zadnjica'], ['Nožni pregib na lopti']],
   ['Zadnja loža', ['Zadnjica', 'Donja leđa'], ['Rumunsko mrtvo dizanje', 'Rumunsko dizanje bučicama']],
   ['Zadnjica', ['Zadnja loža'], ['Hip thrust', 'Glute bridge']],
+  ['Zadnjica', [], ['Abduktor', 'Odguravanje nogom na sajli']],
   ['Donja leđa', ['Zadnjica', 'Zadnja loža'], ['Hiperekstenzije']],
   ['Listovi', [], ['Listovi', 'Listovi sedeći', 'Listovi na presi', 'Listovi sa bučicom']],
-  ['Stomak', [], ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak']],
+  ['Stomak', [], ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Mašina za stomak', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak']],
 ];
 // Do 2026-12-18 rame je bilo jedna grupa „Ramena“: u svojim vežbama postaje prednje rame (benč, potisak), bez duplikata.
 const bezRamena = (svoji) => Object.fromEntries(Object.entries(svoji).map(([k, m]) => [k, [...new Set(m.map((x) => (x === 'Ramena' ? 'Prednje rame' : x)))]]));
@@ -170,16 +176,19 @@ const broj = (n) => String(n).replace('.', ',');
 // Olimpijska šipka je 20 kg; Smit mašina i sprave nisu ovde, jer im težina zavisi od teretane.
 const SIPKA = new Set(['Ravni benč', 'Kosi benč', 'Čučanj', 'Rumunsko mrtvo dizanje', 'Vojnički potisak', 'Veslanje šipkom', 'Benč uskim hvatom']);
 const PLOCE = [25, 20, 15, 10, 5, 2.5, 1.25];
-// Tegovi na jednoj strani šipke za ukupnu kilažu (60 → [20]); null kad se ne može složiti.
-const tegovi = (kg) => {
-  let ostalo = (kg - 20) / 2;
-  const na = [];
-  for (const p of PLOCE) while (ostalo >= p - 1e-9) { na.push(p); ostalo -= p; }
-  return kg >= 20 && ostalo < 1e-9 ? na : null;
+// Tegovi na jednoj strani šipke za ukupnu kilažu (60 → [20]) od ploča kojih ima; null kad se ne može složiti.
+const tegovi = (kg, ploce) => {
+  const p = PLOCE.filter((x) => !ploce?.length || ploce.includes(x));
+  const slozi = (ostalo, od) => {
+    if (ostalo < 1e-9) return [];
+    for (let i = od; i < p.length; i++) if (p[i] <= ostalo + 1e-9) { const r = slozi(ostalo - p[i], i); if (r) return [p[i], ...r]; }
+    return null;
+  };
+  return kg >= 20 ? slozi((kg - 20) / 2, 0) : null;
 };
 // Serije za zagrevanje pre radne: prazna šipka, pa 50, 70 i 85% (zaokruženo na 2,5 kg), bez onih koje bi bile lakše od prethodne.
-const zagrevanje = (kg) => [[20, 10], [0.5, 5], [0.7, 3], [0.85, 1]]
-  .map(([x, pon]) => [x === 20 ? 20 : Math.round((kg * x) / 2.5) * 2.5, pon])
+const zagrevanje = (kg, korak = 2.5) => [[20, 10], [0.5, 5], [0.7, 3], [0.85, 1]]
+  .map(([x, pon]) => [x === 20 ? 20 : Math.round((kg * x - 20) / korak) * korak + 20, pon])
   .reduce((sve, s) => (s[0] >= 20 && s[0] < kg && !(s[0] <= sve.at(-1)?.[0]) ? [...sve, s] : sve), []);
 // Bos „Najjači stari ja“ je stari rekord. Kad ga stigneš, ostaje trofej, a bos odmah ojača za jedan korak:
 // 2,5 kg (sitne bučice 1 kg), a bez tega jedno ponavljanje više. Ručno upisano „sada“ posle pobede više ne važi.

@@ -70,7 +70,7 @@ assert.ok(O.ispravan(o) && O.ispravan(V(o)));
 assert.strictEqual(new Set(O.KOMADI.map((x) => x.id)).size, O.KOMADI.length);
 assert.ok(O.KOMPLETI.flat().every((id) => O.PO_ID[id]) && O.KOMPLETI.length === L.NIVOI.length);
 assert.strictEqual(new Set(O.KOMPLETI.flat()).size, O.KOMPLETI.flat().length); // nijedan komad nije u dva kompleta
-for (const x of O.KOMADI) assert.ok(O.VRSTE.some(([v]) => v === x.vrsta) && [1, 2, 3].includes(x.retkost) && O.slika(x).startsWith('<svg'), x.id);
+for (const x of O.KOMADI) assert.ok(O.VRSTE.some(([v]) => v === x.vrsta) && [1, 2, 3, 4].includes(x.retkost) && O.slika(x).startsWith('<svg'), x.id);
 assert.ok(O.obuci(o, 'm-bela') === false); // majica ne može da se skine, samo da se zameni
 assert.ok(O.obuci(o, 'm-finale') === false); // nije tvoja
 assert.deepStrictEqual(O.dodajKomplete(o, 1, '2026-12-23'), ['m-bez-teget', 't-bela']);
@@ -80,9 +80,32 @@ const prvi = O.otvoriPaket(V(o), '2026-12-23');
 assert.deepStrictEqual(O.otvoriPaket(V(o), '2026-12-23'), prvi); // isti dan, isti sadržaj
 let otvoreno = 0;
 for (let i = 0; i < 200; i++) { const x = O.otvoriPaket(o, L.pomeri('2026-12-23', i), i); if (x) otvoreno++; }
-assert.strictEqual(Object.keys(o.ima).length, O.KOMADI.length); // sve se sakupi, bez duplikata
-assert.strictEqual(otvoreno, O.KOMADI.length - O.POCETNO.length - 2);
+const stalni = O.KOMADI.filter((x) => x.retkost < 4).length;
+assert.strictEqual(Object.keys(o.ima).length, stalni); // sve se sakupi, bez duplikata, a komadi iz kupa nikad ne ispadnu iz paketa
+assert.strictEqual(otvoreno, stalni - O.POCETNO.length - 2);
+// mesečni kup: dvanaest kompleta, svaki sa svojom šarom; zlato daje sve, bronza samo patike
+assert.strictEqual(O.ukupno(o), stalni);
+assert.strictEqual(new Set([...Array(12)].map((_, i) => O.komplet(i + 1)[0].o.tip)).size, 12);
+for (let i = 1; i <= 12; i++) { assert.deepStrictEqual(O.komplet(i).map((x) => x.vrsta), ['majica', 'reket', 'patike']); assert.deepStrictEqual(O.komplet(i, 'bronza').map((x) => x.vrsta), ['patike']); }
+assert.deepStrictEqual(O.komplet(1, 'nista'), []);
 assert.strictEqual(O.otvoriPaket(o, '2030-01-01'), null);
 assert.ok(L.ispravnoStanje({ ...st, ormar: V(o), gemovi: { '2026-12-23': true }, dueli: { '2026-12-23': { ti: 4, pro: 2, pobeda: true } } }));
 assert.ok(!L.ispravnoStanje({ ...st, ormar: { ...o, aura: 'x' } }));
 console.log('Gem dana, pomeranje i ormar: sve provere prolaze.');
+
+// sunce u Beogradu: zimi kratak dan, leti dug (NOAA, na par minuta); doba dana po njemu
+{
+  const L = require('./logika.js');
+  const lokalno = (g, m, d) => { const x = L.sunceDana(new Date(g, m - 1, d, 12)); const p = -new Date(g, m - 1, d, 12).getTimezoneOffset(); return [x.izlazak - p, x.zalazak - p]; }; // u UTC, da test važi u svakoj zoni
+  const oko = (a, b) => assert.ok(Math.abs(a - b) <= 5, `${a} nije blizu ${b}`);
+  oko(lokalno(2026, 12, 22)[0], 6 * 60 + 13); oko(lokalno(2026, 12, 22)[1], 15 * 60 + 1);
+  oko(lokalno(2026, 6, 21)[0], 2 * 60 + 52); oko(lokalno(2026, 6, 21)[1], 18 * 60 + 27);
+  const s = { gemovi: {}, tajmaut: [] };
+  assert.ok(L.publikaPuna(s, '2026-12-22') < 0.05);
+  let pre = 0;
+  for (let i = 0; i < 30; i++) { s.gemovi[L.pomeri('2026-12-22', -i)] = true; const p = L.publikaPuna(s, '2026-12-22'); assert.ok(p > pre); pre = p; }
+  assert.strictEqual(pre, 1);
+  delete s.gemovi['2026-12-21']; // prekinut niz: deo publike ostaje
+  const posle = L.publikaPuna(s, '2026-12-22');
+  assert.ok(posle > 0.6 && posle < 0.95, `${posle}`);
+}

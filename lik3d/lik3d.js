@@ -1,9 +1,10 @@
 // 3D lik: ti (i „stari ja“) kao prava figura sa kostima, mišićima, tkaninom i dlakama. Modeli nastaju u alati/lik-3d.
 import * as THREE from './three/three.module.js';
+import { HVAT, napraviPehar } from './pehar.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, v3 = (a) => new V3(a[0], a[1], a[2]), st = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 // Šta lik nosi: { majica: { kroj: 'rukav' | 'bez', tip, boja, b1, b2, rukav, okov }, sorc: { boja, pruga }, patike: { osn, boja, pertle }, carape: { boja, pruga }, reket: { ram, zice, drska },
-// traka, znojnica, sat, lancic, torba: boja ili null, pehar, lopta: true/false }. Komadi i boje su u ormar.js; ovde je samo ono što se podrazumeva.
+// traka, znojnica, sat, lancic, torba: boja ili null, pehar: { medalja, natpis }, lopta: true/false }. Komadi i boje su u ormar.js; ovde je samo ono što se podrazumeva.
 export const OSNOVNO = { majica: { kroj: 'rukav', tip: 0, boja: '#e9e7e0' }, sorc: { boja: '#24345a', pruga: '#e9e7e0' }, patike: { osn: '#f6f5f1', boja: '#c9ced8' }, carape: { boja: '#f1f0ec' }, reket: { ram: '#ff5f3c' }, sat: '#1b1e26' };
 
 /* ---------- svetlo za sve materijale ---------- */
@@ -38,10 +39,11 @@ function raspakuj(buf, uz = null) { // uz = već učitan model: fajl nosi samo d
   }
   return { ...z, geo };
 }
-const PUT = new URL('.', import.meta.url).href; let _pod, _ud;
+const PUT = new URL('.', import.meta.url).href; let _pod;
 const uzmi = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).then((b) => { const [x, y] = new Uint8Array(b, 0, 2); return x === 31 && y === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }); // neki serveri .gz sami otpakuju
-/** Poze za udarce iz igre (forhend, bekhend, stav pred lopticu): poseban fajl, učita se tek kad zatreba. */
-export const ucitajUdarce = () => _ud ||= Promise.all([ucitaj(), uzmi(PUT + 'udarci.gz')]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _ud = null; throw e; });
+/** Tkanina za dodatne poze: poseban fajl, učita se tek kad zatreba. Udarci su za duel (forhend, bekhend, stav pred lopticu), pehar za dodelu kupa. */
+const _dop = {}, dopuna = (f) => _dop[f] ||= Promise.all([ucitaj(), uzmi(PUT + f)]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _dop[f] = null; throw e; });
+export const ucitajUdarce = () => dopuna('udarci.gz'), ucitajPehar = () => dopuna('pehar.gz');
 export function ucitaj(stari) { // jednom po stranici; `stari` je adresa modela „starog ja“ (samo za pravljenje sličica)
   const sl = (f, boja) => new THREE.TextureLoader().loadAsync(PUT + f).then((t) => { t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
   return _pod ||= Promise.all([uzmi(PUT + 'lik.gz'), uzmi(PUT + 'dlake.gz'), sl('koza.webp', 1), sl('oko.webp', 1), sl('patika.webp'), sl('patika_n.webp'), stari ? uzmi(stari) : null]).then(([a, b, koza, oko, patika, patikaN, c]) => { const d = raspakuj(a); if (c) Object.assign(d.geo, raspakuj(c).geo); return { ...d, dlake: b, koza, oko, patika, patikaN }; }).catch((e) => { _pod = null; throw e; });
@@ -112,6 +114,52 @@ function tkanina(boja, { tip = 0, pruga = null, rap = .92, sjaj = .35, rebra = 0
   return m;
 }
 // Majice: svi uzorci su u jednom programu (uTip), pa promena odeće ne prevodi šejder ponovo. vP je mesto na telu u mirovanju, u metrima (x levo, y gore, z napred).
+// Šare mesečnih kupova (uTip 14–25). Vraća gde idu prva i druga boja.
+const SARE = `
+float duz(vec2 p, vec2 a, vec2 b) { vec2 q = p - a, s = b - a; return length(q - s * clamp(dot(q, s) / dot(s, s), 0., 1.)); }
+float sluc(vec2 c) { return fract(sin(dot(c, vec2(12.99, 78.23))) * 437.58); }
+vec2 sara(int t, vec2 p) {
+  float a = 0., b = 0.;
+  if (t == 14) { // praznični džemper, pleten petlju po petlju od 8 mm: pahulje, jelke i cik-cak
+    vec2 c = floor(vec2(p.x + .004, p.y - 1.) / .008); float y = c.y, u = abs(mod(c.x + 8., 16.) - 8.), v = abs(y - 34.), j = abs(mod(c.x + 5., 10.) - 5.), h = y - 15.;
+    if (y == 47. || y == 7.) a = step(mod(c.x, 2.), .5);
+    else if (y >= 41. && y <= 44.) a = step(abs(abs(mod(c.x, 6.) - 3.) - (y - 41.)), .1);
+    else if (v <= 5.) a = float((u == 0. && v <= 5.) || (v == 0. && u <= 5.) || (u == v && u <= 4.) || (u == 4. && v == 1.) || (v == 4. && u == 1.) || (u == 8. && v <= 1.) || (u == 7. && v == 0.));
+    else if (y >= 13. && y <= 26.) { a = 1.; b = float((h == 0. && j < 1.) || (h >= 1. && h <= 8. && j <= (8.6 - h) * .5)); }
+    else if (y >= 1. && y <= 4.) a = step(abs(abs(mod(c.x, 6.) - 3.) - (4. - y)), .1);
+    else if (y < 0.) a = float(mod(y, 4.) == 0. && mod(c.x + 4. * mod(y / 4., 2.), 8.) == 0.);
+  } else if (t == 15) { // pahulje, svaka svoje veličine
+    vec2 g = p / .074; g.x += .5 * mod(floor(g.y), 2.); vec2 c = floor(g), q = (fract(g) - .5) * .074; float h = sluc(c), R = .019 + .012 * h; q -= (vec2(fract(h * 7.), fract(h * 13.)) - .5) * .014;
+    float f = abs(mod(atan(q.y, q.x) + h * 3. + .5236, 1.0472) - .5236); vec2 s = length(q) * vec2(cos(f), sin(f)), k = vec2(.5, .866) * R;
+    a = step(min(duz(s, vec2(0.), vec2(R, 0.)), min(duz(s, vec2(R * .48, 0.), vec2(R * .48, 0.) + k * .36), duz(s, vec2(R * .76, 0.), vec2(R * .76, 0.) + k * .20))), .0017);
+    vec2 e = p / .031; c = floor(e); h = sluc(c + 5.); b = step(length((fract(e) - .5) * .031 - (vec2(h, fract(h * 9.)) - .5) * .018), .0021) * step(.45, h) * step(R + .003, length(q));
+  } else if (t == 16) { // karo
+    vec2 g = vec2(p.x / .092, (p.y - 1.21) / .135); float u = g.x + g.y, v = g.x - g.y; a = step(mod(floor(u), 2.), .5) * step(mod(floor(v), 2.), .5);
+    b = step(min(abs(fract(u) - .5), abs(fract(v) - .5)), .0165) * step(.32, fract((abs(fract(u) - .5) < abs(fract(v) - .5) ? v : u) * 9.));
+  } else if (t == 17) { // košava: potezi vetra sa uvojkom na kraju
+    vec2 g = p / vec2(.142, .047); float r = floor(g.y); g.x += sluc(vec2(r, 3.)); vec2 q = (fract(g) - .5) * vec2(.142, .047), d = q - vec2(.026, .0015); float f = atan(d.y, d.x);
+    a = max(step(duz(q, vec2(-.056, -.0105), vec2(.026, -.0105)), .0026), step(abs(length(d) - .012), .0026) * step(-1.6, f) * step(f, 2.7));
+    b = max(step(duz(q, vec2(-.030, .0005), vec2(.004, .0005)), .0015), step(duz(q, vec2(-.012, .0105), vec2(.012, .0105)), .0015));
+  } else if (t == 18) { // pljusak, malo ukoso
+    vec2 g = mat2(.978, -.208, .208, .978) * p / vec2(.046, .058); g.x += .5 * mod(floor(g.y), 2.); vec2 q = (fract(g) - .5) * vec2(.046, .058); a = max(step(length(q + vec2(0., .005)), .0092), step(abs(q.x), (.0185 - q.y) * .40) * step(-.002, q.y));
+    b = step(duz(q, vec2(-.0036, -.008), vec2(-.0036, -.003)), .0014);
+  } else if (t == 19) { // linije terena, u razmeri
+    float X = abs(p.x), Y = abs(p.y - 1.205), w = .0028; a = float((abs(X - .148) < w && Y < .198) || (abs(Y - .195) < w && X < .151) || (abs(X - .111) < w && Y < .195) || (abs(Y - .105) < w && X < .111) || (X < w && (Y < .105 || (Y > .183 && Y < .195))) || (abs(Y - .0035) < .0016 && X < .160));
+    b = step(length(p - vec2(.058, 1.128)), .0098);
+  } else if (t == 20) { a = step(.5, fract(p.x / .098 + .25)); b = float(abs(p.y - 1.300) < .0046 || (abs(p.x) < .0034 && p.y < 1.3 && p.y > 1.281)); } // pokošena trava i osnovna linija sa oznakom sredine
+  else if (t == 21) { // talasi: krljušt, donji red je ispred gornjeg
+    float r = .034, k = floor((p.y - r) / (r * .5)) + 1.; for (int i = 0; i < 4; i++) { float n = mod(k, 2.); vec2 c = vec2((floor((p.x + r * n) / (2. * r)) + .5) * 2. * r - r * n, k * r * .5); float d = length(p - c) / r; if (d < 1.) { a = step(.84, d) + step(.52, d) * step(d, .68); b = step(d, .32); break; } k += 1.; }
+  } else if (t == 22) { float d = length(p - vec2(-.148, 1.432)); b = step(d, .078); a = float((d > .098 && d < .126) || (d > .152 && d < .175) || (d > .204 && d < .221) || (d > .254 && d < .266) || (d > .303 && d < .310)); } // zenit: sunce sa ramena
+  else if (t == 23) { // munja
+    vec2 v[7] = vec2[7](vec2(.040, 1.425), vec2(-.082, 1.212), vec2(-.014, 1.212), vec2(-.058, 1.005), vec2(.088, 1.268), vec2(.016, 1.268), vec2(.108, 1.425)); float d = 1., s = 1.;
+    for (int i = 0, j = 6; i < 7; j = i, i++) { d = min(d, duz(p, v[i], v[j])); bvec3 c = bvec3(p.y >= v[i].y, p.y < v[j].y, (v[j].x - v[i].x) * (p.y - v[i].y) > (v[j].y - v[i].y) * (p.x - v[i].x)); if (all(c) || all(not(c))) s = -s; }
+    a = step(s, 0.); b = step(d, .0075) * step(0., s);
+  } else if (t == 24) { // opalo lišće
+    vec2 g = p / .064; g.x += .5 * mod(floor(g.y), 2.); vec2 c = floor(g), q = (fract(g) - .5) * .064; float h = sluc(c), f = h * 6.283; q = mat2(cos(f), -sin(f), sin(f), cos(f)) * q; float x = abs(q.x);
+    float l = step(length(vec2(x + .0105, q.y)), .0245) * step(.0009, x) * step(.16, abs(fract((q.y - x * .9) * 150.) - .5) + step(.0085, x)); l = max(l, step(duz(q, vec2(0., -.021), vec2(0., -.030)), .0013)); if (fract(h * 17.) > .5) a = l; else b = l;
+  } else if (t == 25) { vec2 q = p / .0062; a = mod(q.x + q.y, 4.) < 2. ? step(mod(q.x, 8.), 4.) : step(mod(q.y, 8.), 4.); } // pepito
+  return vec2(a, b);
+}`;
 const UZORAK = `
   float px3 = fwidth(vP.x) + fwidth(vP.y) + 1e-6, r_ = uRukav, x_ = vP.x, y_ = vP.y, ax_ = abs(vP.x), pr_ = step(0., vP.z); vec3 b_ = uB1, c_ = uB2; float m1 = 0., m2 = 0.;
   #define IV(d) smoothstep(px3, -px3, d)
@@ -128,11 +176,17 @@ const UZORAK = `
   else if (uTip == 11) { vec2 g = vec2(x_ + y_ * .5, y_) / .052; vec2 c0 = floor(g), q = fract(g); float h = fract(sin(dot(c0, vec2(12.99, 78.23))) * 437.58), t_ = step(q.x + q.y, 1.); h = fract(h + t_ * .37); m1 = step(.62, h) * step(h, .82); m2 = step(.82, h); if (r_ > .5) { m1 = 0.; m2 = 0.; } } // mozaik
   else if (uTip == 12) { m1 = (r_ < .5) ? IV(-x_) : step(0., -x_); m2 = (r_ < .5) ? IV(ax_ - .0038) : 0.; }                                                                                              // dve polovine
   else if (uTip == 13) { float d = min(abs(y_ - 1.335), min(abs(y_ - 1.300), abs(y_ - 1.265))); m1 = (r_ < .5) ? IV(d - .0075) : 0.; }                                                                    // tri pruge
+  //KUP
   if (uZnak > .5 && r_ < .5 && vP.z > 0.) { vec2 zn = vec2(x_ - .078, (y_ - 1.372) * 1.05); float rz = length(zn); m1 *= smoothstep(.0145, .0155, rz); m2 *= smoothstep(.0145, .0155, rz); float lz = max(tr(length(zn - vec2(.0165, 0.)) - .0120, .0009), tr(length(zn + vec2(.0165, 0.)) - .0120, .0009)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(uB1, diffuseColor.rgb, lz), IV(rz - .0112)); } // mala loptica na srcu
   diffuseColor.rgb = mix(diffuseColor.rgb, b_, m1); diffuseColor.rgb = mix(diffuseColor.rgb, c_, m2);`;
+// Svaka šara kupa ima svoj program, da je ne prevodi telefon koji je ne nosi. Sitne šare idu i na rukave, ostali rukavi imaju samo ivicu; ivice omekšava četvorostruko uzorkovanje.
+const KUP = (tip) => `  if (r_ < .5 || ${[15, 16, 18, 21, 24, 25].includes(tip)}) { vec2 ax = dFdx(vP.xy), ay = dFdy(vP.xy), z_ = (sara(${tip}, vP.xy + ax * .125 + ay * .375) + sara(${tip}, vP.xy - ax * .375 + ay * .125) + sara(${tip}, vP.xy + ax * .375 - ay * .125) + sara(${tip}, vP.xy - ax * .125 - ay * .375)) * .25; m1 = z_.x; m2 = z_.y; }
+    else if (${tip === 14}) { m1 = max(tr(vMera.y - .042, .004), tr(vMera.y - .074, .004)); m2 = tr(vMera.y - .058, .004); } else m1 = tr(vMera.y - .034, .006);
+`;
 function majicaMat(o, rukav) {
+  const kup = o.tip > 13 ? o.tip : 0;
   const m = tkanina(rukav && o.rukav ? o.rukav : o.boja, { tip: 1 }), pre = m.onBeforeCompile, U = { uTip: { value: o.tip || 0 }, uRukav: { value: rukav ? 1 : 0 }, uZnak: { value: o.znak ? 1 : 0 }, uB1: { value: new THREE.Color(o.b1 || o.boja) }, uB2: { value: new THREE.Color(o.b2 || o.b1 || o.boja) } };
-  m.customProgramCacheKey = () => 'majica'; m.onBeforeCompile = (s) => { pre(s); Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('uniform vec3 uPruga;', 'uniform vec3 uPruga, uB1, uB2; uniform int uTip; uniform float uRukav, uZnak;').replace('float d = abs(vMera.x); if (vMera.x < 5.)', UZORAK + '\n      if (false)').replace('if (vMera.x > .7) diffuseColor.rgb = mix(diffuseColor.rgb, uPruga, uIma * tr(vMera.y - .034, .006)); ', ''); };
+  m.customProgramCacheKey = () => 'majica' + kup; m.onBeforeCompile = (s) => { pre(s); Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('uniform vec3 uPruga;', 'uniform vec3 uPruga, uB1, uB2; uniform int uTip; uniform float uRukav, uZnak;' + (kup ? SARE : '')).replace('float d = abs(vMera.x); if (vMera.x < 5.)', UZORAK.replace('//KUP', kup ? KUP(kup) : '') + '\n      if (false)').replace('if (vMera.x > .7) diffuseColor.rgb = mix(diffuseColor.rgb, uPruga, uIma * tr(vMera.y - .034, .006)); ', ''); };
   return m;
 }
 function patikaMat(d, osn, boja) { // R svetlina, G gde ide boja, B hrapavost
@@ -202,19 +256,26 @@ function dlake(buf, oko) {
 }
 
 /* ---------- studio ---------- */
-const SVETLA = [{ p: [-1.1, 1.5, 1.6], c: '#fff7ee', i: 2.8 }, { p: [1.7, .5, .6], c: '#e6e6f2', i: 1.1 }, { p: [.9, 1.2, -1.8], c: '#dbe8ff', i: 2.6 }];
-function okolina(r) { // mek studio: veliko svetlo gore levo, hladno desno, tamno dole
+let SVETLA = [{ p: [-1.1, 1.5, 1.6], c: '#fff7ee', i: 2.8 }, { p: [1.7, .5, .6], c: '#e6e6f2', i: 1.1 }, { p: [.9, 1.2, -1.8], c: '#dbe8ff', i: 2.6 }];
+function okolina(r, [gore, nebo, tlo] = ['#fff1e0', '#bcd4ff', '#5a5048']) { // mek studio: veliko svetlo gore levo, hladno desno, tamno dole
   const s = new THREE.Scene(), k = (x, y, z, w, h, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  s.background = new THREE.Color(.10, .13, .19); k(-4, 4, 4, 4, 4, '#fff1e0', 5); k(5, 2, 1, 3, 5, '#bcd4ff', 3); k(0, 6, 0, 7, 7, '#dfe9ff', 1.3); k(0, -5, 0, 12, 12, '#5a5048', .5); k(-3, 1, -5, 2, 5, '#cfe0ff', 4); k(3.5, 0, 5, 1, 3, '#ffffff', 1.2);
+  s.background = new THREE.Color(.10, .13, .19); k(-4, 4, 4, 4, 4, gore, 5); k(5, 2, 1, 3, 5, nebo, 3); k(0, 6, 0, 7, 7, '#dfe9ff', 1.3); k(0, -5, 0, 12, 12, tlo, .5); k(-3, 1, -5, 2, 5, '#cfe0ff', 4); k(3.5, 0, 5, 1, 3, '#ffffff', 1.2);
   const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, .03).texture; p.dispose(); return t;
 }
-export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio || 1), senke = 2048, cuvaj = false } = {}) {
+export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio || 1), senke = 2048, cuvaj = false, svetlo = null } = {}) {
+  if (svetlo) SVETLA = svetlo.svetla;
   const r = new THREE.WebGLRenderer({ canvas: platno, antialias: true, alpha: true, preserveDrawingBuffer: cuvaj }); r.setPixelRatio(dpr); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.2; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-  const s = new THREE.Scene(); s.environment = okolina(r); s.environmentIntensity = .55;
+  const s = new THREE.Scene(); s.environment = okolina(r, svetlo?.nebo); s.environmentIntensity = .55;
   const sv = SVETLA.map((o) => { const l = new THREE.DirectionalLight(o.c, o.i); l.position.set(...o.p); s.add(l, l.target); return l; }), k = sv[0]; k.castShadow = true; k.shadow.mapSize.set(senke, senke); k.shadow.radius = 4; k.shadow.bias = -.0005; k.shadow.normalBias = .004;
-  const kadar = (cy, polu) => { k.target.position.set(0, cy, 0); k.position.set(...SVETLA[0].p).multiplyScalar(1.6).add(k.target.position); Object.assign(k.shadow.camera, { left: -polu, right: polu, top: polu, bottom: -polu, near: .3, far: 8 }); k.shadow.camera.updateProjectionMatrix(); }; kadar(.95, 1.35);
-  const pod = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: .32 })); pod.rotation.x = -Math.PI / 2; pod.receiveShadow = true; s.add(pod);
-  return { r, s, pod, kadar };
+  const kadar = (cy, polu) => { k.target.position.set(0, cy, 0); k.position.set(...SVETLA[0].p).multiplyScalar(1.6).add(k.target.position); Object.assign(k.shadow.camera, { left: -polu, right: polu, top: polu, bottom: -polu, near: .3, far: 12 }); k.shadow.camera.updateProjectionMatrix(); }; kadar(.95, 1.35);
+  const pod = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: .32 })); pod.rotation.x = -Math.PI / 2; pod.receiveShadow = true; s.add(pod);
+  const st = { r, s, pod, kadar, sv, nebo: svetlo?.nebo }; if (svetlo) osvetli(st, svetlo); return st;
+}
+/** Menja svetlo cele scene (doba dana, tribina.js); `likovi` su već napravljeni, jer kosa ima svoje svetlo u šejderu. */
+export function osvetli(st, L, likovi = []) {
+  SVETLA = L.svetla; st.sv.forEach((l, i) => { l.color.set(SVETLA[i].c); l.intensity = SVETLA[i].i; if (i) l.position.set(...SVETLA[i].p); }); st.kadar(.95, st.polu || 1.35); st.s.environmentIntensity = L.sredina; st.r.toneMappingExposure = L.izlozenost; st.pod.material.opacity = L.senka;
+  if (L.nebo !== st.nebo) { st.nebo = L.nebo; const pre = st.s.environment; st.s.environment = okolina(st.r, L.nebo); pre?.dispose(); }
+  for (const l of likovi) { const u = l.kose.material.uniforms; u.uSv.value = SVETLA.map((s) => new V3(...s.p).normalize()); u.uSb.value = SVETLA.map((s) => new THREE.Color(s.c).multiplyScalar(s.i)); }
 }
 
 // Kartica: niska kamera sa širim uglom, ista kojom su slikani stadioni (alati/stadioni), pa lik stoji na njihovoj podlozi.
@@ -260,6 +321,9 @@ export const POZE = {
   skok: { k: [0, .300, .02], kR: [-2, -8, 0], l1: [-2, 0, 0], l2: [-3, 0, 0], gr: [-6, -8, -4], vr: [-6, 6, 0], gl: [-6, 6, 0], rR: [0, 0, -4], rL: [0, 0, 24], dR: [-.46, 1.36, .20], dRe: [-.6, -.3, -.8], dRo: [-.3, .5, .8], dRn: [.8, -.2, -.5], dL: [.24, 2.32, .20], dLe: [.9, -.3, .1], dLd: [-.05, 1, .05], dLn: [-.2, 0, -1], pL: [1, 0, 0], nR: [-.13, .46, -.26], nRk: [-.15, 0, 1], nRy: [-10, 60, 8], nL: [.13, .50, -.10], nLk: [.15, 0, 1], nLy: [10, 52, 8], iz: [0, .1, 1], oc: [0, 0, .7] },
   // prekršta ruke ispod grudi (reket pod miškom ne ide, pa je reket spušten a leva šaka na kuku): samouveren stav
   ponos: { k: [.022, .014, .004], kR: [-1, -6, 3], l1: [-1, 0, -1.8], l2: [-4, 0, -2], gr: [-8, 2, -1], vr: [-7, 4, 0], gl: [6, 4, 2], rR: [0, 9, 1], rL: [0, -8, 2], dR: [-.36, 1.30, .22], dRe: [-.5, -.6, -.6], dRo: [-.16, .95, -.28], dRn: [.7, .3, .6], dL: [.262, 1.075, .035], dLe: [1, .05, -.35], dLd: [-.75, -.35, .55], dLn: [-.5, -.1, -.85], pL: [.25, 0, 0], nR: [-.15, .096, .05], nRk: [-.3, 0, 1], nRy: [-22, 0, 0], nL: [.115, .096, -.01], nLk: [.12, 0, 1], nLy: [12, 0, 0], iz: [0, 0, .35] },
+  // pehar u obe ruke: ispred grudi, pa visoko iznad glave (reket se tada ne vidi)
+  peharDole: { k: [0, .004, .01], kR: [-2, 0, 0], l1: [-1, 0, 0], l2: [-3, 0, 0], gr: [-6, 0, 0], vr: [-4, 0, 0], gl: [6, 0, 0], rR: [0, -8, 0], rL: [0, 8, 0], dR: [-.180, 1.175, .315], dRe: [-.8, -.6, -.15], dRo: [0, 1, -.12], dRn: [1, 0, -.05], dL: [.180, 1.175, .315], dLe: [.8, -.6, -.15], dLd: [0, .12, 1], dLn: [-1, 0, -.05], pL: [.82, 0, 0], nR: [-.15, .096, -.02], nRk: [-.2, 0, 1], nL: [.15, .096, .04], nLk: [.2, 0, 1], iz: [0, 0, 1], oc: [0, 0, .3] },
+  pehar: { k: [0, .016, .02], kR: [-4, 0, 0], l1: [-3, 0, 0], l2: [-4, 0, 0], gr: [-7, 0, 0], vr: [-6, 0, 0], gl: [-8, 0, 0], rR: [0, 0, -30], rL: [0, 0, 30], dR: [-.192, 2.066, .010], dRe: [-1, -.05, .25], dRo: [0, .70, -.72], dRn: [1, 0, 0], dL: [.192, 2.066, .010], dLe: [1, -.05, .25], dLd: [0, .72, .70], dLn: [-1, 0, 0], pL: [.82, 0, 0], nR: [-.16, .096, -.03], nRk: [-.2, 0, 1], nL: [.16, .096, .05], nLk: [.2, 0, 1], iz: [0, .1, 1], oc: [0, 0, .7] },
   // Stari ja: pogrbljen nad telefonom; nervozan kad gubi; zavaljen kad vodi
   miran: { k: [.02, -.019, .055], kR: [-7, 4, -2], l1: [6, 0, 0], l2: [10, 0, 1], gr: [17, 0, 2], vr: [22, 0, 0], gl: [13, 0, 2], rR: [0, 12, 4], rL: [0, -12, -4], dR: [-.262, .846, .236], dRe: [-.9, .03, -.43], dRo: [0, -.75, .67], dRn: [.22, .67, -.7], dL: [.147, 1.188, .397], dLe: [.64, -.5, -.59], dLd: [-.81, .2, .55], dLn: [.16, .5, -.85], pL: [.32, 0, 0], nR: [-.115, .096, -.02], nRy: [-18, 0, 0], nL: [.155, .096, .06], nLk: [.25, 0, 1], nLy: [24, 0, 0], iz: [0, .55, 0], oc: [0, -12, 0] },
   nervozan: { k: [0, -.024, .02], kR: [2, 0, 0], l1: [6, 0, 0], l2: [6, 0, 0], gr: [10, 6, 0], vr: [8, 4, 0], gl: [-8, 6, 4], rR: [0, 8, 10], rL: [0, -8, 16], dR: [-.293, .853, .312], dRe: [-.44, -.1, -.89], dRo: [.06, -.62, .78], dRn: [.73, -.13, -.67], dL: [.166, 1.672, .226], dLe: [.63, .3, .71], dLd: [-.94, .07, -.34], dLn: [-.46, -.88, .09], pL: [.18, 3, 0], nR: [-.12, .096, -.02], nRk: [.05, 0, 1], nRy: [-4, 0, 0], nL: [.12, .096, .05], nLk: [-.05, 0, 1], nLy: [4, 0, 0], iz: [0, 0, -.7], oc: [0, 0, 1] },
@@ -276,6 +340,7 @@ export const POKRETI = {
   sirom: [[0, 'stoji'], [.55, 'sirom', 'spor'], [1.7, 'sirom'], [2.3, 'stoji']],
   skok: [[0, 'stoji'], [.26, 'stisni'], [.52, 'skok', 'spor'], [.86, 'stisni', 'brz'], [1.05, 'stisni'], [1.5, 'stoji']],
   ponos: [[0, 'stoji'], [.6, 'ponos'], [2.2, 'ponos'], [2.8, 'stoji']],
+  pehar: [[0, 'peharDole'], [.18, 'peharDole'], [.85, 'pehar', 'spor'], [3.7, 'pehar'], [4.6, 'peharDole']],
   forhend: [[0, 'stoji'], [.42, 'fpri'], [.66, 'fpri'], [.84, 'fudar', 'brz'], [1.08, 'fkraj', 'spor'], [1.35, 'fkraj'], [1.95, 'stoji']],
 };
 const D = Math.PI / 180, spoji = (a) => { const o = { t: { ...a.t } }; for (const k in OSN) o[k] = (a[k] || OSN[k]).slice(); return o; }, mesaj = (a, b, t) => { const o = { t: {} }; for (const k in OSN) o[k] = a[k].map((v, i) => v + (b[k][i] - v) * t); for (const [s, w] of [[a.t, 1 - t], [b.t, t]]) for (const k in s) o.t[k] = (o.t[k] || 0) + s[k] * w; return o; };
@@ -307,7 +372,7 @@ export function napravi(d, { odelo = {}, misici = {}, kosa = 0, umor = 0, nered 
   const kose = dlake(d.dlake, new V3(.0313, .2796, .102)); kose.position.set(...d.glava); nosac('head', kose); const uk = kose.material.uniforms; uk.uKosa.value = stari ? .85 : kosa; uk.uNered.value = stari ? 1 : nered; uk.uKapa.value = !stari && O.traka ? 1 : 0;
   const lopta = kruto('loptica', loptaMat()); lopta.visible = Boolean(!stari && O.lopta); grupa.add(lopta); if (!stari && O.torba) { const t = new THREE.Group(); for (const [i, m] of [['torba', torbaMat(O.torba)], ['torba_traka', tkanina('#dcd7c9', { rebra: 1500 })], ['torba_drske', gladak('#22252d', .85)]]) t.add(del[i] = kruto(i, m)); t.position.set(.27, 0, -.37); t.rotation.y = -.40; grupa.add(t); }
   if (!stari && O.lopta) { const m = kruto('loptica', lopta.material); m.position.set(-.43, .0335, .26); m.rotation.set(.5, .9, .2); grupa.add(m); } // rezervna loptica na podlozi; u šaci se spreda ne vidi
-  let pehar = null; if (!stari && O.pehar) { pehar = new THREE.Group(); const zl = gladak(O.pehar, .22, { metalness: 1, envMapIntensity: 1.8, side: THREE.DoubleSide }); pehar.add(kruto('pehar', zl), kruto('pehar_postolje', gladak('#1b1d24', .35, { clearcoat: .7 }))); grupa.add(pehar); }
+  let pehar = null; if (!stari && O.pehar) { pehar = napraviPehar(O.pehar.medalja, O.pehar.natpis); grupa.add(pehar.o); for (const k of ['reket_ram', 'reket_drska', 'reket_zice']) del[k].visible = false; }
   let telefon = null; if (stari && d.geo.telefon) { telefon = new THREE.Group(); telefon.add(kruto('telefon', gladak('#15171c', .3, { metalness: .3 })), kruto('telefon_ekran', new THREE.MeshBasicMaterial({ color: '#a9cdf5' }), false)); grupa.add(telefon); }
   const oblik = (o) => { const m = del.glava, k = m?.geometry.userData.izrazi; if (k) k.forEach((n, i) => { if (n in o) m.morphTargetInfluences[i] = o[n]; }); };
   const bind = (k) => P[I[k]], smer = (a, b) => bind(b).clone().sub(bind(a)), rep = (k) => v3(d.rep[I[k]]), [hv, osa] = d.reket.map(v3);
@@ -337,12 +402,12 @@ export function napravi(d, { odelo = {}, misici = {}, kosa = 0, umor = 0, nered 
       const [bu, li, h2] = ud(uL(mesto('thigh_' + s)), o.bu, o.li, v3(p['n' + S]), v3(p['n' + S + 'k'])), hb = new V3(1, 0, 0), h3 = h2.dot(hb) < 0 ? h2.negate() : h2; svet('thigh_' + s, uKvat(o.bu, hb, bu, h3)); svet('calf_' + s, uKvat(o.li, hb, li, h3));
       const [ug, nag, pre] = p['n' + S + 'y'], y0 = Math.atan2(o.st.x, o.st.z) / D; svet('foot_' + s, eul([nag, ug - y0, 0])); kost['ball_' + s].quaternion.setFromAxisAngle(new V3(o.st.z, 0, -o.st.x), -pre * D); savij(s, p[s === 'r' ? 'pD' : 'pL'][0], p[s === 'r' ? 'pD' : 'pL'][1]); }
     if (samoKosti) return; const [tr, um, os] = p.iz; oblik({ treptaj: tr * .94, umor: um + (stari ? .55 : umor * .75), osmeh: os, obrve: p.oc[2] }); uk.uTreptaj.value = Math.min(1, tr + um * .3); oci.forEach((o) => o.rotation.set(-p.oc[1] * D, p.oc[0] * D, 0, 'YXZ'));
-    for (const k of kroji) k.oblikuj(p.t); grupa.updateMatrixWorld(true); if (lopta.visible && !lopta.userData.slobodna) lopta.position.copy(uSaci('l', ...LOPTA)); if (telefon) { telefon.visible = p.iz[1] > .4; const q = kost.hand_l.getWorldQuaternion(new Q4()).premultiply(gr0.clone().invert()), o = ST.l; telefon.position.copy(uSaci('l', ...TELEFON)); const pr = o.pr.clone().multiplyScalar(TELEFON[3]).addScaledVector(o.zg, TELEFON[4]).applyQuaternion(q), dl = o.dl.clone().applyQuaternion(q); telefon.quaternion.copy(okvir(new V3().crossVectors(pr, dl), pr)); } if (pehar) pehar.position.set(.46, 0, .10);
+    for (const k of kroji) k.oblikuj(p.t); grupa.updateMatrixWorld(true); if (lopta.visible && !lopta.userData.slobodna) lopta.position.copy(uSaci('l', ...LOPTA)); if (telefon) { telefon.visible = p.iz[1] > .4; const q = kost.hand_l.getWorldQuaternion(new Q4()).premultiply(gr0.clone().invert()), o = ST.l; telefon.position.copy(uSaci('l', ...TELEFON)); const pr = o.pr.clone().multiplyScalar(TELEFON[3]).addScaledVector(o.zg, TELEFON[4]).applyQuaternion(q), dl = o.dl.clone().applyQuaternion(q); telefon.quaternion.copy(okvir(new V3().crossVectors(pr, dl), pr)); } if (pehar) { const a = uSaci('l', .030, .040), b = uSaci('r', .030, .040), x = a.clone().sub(b).setY(0).normalize(); pehar.o.position.copy(a.add(b).multiplyScalar(.5)); pehar.o.position.y -= HVAT; pehar.o.quaternion.setFromAxisAngle(new V3(0, 1, 0), Math.atan2(-x.z, x.x)); }
   }
   const uSaci = (s, od, duz, ka = 0) => { const o = ST[s], b = kost['hand_' + s], q = b.getWorldQuaternion(new Q4()); return uL(b.getWorldPosition(new V3()).add(o.dl.clone().multiplyScalar(od).addScaledVector(o.pr, duz + .045).addScaledVector(o.zg, ka).applyQuaternion(q))); };
   const vrhReketa = (u = .505) => uL(hv.clone().addScaledVector(osa, u).sub(bind('hand_r')).applyMatrix4(kost.hand_r.matrixWorld));
   kost.head.scale.setScalar(1.05); // malo veća glava: crtani stil, a lice se vidi i na maloj kartici
-  postavi(poza('stoji')); return { grupa, del, kost, postavi, pripremi, pozeTkanine: [...new Set(kroji.flatMap((k) => Object.keys(k.u.poze || {})))], oblik, lopta, telefon, pehar, kose, uSaci, vrhReketa, mesto: (k) => uL(mesto(k)), otpusti() { skelet.dispose(); for (const k of kroji) k.g.dispose(); for (const m of Object.values(del)) m.material.dispose(); kose.material.dispose(); } };
+  postavi(poza('stoji')); return { grupa, del, kost, postavi, pripremi, pozeTkanine: [...new Set(kroji.flatMap((k) => Object.keys(k.u.poze || {})))], oblik, lopta, telefon, pehar, kose, uSaci, vrhReketa, mesto: (k) => uL(mesto(k)), otpusti() { skelet.dispose(); for (const k of kroji) k.g.dispose(); for (const m of Object.values(del)) m.material.dispose(); kose.material.dispose(); pehar?.otpusti(); } };
 }
 function ramMat(boja, b2) { // druga boja na vrhu i pri dnu glave reketa (vUvR.y ide duž cevi)
   const m = gladak(boja, .28, { clearcoat: 1, clearcoatRoughness: .12 }); if (!b2) return m; const U = { uB2: { value: new THREE.Color(b2) } }; m.customProgramCacheKey = () => 'ram2';

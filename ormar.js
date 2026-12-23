@@ -5,7 +5,7 @@ const ORMAR = (() => {
   // retkost: 1 običan, 2 redak, 3 legendaran
   const K = (vrsta, id, ime, retkost, o) => ({ id, vrsta, ime, retkost, o });
   const KOMADI = [
-    // majice: kroj 'rukav' ili 'bez'; tip je uzorak (0 jednobojna, 1 pruga, 2 iglice, 3 lenta, 4 gornji deo, 5 bočni paneli, 6 rukavi, 7 šav loptice, 8 preliv, 9 ševron, 10 loptice, 11 mozaik, 12 dve polovine, 13 tri pruge)
+    // majice: kroj 'rukav' ili 'bez'; tip je uzorak (0 jednobojna, 1 pruga, 2 iglice, 3 lenta, 4 gornji deo, 5 bočni paneli, 6 rukavi, 7 šav loptice, 8 preliv, 9 ševron, 10 loptice, 11 mozaik, 12 dve polovine, 13 tri pruge, 14–25 šare mesečnih kupova)
     K('majica', 'm-bela', 'Bela, prva', 1, { kroj: 'rukav', tip: 0, boja: '#e9e7e0' }),
     K('majica', 'm-bez-teget', 'Teget bez rukava', 1, { kroj: 'bez', tip: 0, boja: '#22324d', okov: '#e9e7e0' }),
     K('majica', 'm-pruga', 'Plava pruga', 1, { kroj: 'rukav', tip: 1, boja: '#e9e7e0', b1: '#2b5fd0', okov: '#2b5fd0' }),
@@ -64,7 +64,29 @@ const ORMAR = (() => {
     K('lancic', 'l-srebro', 'Srebrni lančić', 2, '#cfd4da'), K('lancic', 'l-zlato', 'Zlatni lančić', 3, '#e2b24a'),
     K('torba', 'b-koral', 'Koral torba', 2, '#e8553a'), K('torba', 'b-zelena', 'Zelena torba', 2, '#1f7a4d'), K('torba', 'b-zlatna', 'Zlatna torba', 3, '#d9a640'),
   ];
+  // Mesečni kup (sezona.js) daje komplet koji se drugačije ne može dobiti: majica za zlato, reket i za srebro, patike i za bronzu.
+  const KUPOVI = [
+    ['Pahulje', { tip: 15, boja: '#17294b', b1: '#e6eff7', b2: '#8fbfe2', okov: '#e6eff7' }, { ram: '#17294b', b2: '#e6eff7', zice: '#bcd9ef' }, { osn: '#e8eff5', boja: '#17294b', pertle: '#8fbfe2' }],
+    ['Karo', { tip: 16, boja: '#efe5d0', b1: '#7a1f35', b2: '#c98f35', okov: '#7a1f35' }, { ram: '#7a1f35', b2: '#efe5d0', drska: '#c98f35' }, { osn: '#efe5d0', boja: '#7a1f35', pertle: '#c98f35' }],
+    ['Košava', { tip: 17, boja: '#25706c', b1: '#eaf3ee', b2: '#8fcabd', okov: '#eaf3ee', rukav: '#1d5a57' }, { ram: '#25706c', b2: '#eaf3ee', zice: '#d5ece5' }, { osn: '#eaf3ee', boja: '#25706c' }],
+    ['Kabanica', { tip: 18, boja: '#f2c51d', b1: '#1d3557', b2: '#dfeaf2', okov: '#1d3557' }, { ram: '#f2c51d', b2: '#1d3557' }, { osn: '#f2c51d', boja: '#1d3557', pertle: '#fbf6e2' }],
+    ['Linije terena', { tip: 19, boja: '#b84e26', b1: '#f6efe2', b2: '#d9f04a', okov: '#f6efe2' }, { ram: '#b84e26', b2: '#f6efe2', zice: '#f6efe2', drska: '#5a2c17' }, { osn: '#f6efe2', boja: '#b84e26' }],
+    ['Pokošena trava', { tip: 20, boja: '#4b8a42', b1: '#3a7336', b2: '#f5f4ee', okov: '#f5f4ee' }, { ram: '#f5f4ee', b2: '#3a7336', drska: '#5b3a7d' }, { osn: '#f7f6f1', boja: '#3a7336', pertle: '#5b3a7d' }],
+    ['Talasi', { tip: 21, boja: '#1b5ea6', b1: '#eaf4f8', b2: '#6cc0dc', okov: '#eaf4f8' }, { ram: '#1b5ea6', b2: '#6cc0dc', zice: '#eaf4f8' }, { osn: '#eaf4f8', boja: '#1b5ea6', pertle: '#6cc0dc' }],
+    ['Zenit', { tip: 22, boja: '#f4ead3', b1: '#e2622b', b2: '#f3b02c', okov: '#a83a1d', rukav: '#e2622b' }, { ram: '#e2622b', b2: '#f3b02c', zice: '#fff1cf' }, { osn: '#f4ead3', boja: '#e2622b', pertle: '#f3b02c' }],
+    ['Munja', { tip: 23, boja: '#15161d', b1: '#ffe04a', b2: '#6f5be0', okov: '#6f5be0' }, { ram: '#15161d', b2: '#ffe04a', zice: '#ffe04a' }, { osn: '#15161d', boja: '#ffe04a', pertle: '#6f5be0' }],
+    ['Opalo lišće', { tip: 24, boja: '#33402e', b1: '#e39a33', b2: '#c4512a', okov: '#e39a33' }, { ram: '#8a4a22', b2: '#e39a33', zice: '#f0dfb8', drska: '#33402e' }, { osn: '#e9dcc0', boja: '#8a4a22', pertle: '#c4512a' }],
+    ['Pepito', { tip: 25, boja: '#ebe6da', b1: '#25262b', okov: '#8c2b3b' }, { ram: '#25262b', b2: '#ebe6da', drska: '#8c2b3b' }, { osn: '#ebe6da', boja: '#25262b', pertle: '#8c2b3b' }],
+    ['Praznični džemper', { tip: 14, boja: '#8b1d2a', b1: '#f4eddf', b2: '#1f5e40', okov: '#f4eddf' }, { ram: '#8b1d2a', b2: '#f4eddf', zice: '#f4eddf', drska: '#1f5e40' }, { osn: '#f4eddf', boja: '#8b1d2a', pertle: '#1f5e40' }],
+  ];
+  const NAGRADE = { zlato: ['majica', 'reket', 'patike'], srebro: ['reket', 'patike'], bronza: ['patike'] };
+  const idKupa = (mesec, vrsta) => `kup-${String(mesec).padStart(2, '0')}-${vrsta}`;
+  KUPOVI.forEach(([ime, m, r, p], i) => { for (const [vrsta, o] of [['majica', { kroj: 'rukav', ...m }], ['reket', r], ['patike', p]]) KOMADI.push({ ...K(vrsta, idKupa(i + 1, vrsta), ime, 4, o), mesec: i + 1 }); });
   const PO_ID = Object.fromEntries(KOMADI.map((k) => [k.id, k]));
+  // Komplet kupa za mesec (1–12); sa medaljom samo ono što ona nosi.
+  const komplet = (mesec, medalja = 'zlato') => (NAGRADE[medalja] || []).map((v) => PO_ID[idKupa(mesec, v)]);
+  // Komadi kupa se broje tek kad ih osvojiš, da „od koliko“ ne raste unapred.
+  const ukupno = (o) => KOMADI.filter((k) => k.retkost < 4 || k.id in o.ima).length;
   const VRSTE = [['majica', 'Majice'], ['sorc', 'Šorts'], ['patike', 'Patike'], ['carape', 'Čarape'], ['reket', 'Reketi'], ['traka', 'Trake'], ['znojnica', 'Znojnice'], ['sat', 'Satovi'], ['lancic', 'Lančići'], ['torba', 'Torbe']];
   // bez ovih lik ne može; ostalo se skida drugim dodirom
   const OBAVEZNO = new Set(['majica', 'sorc', 'patike', 'carape', 'reket']);
@@ -105,7 +127,7 @@ const ORMAR = (() => {
   // Paket za osvojen gem dana. Retkost: 62% običan, 31% redak, 7% legendaran; na svaki sedmi gem zaredom bar redak. Duplikata nema.
   function otvoriPaket(o, dan, niz = 0) {
     if (o.paketi[dan]) return null;
-    const nema = KOMADI.filter((k) => !(k.id in o.ima));
+    const nema = KOMADI.filter((k) => k.retkost < 4 && !(k.id in o.ima));
     if (!nema.length) return null;
     const x = seme(`${dan}-retkost`);
     let r = x < 0.07 ? 3 : x < 0.38 ? 2 : 1;
@@ -128,13 +150,26 @@ const ORMAR = (() => {
 
   // ---------- sličica komada za mrežu u ormaru i za paket ----------
   const c = (x) => x || '#e9e7e0';
+  const zvezda = (x, y, r, boja, w) => `<path d="M${x} ${y - r}v${2 * r}M${(x - r * .87).toFixed(1)} ${(y - r / 2).toFixed(1)}l${(r * 1.73).toFixed(1)} ${r}M${(x + r * .87).toFixed(1)} ${(y - r / 2).toFixed(1)}l${(-r * 1.73).toFixed(1)} ${r}" stroke="${boja}" stroke-width="${w}" stroke-linecap="round"/>`;
   const uzorak = (o) => {
     const { tip = 0, b1 = o.boja, b2 } = o;
     const M = { 1: `<path d="M9 21h22v5H9z" fill="${b1}"/>`, 2: [12, 16, 20, 24, 28].map((x) => `<path d="M${x} 10V35" stroke="${b1}" stroke-width=".9"/>`).join(''), 3: `<path d="M9 28 31 14v7L9 35z" fill="${b1}"/>${b2 ? `<path d="M9 26 31 12" stroke="${b2}" stroke-width="1.2"/>` : ''}`,
       4: `<path d="M9 8h22v13H9z" fill="${b1}"/>${b2 ? `<path d="M9 21.4h22" stroke="${b2}" stroke-width="1.3"/>` : ''}`, 5: `<path d="M9 8h5l2 27H9zM31 8h-5l-2 27h7z" fill="${b1}"/>${b2 ? `<path d="M14 8l2 27M26 8l-2 27" stroke="${b2}" stroke-width="1"/>` : ''}`,
       7: `<path d="M12 11c6 5 6 17 0 23M28 11c-6 5-6 17 0 23" stroke="${b1}" stroke-width="2" fill="none"/>`, 8: `<path d="M9 8h22v28H9z" fill="url(#prel-${b1.slice(1)}-${o.boja.slice(1)})"/>`, 9: `<path d="M9 19l11 8 11-8v5l-11 8-11-8z" fill="${b1}"/>${b2 ? `<path d="M9 15.5l11 8 11-8" stroke="${b2}" stroke-width="1.6" fill="none"/>` : ''}`,
       10: [[13, 14], [20, 14], [27, 14], [16.5, 19], [23.5, 19], [13, 24], [20, 24], [27, 24], [16.5, 29], [23.5, 29]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="${b1}"/>`).join(''), 11: `<path d="M12 12l5 4-5 3zM19 18l6-3 1 6zM13 26l7-3-2 7zM24 27l5-5v7z" fill="${b1}"/><path d="M21 11l5 1-3 4zM15 21l4 1-4 4zM26 17l3-3v6zM19 32l4-6 2 6z" fill="${b2}"/>`,
-      12: `<path d="M20 8h11v28H20z" fill="${b1}"/>${b2 ? `<path d="M20 11V35" stroke="${b2}" stroke-width="1.2"/>` : ''}`, 13: [17, 21, 25].map((y) => `<path d="M9 ${y}h22v2H9z" fill="${b1}"/>`).join('') };
+      12: `<path d="M20 8h11v28H20z" fill="${b1}"/>${b2 ? `<path d="M20 11V35" stroke="${b2}" stroke-width="1.2"/>` : ''}`, 13: [17, 21, 25].map((y) => `<path d="M9 ${y}h22v2H9z" fill="${b1}"/>`).join(''),
+      14: `<path d="M9 14.500l2.200-2.500 2.200 2.500 2.200-2.500 2.200 2.500 2.200-2.500 2.200 2.500 2.200-2.500 2.200 2.500 2.200-2.500 2.200 2.500" stroke="${b1}" stroke-width="1.100" fill="none"/>${[13, 20, 27].map((x) => zvezda(x, 19.5, 2.6, b1, 1)).join('')}<path d="M9 24h22v7H9z" fill="${b1}"/>${[11.5, 16, 20.5, 25, 29.5].map((x) => `<path d="M${x} 24.600l2.100 4.600h-1.600v1.200h-1v-1.200h-1.600z" fill="${b2}"/>`).join('')}<path d="M9 34h22" stroke="${b1}" stroke-width="1.100" stroke-dasharray="1.100 1.100"/>`,
+      15: [[13, 14, 2.4], [21, 13, 3.2], [28, 17, 2.4], [15.5, 21, 3.3], [24, 23, 3], [12, 29, 2.6], [20, 31, 3], [28, 30, 2.5]].map(([x, y, r]) => zvezda(x, y, r, b1, .9)).join('') + [[17, 16], [25, 18], [11, 18], [20, 26], [16, 33], [25, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".700" fill="${b2}"/>`).join(''),
+      16: `<path d="M13 9l3.700 6.500L13 22l-3.700-6.500zM27 9l3.700 6.500L27 22l-3.700-6.500zM20 22l3.700 6.500L20 35l-3.700-6.500z" fill="${b1}"/><path d="M9 28.500 24.500 4M9 9l15.500 26M31 28.500 15.500 4M31 9 15.500 35" stroke="${b2}" stroke-width=".700" stroke-dasharray="1.500 1"/>`,
+      17: [[11, 14], [15, 20], [10, 26], [16, 32]].map(([x, y]) => `<path d="M${x} ${y}h10.500a2 2 0 1 0-1.900-2.700" stroke="${b1}" stroke-width="1.300" fill="none" stroke-linecap="round"/><path d="M${x + 3} ${y - 2.4}h4" stroke="${b2}" stroke-width=".800" stroke-linecap="round"/>`).join(''),
+      18: [[13, 14], [20, 14], [27, 14], [16.5, 20], [23.5, 20], [13, 26], [20, 26], [27, 26], [16.5, 32], [23.5, 32]].map(([x, y]) => `<path d="M${x + .6} ${y - 2.6}q2.300 2.900 .900 4.300a1.900 1.900 0 0 1-3-1.400q.300-1.300 2.100-2.900z" fill="${b1}"/>`).join(''),
+      19: `<path d="M12 12h16v22H12zM14 12v22M26 12v22M14 17.500h12M14 28.500h12M20 17.500v11M11.500 23h17" stroke="${b1}" stroke-width=".900" fill="none"/><circle cx="23" cy="26" r="1.300" fill="${b2}"/>`,
+      20: `${[9, 15, 21, 27].map((x) => `<path d="M${x} 8h3v28h-3z" fill="${b1}"/>`).join('')}<path d="M9 17h22M20 17v2" stroke="${b2}" stroke-width="1.100"/>`,
+      21: [[0, 13], [1, 17], [0, 21], [1, 25], [0, 29], [1, 33]].map(([n, y]) => [9, 15, 21, 27, 33].map((x) => `<circle cx="${x + n * 3}" cy="${y + 2}" r="3" fill="${o.boja}" stroke="${b1}" stroke-width=".800"/><circle cx="${x + n * 3}" cy="${y + 2}" r="1.300" fill="${b2}"/>`).join('')).join(''),
+      22: `<circle cx="11.500" cy="9" r="4.200" fill="${b2}"/>${[[6.2, 1.8], [9.4, 1.5], [12.4, 1.2], [15.3, .9], [18, .6]].map(([r, w]) => `<circle cx="11.500" cy="9" r="${r}" fill="none" stroke="${b1}" stroke-width="${w}"/>`).join('')}`,
+      23: `<path d="M22.500 9 14.500 22h4.200L15.800 34.500 25.500 19h-4.600L27 9z" fill="${b1}" stroke="${b2}" stroke-width="1.100" stroke-linejoin="round"/>`,
+      24: [[13, 14, 20, b1], [20.5, 13, -40, b2], [27.5, 15, 60, b1], [16, 20.5, -70, b2], [24, 21.5, 15, b1], [12.5, 27, 50, b1], [20, 28, -20, b2], [27.5, 28, -60, b2], [16, 33.5, 10, b1], [24, 34, 70, b1]].map(([x, y, u, f]) => `<path d="M0-3.200Q2.600 0 0 3.200-2.600 0 0-3.200zM0 3v1.700" transform="translate(${x} ${y}) rotate(${u})" fill="${f}" stroke="${f}" stroke-width=".500"/>`).join(''),
+      25: Array.from({ length: 6 * 8 }, (_, i) => { const x = 9 + (i % 6) * 4; const y = 7 + Math.floor(i / 6) * 4; return `M${x} ${y}h2v2h-2zM${x + 2} ${y}h1l-1 1zM${x + 4} ${y}v1l-1 1h-1zM${x} ${y + 2}h1l-1 1zM${x + 2} ${y + 2}v1l-1 1h-1z`; }).reduce((a, d) => a + d, '<path d="') + `" fill="${b1}"/>` };
     return M[tip] || '';
   };
   let redni = 0;
@@ -164,7 +199,7 @@ const ORMAR = (() => {
     return `<svg class="komad-slika" viewBox="0 0 40 40" fill="none" aria-hidden="true">${crtez}</svg>`;
   }
 
-  return { KOMADI, PO_ID, VRSTE, OBAVEZNO, POCETNO, KOMPLETI, STADIONI, POTEZI, AURE, RETKOST: ['', 'običan', 'redak', 'legendaran'], novOrmar, dodajKomplete, odelo, obuci, otvoriPaket, otkljucano, ispravan, slika: sklopSlike };
+  return { KOMADI, PO_ID, VRSTE, OBAVEZNO, POCETNO, KOMPLETI, STADIONI, POTEZI, AURE, RETKOST: ['', 'običan', 'redak', 'legendaran', 'samo iz kupa'], NAGRADE, komplet, ukupno, novOrmar, dodajKomplete, odelo, obuci, otvoriPaket, otkljucano, ispravan, slika: sklopSlike };
 })();
 
 if (typeof module !== 'undefined') module.exports = ORMAR;

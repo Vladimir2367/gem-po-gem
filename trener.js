@@ -9,6 +9,7 @@
 // U Node-u se zavisnosti učitavaju preko require, a u pregledaču su skripte već tu.
 const TRENER = (() => {
 const NAP = typeof module !== 'undefined' ? require('./napredak.js') : { POCETNE, SIPKA, misiciVezbe, istorija };
+const TEG = typeof module !== 'undefined' ? require('./sala.js') : SALA; // koji tegovi postoje
 
 // Deo telesne težine koji vežba diže. Vežba bez tega koje nema ovde računa se kao 30 kg, da i ponavljanja daju meru.
 const DEO_TELA = {
@@ -16,13 +17,8 @@ const DEO_TELA = {
   'Sklekovi': 0.64, 'Sklekovi sa podignutim nogama': 0.74, 'Podizanje nogu u visu': 0.4, 'Podizanje kolena u visu': 0.3, 'Podizanje nogu ležeći': 0.3,
   'Točak za stomak': 0.45, 'Hiperekstenzije': 0.4, 'Nožni pregib na lopti': 0.4,
 };
-// Gde se teg stvarno kači o pojas; ostale vežbe sa telom napreduju samo ponavljanjima.
-const POJAS = new Set(['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Propadanja', 'Propadanja sa tegom']);
+const { POJAS } = TEG;
 const TEZE_OD_OTKAZA = new Set(['Čučanj', 'Rumunsko mrtvo dizanje']); // ostaje jedno ponavljanje više u rezervi
-// Bučice u njegovoj teretani idu po 2,5 kg; upisuje se jedna.
-const BUCICE = /bučic|^(Lateralno podizanje( sedeći)?|Razvlačenje u pretklonu|Arnold potisak|Čekić pregib|Goblet čučanj|Hodajući iskorak|Iskorak unazad|Penjanje na klupu|Bugarski čučanj)$/i;
-const NOGE_KORAK_5 = new Set(['Hack čučanj', 'Potisak nogama', 'Hip thrust', 'Glute bridge', 'Listovi na presi']);
-
 const osnovaTela = (ime, telo) => (ime in DEO_TELA ? DEO_TELA[ime] * telo : 0);
 const ukupno = (ime, kg, telo) => osnovaTela(ime, telo) + kg || 30;
 
@@ -123,15 +119,19 @@ function snagaVezbe(zapisi, datum, telo) {
   return { m: m - Math.min(0.12, 0.0015 * Math.max(0, pauza - 10)), v: v + RAST * pauza, n: tacke.length, tacke, pauza, licni };
 }
 
-// Promena snage nedeljno (0,01 = 1%), iz treninga u poslednjih 6 nedelja; null kad ih je premalo.
-function rastNedeljno(s, datum) {
+// Promena snage nedeljno (0,01 = 1%), iz treninga u poslednjih 6 nedelja; null kad ih je premalo. `saGreskom` vraća i koliko je nesigurna: { b, se }.
+function rastNedeljno(s, datum, saGreskom = false) {
   const t = (s?.tacke || []).filter(([d]) => dana(d, datum) <= 42);
   if (t.length < 3 || dana(t[0][0], t.at(-1)[0]) < 10) return null;
   const x = t.map(([d]) => dana(t[0][0], d) / 7);
   const y = t.map(([, e]) => Math.log(e));
   const sx = x.reduce((a, b) => a + b) / x.length;
   const sy = y.reduce((a, b) => a + b) / y.length;
-  return x.reduce((a, xi, i) => a + (xi - sx) * (y[i] - sy), 0) / x.reduce((a, xi) => a + (xi - sx) ** 2, 0);
+  const xx = x.reduce((a, xi) => a + (xi - sx) ** 2, 0);
+  const b = x.reduce((a, xi, i) => a + (xi - sx) * (y[i] - sy), 0) / xx;
+  if (!saGreskom) return b;
+  const ostatak = Math.sqrt(x.reduce((a, xi, i) => a + (y[i] - sy - b * (xi - sx)) ** 2, 0) / (x.length - 2 || 1));
+  return { b, se: Math.max(0.02, ostatak) / Math.sqrt(xx) }; // ispod 2% rasipanja je slučajnost: toliko se menja i od dana do dana
 }
 
 // ---------- nova vežba ----------
@@ -153,16 +153,6 @@ function pocetnaSnaga(ime, pocetna, log, datum, telo, svoji) {
   return { m: osnova + zbir / tezina, v: 0.14 ** 2 / Math.min(2, tezina ** 0.5), n: 0, tacke: [], pauza: 0, licni: 1 };
 }
 
-// ---------- tegovi koji postoje ----------
-function korakTega(ime, zapisi = []) {
-  if (BUCICE.test(ime)) return 2.5;
-  if (NAP.SIPKA.has(ime) || POJAS.has(ime) || /Smit/.test(ime)) return 2.5;
-  if (NOGE_KORAK_5.has(ime)) return 5;
-  // sprava i sajla: 5 kg, osim ako si na njoj već upisivao polovine
-  return zapisi.some((z) => z.sets.some(([kg]) => kg % 5)) ? 2.5 : 5;
-}
-const najmanje = (ime, korak) => (NAP.SIPKA.has(ime) ? 20 : ime in DEO_TELA ? 0 : korak);
-
 // ---------- lakša nedelja ----------
 const ponedeljakOd = (k) => new Date(Date.parse(k) - ((new Date(Date.parse(k)).getUTCDay() + 6) % 7) * DAN).toISOString().slice(0, 10);
 const pomak = (k, n) => new Date(Date.parse(k) + n * DAN).toISOString().slice(0, 10);
@@ -183,6 +173,10 @@ function lakaNedelja(log, datum) {
   return 'plan';
 }
 
+// Koliko snage odnese kratak san (noć i dremka zajedno): 1% po satu ispod sedam, najviše 3%, a kod dugih serija duplo.
+// Craven 2022: posle neprospavane ili kratke noći snaga −2,9%, izdržljivost u snazi −9,9%.
+const kratakSan = (san, cilj) => (san > 0 && san < 420 ? Math.min(0.03, ((420 - san) / 60) * 0.01) * (cilj.do >= 12 ? 2 : 1) : 0);
+
 // ---------- predlog ----------
 const zarez = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const plusTeg = (ime, kg) => `${ime in DEO_TELA && kg ? '+' : ''}${zarez(kg)} kg`;
@@ -198,16 +192,16 @@ function tokSerija(w, e, F, n, rezZa, odmor, licni) {
   return r;
 }
 
-// v: { ime, cilj: { serije, pon, do?, sek? }, log, datum, telo, pocetna, svoji, san (min), sad: [[kg, pon, rez], ...] danas već urađeno }
+// v: { ime, cilj: { serije, pon, do?, sek? }, log, datum, telo, pocetna, svoji, san (min), sala (S.sala), sad: [[kg, pon, rez], ...] danas već urađeno }
 // → { kg, pon, serije, plus (poslednja serija ide koliko može), razlog, snaga, sigurno, laka, serija: [{ kg, pon }] za preostale }
-function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoji, san, sad = [] }) {
+function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoji, san, sala, sad = [] }) {
   const zapisi = NAP.istorija(log, ime, datum);
   const prosli = zapisi.at(-1);
   if (cilj.sek) return predlogVremena(cilj, prosli);
   const laka = lakaNedelja(log, datum);
   const s = snagaVezbe(zapisi, datum, telo) || pocetnaSnaga(ime, pocetna, log, datum, telo, svoji);
-  const korak = korakTega(ime, zapisi);
-  const min = najmanje(ime, korak);
+  const L = TEG.lestvica(ime, sala, zapisi);
+  const [min] = L;
   const saTegom = !(ime in DEO_TELA) || POJAS.has(ime);
   const bezTega = !saTegom || (pocetna === 0 && zapisi.length > 0 && zapisi.every((z) => z.sets.every(([kg]) => !kg)) && !(ime in DEO_TELA));
   const odmor = odmorZa(cilj);
@@ -215,7 +209,7 @@ function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoj
   const bolelo = prosli?.osecaj === 'bol';
 
   // današnja snaga: dugoročna procena, malo niže posle kratke noći, pa odmah ispravljena svakom serijom
-  let m = s.m - (san > 0 && san < 360 ? 0.02 : 0);
+  let m = s.m - kratakSan(san, cilj);
   const dosad = sad.at(-1) ?? null;
   let v = s.v + DNEVNO ** 2;
   let F = 0;
@@ -239,6 +233,8 @@ function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoj
   let lo = cilj.pon;
   let hi = cilj.do ?? cilj.pon + 2;
   if (laka) serije = Math.max(1, serije - 1); else if (vecDodato) { lo += 3; hi += 3; } else if (stoji) serije += 1;
+  const neispavan = san > 0 && san < 300; // ispod pet sati: na sporednim vežbama serija manje, glavne ostaju
+  if (neispavan && !laka && cilj.do && serije >= 3) serije -= 1;
   const ostalo = Math.max(1, serije - sad.length);
   const visak = TEZE_OD_OTKAZA.has(ime) ? 1 : 0;
   // u rezervi: šipka 2 pa 1 u poslednjoj, ostalo 1 pa do otkaza; u lakšoj nedelji 4
@@ -252,12 +248,12 @@ function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoj
 
   let kg = 0;
   if (!bezTega) {
-    kg = Math.max(min, Math.floor((e - osnova) / korak) * korak); // najviše što bi moglo jednom, pa naniže dok ne stane
-    while (kg > min && !staje(kg)) kg -= korak;
-    // mala bučica skače mnogo odjednom: kad je lakša već prelaka, teža sme do dva ponavljanja ispod raspona, i to tek kad lakša odskače bar triput više
+    kg = TEG.dole(L, e - osnova); // najviše što bi moglo jednom, pa naniže dok ne stane
+    while (kg > min && !staje(kg)) kg = TEG.ispod(L, kg);
+    // mali teg skače mnogo odjednom: kad je lakši već prelak, teži sme do dva ponavljanja ispod raspona, i to tek kad lakši odskače bar triput više
     const visakPon = tok(kg)[0] - hi;
-    if (!glavna && kg <= korak * 5 && visakPon > 0 && staje(kg + korak, Math.min(2, visakPon / 3))) kg += korak;
-    kg = Math.max(min, Math.round(kg * 100) / 100);
+    const sledeci = TEG.gore(L, kg);
+    if (!glavna && (sledeci + osnova) / (kg + osnova || 1) >= 1.199 && visakPon > 0 && staje(sledeci, Math.min(2, visakPon / 3))) kg = sledeci;
   }
 
   // Ne ide se unazad bez razloga: ako je prošli put prošlo, predlog je bar isti teg.
@@ -267,10 +263,10 @@ function predlogVezbe({ ime, cilj, log = {}, datum, telo = 75, pocetna = 0, svoj
   if (isto && kg < radni) kg = radni;
   // Prošla serija je pogodila cilj i ostalo je bar jedno: isti teg i za sledeću, dok god do cilja ne fali više od ponavljanja.
   if (dosad && dosad[1] >= lo && dosad[2] >= 1 && kg < dosad[0] && ponZa(ukupno(ime, dosad[0], telo), e * (1 - F)) >= lo - 0.6) kg = dosad[0];
-  if (dosad?.[2] === 4 && !bezTega && !laka) kg = Math.max(kg, dosad[0] + korak); // „mogao sam još 4+“ uvek diže teg
+  if (dosad?.[2] === 4 && !bezTega && !laka) kg = Math.max(kg, TEG.gore(L, dosad[0])); // „mogao sam još 4+“ uvek diže teg
   // skok od najviše 25%, a za čučanj i mrtvo dizanje 15% (ili jedan korak, kod malih bučica) preko najtežeg što je stvarno urađeno, da jedna greška u upisu ne natera na preteško
   const urad = Math.max(0, ...zapisi.slice(-6).flatMap((z) => z.sets.map((x) => x[0])), ...sad.map((x) => x[0]));
-  if (!bezTega && urad > 0 && s.n) kg = Math.min(kg, Math.max(min, Math.floor(((urad + osnova) * (visak ? 1.15 : 1.25) - osnova) / korak + 1e-9) * korak, (Math.floor(urad / korak + 1e-9) + 1) * korak)); // „+ 1“: prvi sledeći teg koji postoji (posle upisanih 7 je 7,5, ne 9,5)
+  if (!bezTega && urad > 0 && s.n) kg = Math.min(kg, Math.max(TEG.dole(L, (urad + osnova) * (visak ? 1.15 : 1.25) - osnova), TEG.gore(L, urad)));
 
   // ponavljanja: ono što staje, u granicama vežbe; bez većeg tega cilj je bar jedno više nego prošli put
   const r = tok(kg);
@@ -303,7 +299,7 @@ function razlogPredloga({ ime, kg, prosli, radni, sad, s, laka, stoji, vecDodato
   if (vecDodato) return 'Zastoj i pored više serija: lakši teg i više ponavljanja, pa se gradi ponovo.';
   if (stoji) return 'Tri nedelje bez rasta: dodajem jednu seriju da pokrene napredak.';
   const najvise = Math.max(...prosli.sets.map((x) => x[1]));
-  const kraj = san > 0 && san < 360 ? ' Spavao si kratko, pa krećeš oprezno.' : '';
+  const kraj = san > 0 && san < 300 ? ' Spavao si malo: krećeš lakše i sa serijom manje na sporednim vežbama.' : san > 0 && san < 390 ? ' Spavao si kratko, pa krećeš malo lakše.' : '';
   if (!bezTega && kg > radni) {
     const preko = najvise - (prosli.cilj.do ?? prosli.cilj.pon);
     return `${preko >= 2 ? `Prošli put ${preko} ponavljanja preko cilja` : 'Prošli put je prošlo'}: snaga ti je oko ${plusTeg(ime, Math.round(Math.exp(s.m) - osnovaTela(ime, telo)))}. Dižem za ${zarez(kg - radni)} kg.${kraj}`;
@@ -333,7 +329,7 @@ function ponZaTeg(v, kg) {
   return Math.max(1, Math.round(ponZa(ukupno(v.ime, kg, v.telo ?? 75), p.snaga * (1 - F)) - rez));
 }
 
-return { snagaOd, ponZa, umori, merenjeUpisa, licniUmor, snagaVezbe, rastNedeljno, pocetnaSnaga, korakTega, palo, lakaNedelja, predlogVezbe, ponZaTeg, osnovaTela, odmorZa };
+return { snagaOd, ponZa, kratakSan, umori, merenjeUpisa, licniUmor, snagaVezbe, rastNedeljno, pocetnaSnaga, palo, lakaNedelja, predlogVezbe, ponZaTeg, osnovaTela, odmorZa };
 })();
 
 if (typeof module !== 'undefined') module.exports = TRENER;

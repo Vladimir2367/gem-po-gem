@@ -29,15 +29,56 @@ const ISHRANA = (() => {
     Number.isFinite(p.aktivnost) && p.aktivnost >= 1.2 && p.aktivnost <= 1.9 && Object.keys(CILJEVI_ISHRANE).includes(p.cilj);
   // { kcal, proteini, ugljeni, masti } za ceo dan; null dok profil ili težina nisu potpuni.
   // shortcut: proteini i masti idu po ukupnoj težini; kod velike gojaznosti bolje po ciljanoj, inače ugljeni padnu na nulu.
-  const ciljevi = (profil, tezinaKg) => {
+  // potrosnja: izmereno iz vage i obroka (izVage); bez nje se računa po formuli.
+  const ciljevi = (profil, tezinaKg, potrosnja) => {
     if (!ispravanProfil(profil) || !(Number.isFinite(tezinaKg) && tezinaKg >= 30 && tezinaKg <= 300)) return null;
     const c = CILJEVI_ISHRANE[profil.cilj];
     const mirovanje = 10 * tezinaKg + 6.25 * profil.visina - 5 * profil.godine + (profil.pol === 'm' ? 5 : -161);
-    const kcal = Math.round((mirovanje * profil.aktivnost * c.puta) / 10) * 10;
+    const kcal = Math.round(((potrosnja || mirovanje * profil.aktivnost) * c.puta) / 10) * 10;
     const proteini = Math.round(c.proteini * tezinaKg);
     const masti = Math.round(c.masti * tezinaKg);
     return { kcal, proteini, ugljeni: Math.max(0, Math.round((kcal - 4 * proteini - 9 * masti) / 4)), masti };
   };
+
+  // Dnevna potrošnja po formuli, bez cilja.
+  const poFormuli = (profil, kg) => { const c = ciljevi({ ...profil, cilj: 'odrzavanje' }, kg); return c && c.kcal; };
+
+  // ---------- stvarna potrošnja, iz vage ----------
+  // Telo je najbolji merač: potrošeno = pojedeno − (promena težine × 7700 kcal/kg). Težina od dana do dana skače i po kilo zbog vode, pa se gleda
+  // prava kroz četiri nedelje, a rezultat se meša sa formulom: što je manje merenja, to se više veruje formuli.
+  const KG_KCAL = 7700;
+  const ZELJENO = { odrzavanje: 0, rekompozicija: 0, masa: 0.0025, definicija: -0.006 }; // promena težine nedeljno, kao deo telesne težine
+  // merenja: [[datum, kg], …] po redu; uneto: { datum: kcal }; formula: poFormuli(); danas: do kog dana se gleda.
+  // → { spremno: false, merenja } dok nema bar četiri merenja u deset dana, inače { spremno, nedeljno, sigurno, nacin, potrosnja?, razlika }:
+  //   'obroci' = potrošnja je izmerena; 'vaga' = obroka je premalo, pa se zna samo koliko kcal dnevno više (+) ili manje (−) nego do sada treba.
+  function izVage(merenja, uneto, formula, cilj, danas) {
+    const dan = (k) => Math.round(Date.parse(k) / 864e5);
+    const d0 = dan(danas);
+    const t = merenja.filter(([k]) => dan(k) <= d0 && d0 - dan(k) <= 28).map(([k, kg]) => [dan(k) - d0, kg]);
+    const raspon = t.length ? t.at(-1)[0] - t[0][0] : 0;
+    if (t.length < 4 || raspon < 10 || !(formula > 0)) return { spremno: false, merenja: t.length, raspon };
+    const n = t.length;
+    const sx = t.reduce((a, [x]) => a + x, 0) / n;
+    const sy = t.reduce((a, [, y]) => a + y, 0) / n;
+    const xx = t.reduce((a, [x]) => a + (x - sx) ** 2, 0);
+    const b = t.reduce((a, [x, y]) => a + (x - sx) * (y - sy), 0) / xx; // kg na dan
+    const rasip = Math.max(0.4, Math.sqrt(t.reduce((a, [x, y]) => a + (y - sy - b * (x - sx)) ** 2, 0) / Math.max(1, n - 2)));
+    const se = rasip / Math.sqrt(xx);
+    const zeljeno = ((ZELJENO[cilj] ?? 0) * sy) / 7;
+    const osnova = { spremno: true, merenja: n, nedeljno: b * 7, sigurno: Math.abs(b) > se };
+    const od = t[0][0];
+    const obroci = Object.entries(uneto || {}).filter(([k, v]) => dan(k) - d0 >= od && dan(k) < d0 && v >= 0.7 * formula).map(([, v]) => v); // polovično upisan dan nije merenje, i cilj ne sme da padne zbog njega
+    if (obroci.length >= 8 && obroci.length >= 0.4 * raspon) {
+      const s = obroci.reduce((a, v) => a + v, 0) / obroci.length;
+      const vs = obroci.reduce((a, v) => a + (v - s) ** 2, 0) / (obroci.length - 1) / obroci.length;
+      const v = (KG_KCAL * se) ** 2 + vs + (0.06 * s) ** 2;
+      const v0 = 280 ** 2;
+      const potrosnja = Math.min(1.25 * formula, Math.max(0.85 * formula, ((s - b * KG_KCAL) / v + formula / v0) / (1 / v + 1 / v0)));
+      return { ...osnova, nacin: 'obroci', dana: obroci.length, potrosnja: Math.round(potrosnja / 10) * 10 };
+    }
+    const verujem = 0.04 ** 2 / (0.04 ** 2 + se ** 2);
+    return { ...osnova, nacin: 'vaga', razlika: Math.round((Math.max(-600, Math.min(600, (zeljeno - b) * KG_KCAL * verujem)) / 50)) * 50 };
+  }
 
   // ---------- procena bez interneta ----------
   // Reči se porede bez kvačica (č ć š ž đ → c c s z dj). "*" prima padežne nastavke (jaje, jaja, jajeta, jajima),
@@ -493,7 +534,7 @@ kineska hrana; kinesk* hran*, nudl*, wok*; 150 6 20 5; 350`;
     });
   };
 
-  return { mere, naGrame, trazi, novaMojaNamirnica, ispravneMojeNamirnice, izOFF, ciljevi, CILJEVI_ISHRANE, ispravanProfil, proceniLokalno, NAMIRNICE, zbir, prstenovi, ocistiProcenu, noviObrok, ispravniObroci, NAJVISE_OBROK };
+  return { mere, naGrame, trazi, novaMojaNamirnica, ispravneMojeNamirnice, izOFF, ciljevi, poFormuli, izVage, CILJEVI_ISHRANE, ispravanProfil, proceniLokalno, NAMIRNICE, zbir, prstenovi, ocistiProcenu, noviObrok, ispravniObroci, NAJVISE_OBROK };
 })();
 
 if (typeof module !== 'undefined') module.exports = ISHRANA;

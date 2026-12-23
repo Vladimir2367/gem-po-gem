@@ -44,3 +44,19 @@ for (const los of [{ san: { cilj: 400, ustajanje: '07:00' } }, { san: { cilj: 45
   assert.deepStrictEqual(p.proveriDodatno({ krevet: '24:00' }), {}, 'neispravno vreme kreveta se ne čuva');
   console.log('Zamka i san: sve provere prolaze.');
 })().catch((e) => { console.error(e); process.exit(1); });
+// dremka: zbir noći i dremke važi svuda, a obična noć je sredina upisanih
+{
+  const s = L.novoStanje('2026-12-01');
+  s.time = { '2026-12-20': { san: 400 }, '2026-12-21': { san: 445 }, '2026-12-22': { san: 465 }, '2026-12-23': { san: 430 } };
+  s.dremka = { '2026-12-22': 45 };
+  assert.strictEqual(L.nocDana(s, '2026-12-22'), 420);
+  assert.strictEqual(L.obicnaNoc(s, '2026-12-23'), 420);
+  assert.strictEqual(L.obicnaNoc(s, '2026-12-21'), 0); // premalo upisa
+  assert.ok(L.ispravnoStanje({ ...s, drema: 1 }) && !L.ispravnoStanje({ ...s, dremka: { juče: 20 } }));
+  const umoran = { time: { '2026-12-23': { san: 330 } } };
+  assert.strictEqual(L.predlogDremke(umoran, '2026-12-23', 13), 90);
+  assert.strictEqual(L.predlogDremke({ time: { '2026-12-23': { san: 395 } } }, '2026-12-23', 13), 25); // malo fali
+  assert.strictEqual(L.predlogDremke(umoran, '2026-12-23', 16), 45);
+  assert.strictEqual(L.predlogDremke(umoran, '2026-12-23', 18), 0); // kasno, pokvarila bi noć
+  assert.strictEqual(L.predlogDremke({ time: { '2026-12-23': { san: 430 } } }, '2026-12-23', 13), 0);
+}

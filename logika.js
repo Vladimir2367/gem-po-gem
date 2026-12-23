@@ -1,7 +1,10 @@
 'use strict';
-// ishrana.js i ormar.js se u pregledaču učitavaju pre ovog fajla; u testovima ih učitava require.
+// ishrana.js, ormar.js, sala.js i obim.js se u pregledaču učitavaju pre ovog fajla; u testovima ih učitava require.
 const ISH = typeof module !== 'undefined' ? require('./ishrana.js') : ISHRANA;
 const ORM = typeof module !== 'undefined' ? require('./ormar.js') : ORMAR;
+const SAL = typeof module !== 'undefined' ? require('./sala.js') : SALA;
+const OBI = typeof module !== 'undefined' ? require('./obim.js') : OBIM;
+const SEZ = typeof module !== 'undefined' ? require('./sezona.js') : SEZONA;
 // Čista logika (datumi, XP, nivoi, vreme) – koristi je aplikacija i test.js.
 
 const XP_STAVKA = 10;
@@ -150,10 +153,25 @@ const nivoZa = (xp) => {
 };
 
 // Tvoj teniser posle loše noći (0 = 7 h i više, 1 = 5 h i manje), po poslednjem upisanom snu (danas ili juče).
-// shortcut: san se upisuje uveče u Kraju dana, pa se ujutru vidi noć od pre dva dana; pitati za san ujutru ako to zasmeta.
 const umorLika = (s, danas) => {
   const san = s.time[danas]?.san || s.time[pomeri(danas, -1)]?.san;
   return san > 0 ? Math.min(1, Math.max(0, (SAN_CILJ - san) / 120)) : 0;
+};
+// San jednog dana (s.time[k].san) je noć i popodnevna dremka zajedno, pa svuda važi zbir; koliko je od toga dremka, stoji u s.dremka[k].
+const dremkaDana = (s, k) => Math.min(s.dremka?.[k] || 0, s.time[k]?.san || 0);
+const nocDana = (s, k) => (s.time[k]?.san || 0) - dremkaDana(s, k);
+// Obična noć: sredina poslednjih sedam upisanih (bar tri u dve nedelje), na 15 min. Ujutru je to predlog za jedan dodir.
+const obicnaNoc = (s, danas) => {
+  const n = [];
+  for (let i = 1; i <= 14 && n.length < 7; i++) { const v = nocDana(s, pomeri(danas, -i)); if (v > 0) n.push(v); }
+  return n.length < 3 ? 0 : Math.round(n.sort((a, b) => a - b)[Math.floor(n.length / 2)] / 15) * 15;
+};
+// Dremka posle kratke noći: sat i po je pun ciklus i najviše vrati, a što je kasnije, to kraće; posle 17 h kvari noć. Kad malo fali, dosta je 25 min.
+// Izvori: Lastella 2021 (20–90 min, 13–16 h), Souabni 2021 (oko 90 min kad fali sna), Mesas 2023 (bar sat pauze pre napora).
+const predlogDremke = (s, danas, sat) => {
+  const san = s.time[danas]?.san || 0;
+  if (!(san > 0) || san >= SAN_CILJ || sat < 12 || sat >= 17) return 0;
+  return SAN_CILJ - san <= 35 || sat >= 16.5 ? 25 : sat < 15.5 ? 90 : 45;
 };
 // Ocena dana u Kraju dana (1–5) i šta ide uz bolje dane: trening, san od 7 h, skrol do 30 min (posle 14 ocenjenih dana).
 const OCENE = ['Loš', 'Slab', 'Okej', 'Dobar', 'Odličan'];
@@ -219,18 +237,6 @@ const fazaZa = (faze, planOd, k) => {
   let kraj = planOd;
   return faze.find((f) => !f.dana || k < (kraj = pomeri(kraj, f.dana)));
 };
-
-// Stari ja se javlja kad vodi: kratko i suvo, o navikama, nikad o tome koliko neko vredi.
-const STARI_JA = [
-  'Sutra ćeš. Kao i uvek.',
-  'Još samo jedan video.',
-  'Lepo je na kauču, priznaj.',
-  'Nema žurbe. Ja imam vremena.',
-  'Pet minuta, pa ćeš. Znam te.',
-  'Vodim, a ništa nisam radio.',
-  'Teretana čeka i sutra.',
-  'Telefon je tu. Ja takođe.',
-];
 
 const novoStanje = (danas) => ({
   v: 1,
@@ -320,8 +326,13 @@ const tajmautDo = (s, k) => {
   while (s.tajmaut?.includes(pomeri(d, 1))) d = pomeri(d, 1);
   return d;
 };
-// Merenje se traži za vikend (subota i nedelja), dok se ove nedelje ne upiše.
-const trebaMerenje = (tezina, danas) => danUNedelji(danas) >= 5 && !Object.keys(tezina || {}).some((k) => k >= pomeri(danas, -danUNedelji(danas)));
+// Merenje se traži za vikend, a ostalim danima ujutru kad je prošlo bar tri dana: par merenja nedeljno je dovoljno da se kroz skokove
+// vode vidi kuda težina stvarno ide (ishrana.js, izVage).
+const trebaMerenje = (tezina, danas, sat = 12) => {
+  const posl = Object.keys(tezina || {}).filter((k) => k <= danas).sort().at(-1);
+  const proslo = posl ? danaIzmedju(posl, danas) : 99;
+  return danUNedelji(danas) >= 5 ? proslo >= 2 : Boolean(posl) && sat < 11 && proslo >= 3;
+};
 
 // Završen dan: nedovršeno ide Starom ja (2 po stavci, 10 za preskočen trening, 4 za neupisan skrol),
 // dan bez ijedne kvačice ti oduzima 10. Na dan tajm-auta nema kazni.
@@ -420,6 +431,35 @@ const setNedelje = (s, danas) => {
     else if (k < danas && k >= (s.pocetak || '') && !s.tajmaut?.includes(k)) pro++;
   }
   return { ti, pro };
+};
+
+// ---------- stadion: sunce i publika ----------
+// Izlazak i zalazak sunca u Beogradu za dan `d`, u minutima po satu telefona (NOAA jednačine, tačno na par minuta).
+const BEOGRAD = [44.8, 20.47];
+const sunceDana = (d) => {
+  const rad = Math.PI / 180;
+  const g = ((2 * Math.PI) / 365) * Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 864e5);
+  const jed = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const nagib = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const [sir, duz] = BEOGRAD;
+  const ugao = Math.acos(Math.cos(90.833 * rad) / (Math.cos(sir * rad) * Math.cos(nagib)) - Math.tan(sir * rad) * Math.tan(nagib)) / rad;
+  const pomak = -d.getTimezoneOffset();
+  return { izlazak: 720 - 4 * (duz + ugao) - jed + pomak, zalazak: 720 - 4 * (duz - ugao) - jed + pomak };
+};
+// 'jutro' do oko dva sata posle izlaska, 'zalazak' od sat i četvrt pre zalaska, između 'dan', ostalo 'noc'.
+const dobaDana = (d) => {
+  const { izlazak, zalazak } = sunceDana(d);
+  const m = d.getHours() * 60 + d.getMinutes();
+  return m < izlazak - 25 || m >= zalazak + 30 ? 'noc' : m < izlazak + 130 ? 'jutro' : m < zalazak - 75 ? 'dan' : 'zalazak';
+};
+// Koliko je stadion pun (0–1): raste sa osvojenim gemovima zaredom i posle 30 dana je pun. Kad se niz prekine, ne odu svi:
+// broji se i koliko je gemova bilo u poslednjih 30 dana.
+const KAPACITET = { beton: 320, sljaka: 640, trava: 4800, dvorana: 6200, noc: 14800 };
+const publikaPuna = (s, danas) => {
+  let mesec = 0;
+  for (let i = 0; i < 30; i++) if (s.gemovi?.[pomeri(danas, -i)]) mesec++;
+  const n = Math.min(30, Math.max(nizGemova(s, danas), mesec * 0.6));
+  return Math.min(1, 0.04 + 0.96 * (1 - (1 - n / 30) ** 1.5));
 };
 
 // Skrol se traži tek od dana kad je pravilo stiglo (skrolOd), da stari dani ne budu kažnjeni unazad.
@@ -522,10 +562,15 @@ const ispravnoStanje = (s) => {
       (s.mec.baza === undefined || (obj(s.mec.baza) && brojevi({ a: s.mec.baza.ti, b: s.mec.baza.pro }))))) &&
     (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
-    [s.skrolOd, s.izvestaj, s.kopija, s.bodovanjeOd, s.sisanje].every((d) => d === undefined || datum(d)) &&
+    [s.skrolOd, s.izvestaj, s.kopija, s.bodovanjeOd, s.sisanje, s.sezonaOd].every((d) => d === undefined || datum(d)) &&
     (s.pomereno === undefined || (obj(s.pomereno) && Object.entries(s.pomereno).every((x) => x.every(datum)))) &&
     (s.gemovi === undefined || (obj(s.gemovi) && Object.entries(s.gemovi).every(([k, v]) => datum(k) && v === true))) &&
+    (s.sezone === undefined || SEZ.ispravne(s.sezone)) &&
+    (s.snimak === undefined || (obj(s.snimak) && typeof s.snimak.ime === 'string' && s.snimak.ime.length <= 24 && Array.isArray(s.snimak.bez) && s.snimak.bez.every((b) => typeof b === 'string'))) &&
     (s.ormar === undefined || ORM.ispravan(s.ormar)) &&
+    (s.sala === undefined || SAL.ispravna(s.sala)) &&
+    (s.volumen === undefined || OBI.ispravan(s.volumen)) &&
+    (s.trener === undefined || OBI.ispravanTrener(s.trener)) &&
     (s.dueli === undefined || (obj(s.dueli) && Object.entries(s.dueli).every(([k, d]) => datum(k) && obj(d) && brojevi({ a: d.ti, b: d.pro }) && typeof d.pobeda === 'boolean'))) &&
     (s.tez === undefined || (obj(s.tez) && Object.entries(s.tez).every(([k, d]) => datum(k) && obj(d) && Object.values(d).every((w) => [1, 2, 3].includes(w))))) &&
     (s.jutroV === undefined || Number.isInteger(s.jutroV)) &&
@@ -536,6 +581,8 @@ const ispravnoStanje = (s) => {
     (s.zamkaDo === undefined || Number.isFinite(s.zamkaDo)) &&
     (s.san === undefined || (obj(s.san) && SAN_CILJEVI.includes(s.san.cilj) && /^(0[4-9]|1[01]):(00|15|30|45)$/.test(s.san.ustajanje))) &&
     (s.spava === undefined || Number.isFinite(s.spava)) &&
+    (s.drema === undefined || Number.isFinite(s.drema)) &&
+    (s.dremka === undefined || (brojevi(s.dremka) && Object.keys(s.dremka).every(datum))) &&
     (s.obroci === undefined || ISH.ispravniObroci(s.obroci)) &&
     (s.profil === undefined || ISH.ispravanProfil(s.profil)) &&
     (s.mojeNamirnice === undefined || ISH.ispravneMojeNamirnice(s.mojeNamirnice)) &&
@@ -574,10 +621,10 @@ const otkljucaj = async (paket, kljuc) => {
 if (typeof module !== 'undefined') {
   module.exports = {
     u64, iz64, izvediKljuc, zakljucaj, otkljucaj,
-    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
+    KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, dremkaDana, nocDana, obicnaNoc, predlogDremke, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
-    STARI_JA, ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
-    treninziDana, pomeriTrening, POENI_GEMA, deloviDana, gemDana, nizGemova, setNedelje,
+    ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
+    treninziDana, pomeriTrening, POENI_GEMA, deloviDana, gemDana, nizGemova, setNedelje, sunceDana, dobaDana, KAPACITET, publikaPuna,
   };
 }

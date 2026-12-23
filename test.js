@@ -14,7 +14,7 @@ for (let n = 0; n < 6; n++) {
   assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
 }
 
-for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-gem.js', './test-duel.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-gem.js', './test-duel.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -276,8 +276,10 @@ assert.strictEqual(L.tajmautDo(bolest, '2027-01-05'), '2027-01-05');
 // merenje za vikend, samo ako ove nedelje još nije upisano
 assert.strictEqual(L.trebaMerenje({}, '2026-12-18'), false); // petak
 assert.strictEqual(L.trebaMerenje(undefined, '2026-12-19'), true); // subota
-assert.strictEqual(L.trebaMerenje({ '2026-12-13': 75 }, '2026-12-20'), true); // prošla nedelja se ne računa
-assert.strictEqual(L.trebaMerenje({ '2026-12-14': 75 }, '2026-12-20'), false);
+assert.strictEqual(L.trebaMerenje({ '2026-12-13': 75 }, '2026-12-20'), true);
+assert.strictEqual(L.trebaMerenje({ '2026-12-19': 75 }, '2026-12-20'), false); // juče izmeren
+assert.strictEqual(L.trebaMerenje({ '2026-12-19': 75 }, '2026-12-22', 8), true); // utorak ujutru, tri dana posle
+assert.strictEqual(L.trebaMerenje({ '2026-12-19': 75 }, '2026-12-22', 14), false); // popodne se ne traži
 
 // izveštaj nedelje: samo od početka i najdalje do danas, sa kaznama za završene dane
 const ned = {
@@ -301,7 +303,6 @@ assert.ok(L.ispravnoStanje({ ...st, skrolOd: undefined })); // podaci od pre nov
 for (const lose of [{ tajmaut: ['<b>'] }, { tajmaut: {} }, { tezina: { x: 75 } }, { tezina: { '2026-12-14': '<img>' } }, { skrolOd: 5 }, { izvestaj: 'x' }]) {
   assert.ok(!L.ispravnoStanje({ ...novo, ...lose }), JSON.stringify(lose));
 }
-assert.ok(L.STARI_JA.length > 4);
 
 // mini tenis: brojanje poena
 const T = require('./tenis.js');
@@ -410,7 +411,7 @@ assert.strictEqual(L.izborPredloga(L.PREDLOZI.slice(1), 5).length, 1); // ostao 
 
 // lik: osnovne slike i svaki stadion iz ormara postoje kao kartica i kao podloga za duel
 for (const f of ['lik', 'ti', 'bos', 'stari']) assert.ok(require('node:fs').existsSync(`lik3d/slike/${f}.webp`), f);
-for (const s of [...L.TERENI, 'noc']) for (const v of ['kartica', 'duel']) assert.ok(require('node:fs').existsSync(`lik3d/stadioni/${s}-${v}.webp`), `${s}-${v}`);
+for (const s of [...['beton', 'trava', 'sljaka'].flatMap((t) => ['jutro', 'dan', 'zalazak', 'noc', 'sneg', 'snegnoc', 'kisa', 'kisanoc'].map((d) => `${t}-${d}`)), 'dvorana-dan', 'noc-noc']) for (const v of ['kartica', 'duel']) assert.ok(require('node:fs').existsSync(`lik3d/stadioni/${s}-${v}.webp`), `${s}-${v}`);
 
 // mišići od pravog treninga: deo tela po najboljoj seriji, prema punoj snazi (rekord ili dvostruka početna procena)
 const sn = (log, rekordi, svoji) => N.snagaMisica(log, rekordi, 75, svoji);

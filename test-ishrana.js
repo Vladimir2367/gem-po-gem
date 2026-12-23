@@ -154,7 +154,7 @@ for (const [opis, losi] of [
 // ---------- u pregledaču je jedino globalno ime ISHRANA (napredak.js već ima `broj` i `mera` na vrhu) ----------
 const vrh = (f) => [...fs.readFileSync(f, 'utf8').matchAll(/^(?:const|let|var|function|class)\s+([\w$]+)/gm)].map((m) => m[1]);
 assert.deepStrictEqual(vrh('./ishrana.js'), ['ISHRANA']);
-for (const f of ['index.html', 'logika.js', 'ormar.js', 'pocetna.js', 'duel.js', 'napredak.js', 'trener.js', 'plan.js', 'vezbe.js', 'lik.js', 'tenis.js', 'izvestaj.js', 'zzfx.js']) {
+for (const f of ['index.html', 'logika.js', 'ormar.js', 'sala.js', 'obim.js', 'stadion.js', 'pocetna.js', 'san.js', 'duel.js', 'napredak.js', 'trener.js', 'plan.js', 'vezbe.js', 'lik.js', 'tenis.js', 'izvestaj.js', 'zzfx.js']) {
   assert.ok(!vrh(f).includes('ISHRANA'), f);
 }
 
@@ -253,7 +253,31 @@ import('./api/obrok.mjs').then(async ({ POST }) => {
   assert.strictEqual(logovi.length, 9);
   assert.ok(logovi.every((l) => !/jaja|hleb|grblje|kcal/.test(l)), logovi.join('\n'));
   console.error = pravaGreska;
-  console.log('Sve provere ishrane prolaze.');
+  // stvarna potrošnja iz vage: formula greši za 300 kcal, a posle četiri nedelje merenja i polovičnih obroka greška je mnogo manja
+{
+  let seme = 9; const sl = () => { seme = (seme * 1664525 + 1013904223) >>> 0; return seme / 2 ** 32; };
+  const gr = () => Math.sqrt(-2 * Math.log(sl() + 1e-12)) * Math.cos(6.2831853 * sl());
+  const dan = (i) => new Date(Date.parse('2026-11-23') + i * 864e5).toISOString().slice(0, 10);
+  let greska = 0;
+  let savet = 0;
+  for (let q = 0; q < 60; q++) {
+    const prava = 3130; const formula = 2830; let kg = 80; const mer = []; const uneto = {};
+    for (let i = 0; i <= 28; i++) { if (i % 3 === 0) mer.push([dan(i), Math.round((kg + 0.5 * gr()) * 10) / 10]); const jeo = 2850 + 260 * gr(); if (sl() < 0.75) uneto[dan(i)] = Math.round(jeo); kg += (jeo - prava) / 7700; }
+    const r = I.izVage(mer, uneto, formula, 'rekompozicija', dan(28));
+    assert.strictEqual(r.nacin, 'obroci');
+    greska += Math.abs(r.potrosnja - prava) / 60;
+    const v = I.izVage(mer, {}, formula, 'rekompozicija', dan(28)); // bez obroka: težina pada, pa savet kaže „jedi više“
+    assert.strictEqual(v.nacin, 'vaga');
+    savet += v.razlika / 60;
+  }
+  assert.ok(greska < 170, `greška ${greska}`);
+  assert.ok(savet > 120 && savet < 320, `savet ${savet}`);
+  assert.strictEqual(I.izVage([['2026-12-20', 80]], {}, 2800, 'masa', '2026-12-21').spremno, false);
+  const p = { pol: 'm', godine: 21, visina: 185, aktivnost: 1.55, cilj: 'rekompozicija' };
+  assert.strictEqual(I.ciljevi(p, 80, 3000).kcal, 3000);
+  assert.strictEqual(I.ciljevi(p, 80).kcal, I.poFormuli(p, 80));
+}
+console.log('Sve provere ishrane prolaze.');
 }).catch((e) => {
   pravaGreska(e);
   process.exit(1);

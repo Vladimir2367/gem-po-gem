@@ -2,21 +2,23 @@
 // Pravila su u duel.js; ovde se samo pokazuje ko gde stoji, ko udara i kuda lopta leti.
 import * as THREE from './three/three.module.js';
 import { izmedju, napravi, poza, studio, ucitajUdarce } from './lik3d.js';
+import { napraviPadavine, napraviPubliku, svetloZa } from './tribina.js';
 
 const A = 0.6, FOV = 44, KOL = 3, KOL_TI = 1.42, TI_Z = 0.55, ON_Z = -24.2; // odnos strana slike, ugao kamere, razmak kolona u metrima
 const SIVI = { majica: { kroj: 'rukav', tip: 0, boja: '#7d838d', okov: '#6b717b' }, sorc: { boja: '#2b3142', pruga: '#2b3142' }, patike: { osn: '#c9c6bd', boja: '#8f8d86' }, carape: { boja: '#b9b7b0' }, reket: { ram: '#9aa1ad' }, sat: null };
 const lagano = (u) => u * u * (3 - 2 * u), pre = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a' }) {
-  const d = await ucitajUdarce(), { r, s, pod, kadar } = studio(platno, { senke: 1024 }), k = new THREE.PerspectiveCamera(FOV, A, .1, 90);
+export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a', stadion = null, protiv = null }) { // protiv: boje majice Starog ja, ili 'isto' kad nosi tvoju odeću
+  const d = await ucitajUdarce(), st = studio(platno, { senke: 1024, svetlo: stadion && svetloZa(stadion.koji, stadion.doba) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(FOV, A, .1, 90);
   pod.scale.setScalar(4); kadar(.95, 3.4);
-  const ti = napravi(d, { odelo: { ...odelo, torba: null }, misici, kosa }), on = napravi(d, { odelo: SIVI, misici: { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 }, kosa: .85, nered: 1 }); s.add(ti.grupa, on.grupa);
+  const ti = napravi(d, { odelo: { ...odelo, torba: null }, misici, kosa }), on = napravi(d, { odelo: protiv === 'isto' ? { ...odelo, torba: null } : { ...SIVI, majica: { ...SIVI.majica, ...protiv } }, misici: { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 }, kosa: .85, nered: 1 }); s.add(ti.grupa, on.grupa);
   // oba gledaju jedan u drugog; na daljini je Stari ja malo veći nego u stvarnosti, da se vidi šta radi
   ti.grupa.rotation.y = Math.PI; on.grupa.scale.setScalar(1.35); ti.grupa.position.set(0, 0, TI_Z); on.grupa.position.set(0, 0, ON_Z);
   const lopta = new THREE.Mesh(new THREE.SphereGeometry(.085, 20, 14), new THREE.MeshBasicMaterial({ color: '#e4fb55', toneMapped: false })), senka = new THREE.Mesh(new THREE.CircleGeometry(.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); senka.rotation.x = -Math.PI / 2; s.add(lopta, senka); lopta.visible = senka.visible = false;
   const N = 26, tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); tg.setAttribute('a', new THREE.BufferAttribute(Float32Array.from({ length: N * 2 }, (_, i) => 1 - (i >> 1) / (N - 1)), 1)); tg.setIndex(Array.from({ length: N - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
   const trag = new THREE.Mesh(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { b: { value: new THREE.Color(aura) } }, vertexShader: 'attribute float a; varying float v; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 b; varying float v; void main(){ gl_FragColor = vec4(b, v * v * .75); }' })); trag.frustumCulled = false; s.add(trag); const istorija = [];
   const meta = new THREE.Mesh(new THREE.RingGeometry(.5, .62, 40), new THREE.MeshBasicMaterial({ color: '#f4f6f2', transparent: true, opacity: 0, depthWrite: false })); meta.rotation.x = -Math.PI / 2; meta.position.y = .01; s.add(meta);
+  let publika = null, padavine = null; if (stadion) { napraviPubliku({ ...stadion, mutno: -.3, sirina: 12.5 }).then((p) => { if (!ziv) return p.otpusti(); publika = p; p.odmah(); s.add(p.o); p.reaguj('aplauz', 2.4, .7); }, () => {}); if (stadion.pada) { padavine = napraviPadavine(stadion.pada, { dubina: 22, mrak: /noc$/.test(stadion.doba) }); s.add(padavine.o); } }
   const stanje = { ti: { l: ti, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' }, on: { l: on, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' } }; let let_ = null, trese = 0, radi = 0, ziv = true, w = 0, h = 0, spor = 1, sat = 0, pret = 0;
 
   function mera() { const b = platno.parentElement.clientWidth, c = platno.parentElement.clientHeight; if (b === w && c === h) return; w = b; h = c; r.setSize(w, h, false); const a = w / h, puno = a > A ? w / A : h; k.aspect = w / puno; if (puno > h) k.setViewOffset(w, puno, 0, (puno - h) / 2, w, h); else k.clearViewOffset(); k.position.set(0, 6.4, 12.5); k.lookAt(0, .25, -7); k.updateProjectionMatrix(); k.updateMatrixWorld(); }
@@ -29,7 +31,7 @@ export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a' }) 
     o.l.postavi(p); o.l.grupa.position.x = o.x;
   }
   function petlja(ms) {
-    radi = 0; if (!ziv) return; const dt = Math.min(.05, (ms - (pret || ms)) / 1000) * spor; pret = ms; sat += dt; mera(); igrac(stanje.ti, dt); igrac(stanje.on, dt);
+    radi = 0; if (!ziv) return; const dt = Math.min(.05, (ms - (pret || ms)) / 1000) * spor; pret = ms; sat += dt; publika?.korak(dt); padavine?.korak(dt); mera(); igrac(stanje.ti, dt); igrac(stanje.on, dt);
     if (let_) {
       const u = Math.min(1, (sat - let_.od) / let_.traje); let_.put(u, lopta.position); senka.position.set(lopta.position.x, .006, lopta.position.z); senka.material.opacity = .38 * Math.max(.15, 1 - lopta.position.y / 4); istorija.unshift(lopta.position.clone()); if (istorija.length > N) istorija.pop();
       if (u >= 1) { const g = let_.gotovo; let_ = null; g(); }
@@ -72,9 +74,11 @@ export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a' }) 
       const b = ishod === 'vratio' ? new THREE.Vector3(x3(kol) - .5, 1.05, ON_Z + 1) : new THREE.Vector3(x3(kol) * (kratko ? 1 : 1.12), kratko ? .1 : .8, kratko ? -16 : -30);
       await leti(a, b, brz, { odskok: kratko ? .82 : ishod === 'vratio' ? .84 : .7, vrh: kratko ? 1.9 : jako ? .45 : karta === 'spin' ? 2 : 1.2, kraj: b.y }); if (ishod !== 'vratio') { lopta.visible = senka.visible = false; istorija.length = 0; }
     },
-    kraj(ko, poslednji) { const o = ko === 'ti' ? stanje.ti : stanje.on; o.osnova = 'spreman'; o.traka = ko === 'ti' ? [[0, 'spreman'], [.24, 'stisni'], [.5, 'slavi'], [.75, 'stisni'], [1, 'slavi'], [poslednji ? 3 : 1.3, 'slavi'], [poslednji ? 3.4 : 1.7, 'spreman']] : [[0, 'spreman'], [.3, 'stisni'], [1.1, 'stisni'], [1.5, 'spreman']]; o.od = sat; },
+    kraj(ko, poslednji) { publika?.reaguj(ko === 'ti' ? (poslednji ? 'talas' : 'slavlje') : 'aplauz', ko === 'ti' ? (poslednji ? 9 : 2.6) : 1.6, ko === 'ti' ? .92 : .35); const o = ko === 'ti' ? stanje.ti : stanje.on; o.osnova = 'spreman'; o.traka = ko === 'ti' ? [[0, 'spreman'], [.24, 'stisni'], [.5, 'slavi'], [.75, 'stisni'], [1, 'slavi'], [poslednji ? 3 : 1.3, 'slavi'], [poslednji ? 3.4 : 1.7, 'spreman']] : [[0, 'spreman'], [.3, 'stisni'], [1.1, 'stisni'], [1.5, 'spreman']]; o.od = sat; },
+    /** Izvlači svoju kartu: raširi ruke ka tribinama, a publika negoduje talasom. */
+    njegovaKarta() { const o = stanje.on; o.traka = [[0, 'spreman'], [.45, 'sirom'], [2.2, 'sirom'], [2.8, 'spreman']]; o.od = sat; trese = .10; publika?.reaguj('aplauz', 2.2, .5); },
     vrati() { stanje.ti.cx = stanje.on.cx = 0; lopta.visible = senka.visible = false; istorija.length = 0; },
     slikaLika() { return [stanje.ti.x, stanje.on.x]; },
-    ugasi() { ziv = false; cancelAnimationFrame(radi); ti.otpusti(); on.otpusti(); r.dispose(); r.forceContextLoss(); },
+    ugasi() { ziv = false; cancelAnimationFrame(radi); ti.otpusti(); on.otpusti(); publika?.otpusti(); r.dispose(); r.forceContextLoss(); },
   };
 }

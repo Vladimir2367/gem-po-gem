@@ -32,6 +32,9 @@ const presudaNedelje = (st, traje) => {
   return st.ti === st.pro ? 'Nerešena nedelja.' : st.ti > st.pro ? 'Nedelja je tvoja.' : 'Ovu nedelju uzima Stari ja.';
 };
 
+// Snimak je o celoj nedelji: do petka se nudi prošla, posle toga tekuća; ako prošle nema, tekuća.
+const nedeljaZaSnimak = () => { const danas = danasKljuc(); const pon = ponedeljakZa(danas); const pre = pomeri(pon, -7); return danUNedelji(danas) < 4 && pomeri(pre, 6) >= S.pocetak ? pre : pon; };
+
 let slikaZaDeljenje = null;
 let trazenaNedelja = '';
 
@@ -58,8 +61,9 @@ function prikaziIzvestaj(pon) {
     <div class="red">
       ${pon === tekuca && pre ? `<button data-akcija="izvestaj" data-v="${pomeri(pon, -7)}">Prošla nedelja</button>` : ''}
       ${pon < tekuca ? `<button data-akcija="izvestaj" data-v="${tekuca}">Ova nedelja</button>` : ''}
-      <button class="glavno" id="podeli" data-akcija="podeliSliku" disabled>Podeli sliku</button>
+      <button id="podeli" data-akcija="podeliSliku" disabled>Podeli sliku</button>
     </div>
+    <button class="glavno siroko" data-akcija="snimak" data-v="${pon}">${ik('video')}Napravi snimak nedelje</button>
     <div class="red"><button class="akcija slaba" data-akcija="zatvori">Zatvori</button></div>`);
   $('prozor').querySelector('h1').focus();
   $('prozor').scrollTop = 0;
