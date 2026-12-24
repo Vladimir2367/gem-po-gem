@@ -25,14 +25,28 @@ const p = N.podaci(s, '2026-12-14', st, { rival });
 assert.strictEqual(p.skrol, 50); // dnevno
 assert.strictEqual(p.razlika, 0.3);
 assert.strictEqual(p.tona, 3788); // svi treninzi te nedelje, i lake vežbe
+const red = (x) => x.map((k) => k.id).filter((id) => id !== 'dan');
 const r = N.raspored(p);
-assert.deepStrictEqual(r.map((k) => k.id), ['uvod', 'servis', 'forhend', 'rival', 'lice', 'saka', 'okret', 'kraj']);
+assert.deepStrictEqual(red(r), ['zora', 'naslov', 'kilaze', 'forhend', 'navike', 'lice', 'saka', 'okret', 'rival', 'servis', 'spisak', 'kraj']);
+assert.strictEqual(r.filter((k) => k.id === 'dan').length, 7); // svaki dan je svoj kadar
 for (const k of r) assert.ok(k.od * 2 === Math.round(k.od * 2) && k.traje > 0); // rez je uvek na otkucaju
-r.reduce((od, k) => { assert.strictEqual(k.od, od); return od + k.traje; }, 0);
-assert.deepStrictEqual(N.raspored(p, ['kilaze', 'tezina', 'san']).map((k) => k.id), ['uvod', 'servis', 'rival', 'saka', 'kraj']);
-// prazna nedelja: snimak i dalje ima početak, servis i kraj
-const pr = N.podaci({ log: {}, tezina: {} }, '2026-12-14', { ...st, san: null, skrol: null, skrolDana: 0, tezina: null }, { rival });
-assert.deepStrictEqual(N.raspored(pr).map((k) => k.id), ['uvod', 'servis', 'rival', 'kraj']);
+const kraj = r.reduce((od, k) => { assert.strictEqual(k.od, od); return od + k.traje; }, 0);
+assert.ok(kraj >= 50 && kraj <= 70, `film je oko minut, a ne ${kraj} s`);
+assert.deepStrictEqual(red(N.raspored(p, ['kilaze', 'tezina', 'san'])), ['zora', 'naslov', 'navike', 'saka', 'rival', 'servis', 'kraj']);
+// dan sa treningom udara lopticu, dan bez njega je miran; dani posle današnjeg se ne izmišljaju
+assert.ok(['forhend', 'servis', 'bekhend', 'sirom'].includes(r.find((k) => k.id === 'dan' && p.dani[k.i].trening).pokret));
+assert.strictEqual(N.podaci(s, '2026-12-14', st, { rival, danas: '2026-12-16' }).dani.length, 3);
+// uspesi: samo ono čega je stvarno bilo, i ništa što je korisnik isključio
+{
+  const sa = { ...s, log: { '2026-12-16': { t: upis([[72.5, 8]], { rekord: true }) } }, gemovi: { '2026-12-14': true, '2026-12-15': true, '2026-12-22': true }, dueli: { '2026-12-15': { pobeda: true }, '2026-12-16': { pobeda: false } }, time: { '2026-12-14': { san: 450 }, '2026-12-15': { san: 300 } }, ormar: { ima: { a: '2026-12-15', b: '2026-11-02' } }, rekordi: [{ ime: 'Bench', trofeji: [{ datum: '2026-12-16', kg: 70, pon: 5 }] }] };
+  const q = N.podaci(sa, '2026-12-14', st, { rival, skrolPre: 80 });
+  assert.deepStrictEqual(q.uspesi([]).map(([broj, sta]) => `${broj} ${sta}`), ['2 gema dana', '3 od 4 treninga', '580 kg podignuto', '1 novi rekord', '1 pobeđen najjači stari ja', '40 urađenih stvari', '1 noć od 7 sati i više', '−30 min skrola dnevno', '1 dobijen duel']);
+  assert.ok(!q.uspesi(['kilaze', 'san', 'skrol']).some(([, sta]) => /kg|rekord|noć|skrol/.test(sta)));
+  assert.strictEqual(q.gemova, 2);
+}
+// prazna nedelja: film i dalje ima početak, dane, servis i kraj
+const pr = N.podaci({ log: {}, tezina: {} }, '2026-12-14', { ...st, kvacice: 0, trening: 0, san: null, skrol: null, skrolDana: 0, tezina: null }, { rival });
+assert.deepStrictEqual(red(N.raspored(pr)), ['zora', 'naslov', 'rival', 'servis', 'kraj']);
 const sa = (snimak) => L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), snimak });
 assert.ok(sa({ ime: 'x', bez: ['san'] }) && !sa({ ime: 5, bez: [] }) && !sa({ ime: 'x'.repeat(30), bez: [] }) && !sa([]));
 console.log('Snimak nedelje: sve provere prolaze.');

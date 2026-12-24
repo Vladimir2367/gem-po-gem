@@ -6,14 +6,16 @@ const SALA = (() => {
   const NAP = typeof module !== 'undefined' ? require('./napredak.js') : null; // u pregledaču je SIPKA iz napredak.js, koji se učitava kasnije
   const naSipci = (ime) => (NAP ? NAP.SIPKA : SIPKA).has(ime);
   // Bučice: upisuje se jedna.
-  const BUCICE = /bučic|^(Lateralno podizanje( sedeći)?|Razvlačenje u pretklonu|Arnold potisak|Čekić pregib|Goblet čučanj|Hodajući iskorak|Iskorak unazad|Penjanje na klupu|Bugarski čučanj)$/i;
+  const BUCICE = /bučic|^(Lateralno podizanje( sedeći)?|Razvlačenje u pretklonu|Arnold potisak|Čekić pregib|Goblet čučanj|Hodajući iskorak|Biceps pregib na kosoj klupi|Iskorak unazad|Penjanje na klupu|Bugarski čučanj)$/i;
   // Gde se teg stvarno kači o pojas; ostale vežbe sa telom napreduju samo ponavljanjima.
   const POJAS = new Set(['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Propadanja', 'Propadanja sa tegom']);
   const MALA_SIPKA = new Set(['Biceps pregib', 'Skull crusher', 'Skotova klupa']); // kriva ili kratka šipka: upisuje se ukupna kilaža
+  // Sprave na koje se kače ploče; ostale imaju stubić sa klinom. U „Moja teretana“ svaka može da se promeni.
+  const NA_PLOCE = new Set(['T-veslanje', 'Visoko veslanje na mašini', 'Potisak na spravi sa pločama', 'Potisak za ramena na spravi sa pločama', 'Guranje saonica', 'Hack čučanj', 'Potisak nogama']);
   const PLOCE = [1.25, 2.5, 5, 10, 15, 20, 25];
   const BUCICE_DO = 50;
   const KORACI = [1, 2, 2.5, 4, 5, 7, 10];
-  const vrsta = (ime, sala) => (BUCICE.test(ime) ? 'bucica' : naSipci(ime) ? 'sipka' : /Smit/.test(ime) ? 'smit' : POJAS.has(ime) ? 'pojas' : MALA_SIPKA.has(ime) ? 'mala' : sala?.sprave?.[ime]?.vrsta || 'klin');
+  const vrsta = (ime, sala) => (BUCICE.test(ime) ? 'bucica' : naSipci(ime) ? 'sipka' : /Smit/.test(ime) ? 'smit' : POJAS.has(ime) ? 'pojas' : MALA_SIPKA.has(ime) ? 'mala' : sala?.sprave?.[ime]?.vrsta || (NA_PLOCE.has(ime) ? 'ploce' : 'klin'));
   const isto = (a, b) => Math.abs(a - b) < 0.01;
   const niz = (od, do_, korak) => Array.from({ length: Math.floor((do_ - od) / korak + 1e-6) + 1 }, (_, i) => Math.round((od + i * korak) * 100) / 100);
   // Sve što se od datih ploča može složiti (svake ima dovoljno), do `do_` kg.
@@ -193,9 +195,40 @@ function zapamtiDaNema() {
 const GRUPE_KATALOGA = ['Grudi', 'Leđa', 'Ramena', 'Ruke', 'Noge', 'Stomak'];
 const grupaVezbe = (ime) => GRUPE_TRENINGA[misiciVezbe(ime, S.misici)?.[0]];
 let grupaKataloga = 'Grudi';
-const kartaSprave = (ime) => `<button class="sprava-karta" data-akcija="onaSprava" data-ime="${esc(ime)}"><img src="${SLIKE}${VEZBE[ime][0]}/0.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${esc(ime)}</b><small>${VEZBE[ime][1]}</small></button>`;
+// Sprave prepoznate na slikama koje je teretana objavila (24. 12. 2026). Ostale su u katalogu, samo bez oznake.
+const VIDJENE = new Set(['Lat mašina', 'Povlačenje V ručkom', 'Veslanje na sajli', 'Pulover na sajli', 'T-veslanje', 'Visoko veslanje na mašini', 'Ukrštanje sajli', 'Potisak na spravi sa pločama', 'Kosi benč na Smit mašini', 'Potisak za ramena na Smit mašini', 'Lateralno na sajli', 'Zadnje rame na sajli', 'Face pull', 'Biceps na sajli', 'Čekić na sajli', 'Skotova klupa', 'Triceps na sajli', 'Triceps iznad glave', 'Čučanj na Smit mašini', 'Guranje saonica', 'Mrtvo dizanje trap šipkom', 'GHD pregib', 'Hiperekstenzije', 'Trbušnjaci na sajli', 'Trbušnjaci na kosoj klupi']);
+const BEZ_STUBICA = ['Skotova klupa', 'Hiperekstenzije', 'GHD pregib', 'Mrtvo dizanje trap šipkom', 'Trbušnjaci na kosoj klupi']; // sprave bez svog tega, a ipak u katalogu
+
+// Zamene u planu za sprave koje teretana stvarno ima. Trener ih samo predloži; u plan ulaze tek kad ih prihvatiš.
+const ZA_TERETANU = [
+  ['Lateralno podizanje', 'Lateralno na sajli', 'Ramena su ti na prvom mestu. Sajla vuče od samog početka pokreta, gde bučica još ne radi ništa.'],
+  ['Biceps pregib bučicama', 'Skotova klupa', 'Biceps takođe. Nadlaktice leže na jastuku, pa nema zamaha i radi samo on.'],
+  ['Veslanje na mašini', 'T-veslanje', 'Grudi su na naslonu: vuku leđa, a krsta se odmaraju. Ploče dižu teg po 2,5 kg.'],
+  ['Potisak na mašini za grudi', 'Potisak na spravi sa pločama', 'Svaka ruka gura svoju stranu, i nema skoka od 5 kg.'],
+];
+const VEZBE_KLJUC = 'gem-vezbe-teretana'; // van S: na predlog je odgovoreno
+const zameneZaTeretanu = () => { const danas = danasKljuc(); const uPlanu = new Set(S.training.filter((t) => t.day !== undefined && (!t.to || t.to > danas)).map((t) => nadjiVezbu(t.text))); return ZA_TERETANU.filter(([staro, novo]) => uPlanu.has(staro) && !S.stalne?.[staro] && !uPlanu.has(novo)); };
+const redTeretane = () => { const n = localStorage.getItem(VEZBE_KLJUC) ? 0 : zameneZaTeretanu().length; return n ? poziv('vezbeTeretane', 'trening', 'Vežbe za tvoju teretanu', `${n} ${mnozina(n, 'zamena', 'zamene', 'zamena')}`, 'na-redu') : ''; };
+function prozorTeretane() {
+  prozor(`<h1 tabindex="-1" autofocus>Vežbe za tvoju teretanu</h1><p class="sivo">Pogledao sam sprave koje imaš. Ovo bih zamenio; broj serija ostaje isti. Isključi ono što nećeš.</p>
+    <ul class="plan-izmene">${zameneZaTeretanu().map(([staro, novo, zasto]) => `<li><label><img class="vezba-slicica" src="${SLIKE}${VEZBE[novo][0]}/1.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="raste"><b>${novo}</b><span class="sivo">umesto: ${staro.toLowerCase()}</span><span class="sivo">${zasto}</span></span><input type="checkbox" switch data-zamena="${staro}" checked aria-label="Prihvati: ${novo}"></label></li>`).join('')}</ul>
+    <button class="glavno siroko" data-akcija="primiTeretanu">Stavi u plan</button><button class="akcija slaba san-kraj" data-akcija="odbijTeretanu">Ostavi kako jeste</button>`);
+  $('prozor').classList.add('list');
+}
+function primiTeretanu() {
+  const izabrane = [...$('prozor').querySelectorAll('[data-zamena]:checked')].map((x) => x.dataset.zamena);
+  const pre = { ...S.stalne };
+  for (const [staro, novo] of ZA_TERETANU) if (izabrane.includes(staro)) (S.stalne ??= {})[staro] = novo;
+  localStorage.setItem(VEZBE_KLJUC, 'da');
+  $('prozor').close();
+  osvezi();
+  if (!izabrane.length) return poruka('Plan ostaje isti.');
+  vratiPotez = () => { S.stalne = pre; localStorage.removeItem(VEZBE_KLJUC); osvezi(); poruka('Vraćeno.'); };
+  poruka(`U planu: ${izabrane.length} ${mnozina(izabrane.length, 'nova vežba', 'nove vežbe', 'novih vežbi')}. <button class="akcija jaka" data-akcija="vratiPotez">Vrati</button>`, true);
+}
+const kartaSprave = (ime) => `<button class="sprava-karta" data-akcija="onaSprava" data-ime="${esc(ime)}"><img src="${SLIKE}${VEZBE[ime][0]}/0.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${esc(ime)}</b>${VIDJENE.has(ime) ? `<em>${ik('kvacica', 'mala')}ima u tvojoj teretani</em>` : ''}<small>${VEZBE[ime][1]}</small></button>`;
 function prozorKataloga() {
-  const imena = Object.keys(VEZBE).filter((ime) => (['klin', 'ploce', 'smit'].includes(SALA.vrsta(ime)) && POCETNE[ime] > 0 || ['Skotova klupa', 'Hiperekstenzije'].includes(ime)) && grupaVezbe(ime) === grupaKataloga);
+  const imena = Object.keys(VEZBE).filter((ime) => (['klin', 'ploce', 'smit'].includes(SALA.vrsta(ime)) && POCETNE[ime] > 0 || BEZ_STUBICA.includes(ime)) && grupaVezbe(ime) === grupaKataloga).sort((a, b) => VIDJENE.has(b) - VIDJENE.has(a));
   prozor(`<h1 tabindex="-1" autofocus>Koja je ovo sprava?</h1><p class="sivo">Nađi sliku koja liči na spravu ispred tebe. Ispod piše kako se radi, a dodir otvara pokret i mišiće.</p>
     <div class="vrste" role="tablist">${GRUPE_KATALOGA.map((g) => `<button role="tab" data-akcija="katalog" data-v="${g}" aria-selected="${g === grupaKataloga}">${g}</button>`).join('')}</div>
     <div class="sprave-mreza">${imena.map(kartaSprave).join('')}</div>

@@ -1,18 +1,18 @@
 // Živ 3D teniser: na početnoj strani, u ormaru i u prozoru novog nivoa. Okreće se prstom, na dodir servira, udari forhend ili slavi.
 // Jedno platno i jedan lik za celu aplikaciju; platno se seli tamo gde ga kartica traži. Dok se model ne učita (ili ako ne može), vidi se mirna slika.
 import * as THREE from './three/three.module.js';
-import { POKRETI, UGAO, kamera as postaviKameru, izmedju, napravi, osvetli, poza, studio, traka, ucitaj, ucitajPehar, ucitajUdarce } from './lik3d.js';
-import { napraviPadavine, napraviPubliku, svetloZa } from './tribina.js';
+import { ODBIJANJE, POKRETI, UGAO, odbijena, kamera as postaviKameru, izmedju, napravi, osvetli, poza, studio, traka, ucitaj, ucitajPehar, ucitajUdarce } from './lik3d.js';
+import { napraviPadavine, napraviPubliku, slikaPublike, svetloZa } from './tribina.js';
 
 const mirno = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DELOVI = { majica: ['majica', 'rukavi', 'kragna', 'paspul'], sorc: ['sorc'], patike: ['patike', 'pertle'], carape: ['carape'], reket: ['reket_ram'], torba: ['torba', 'torba_traka'] }; // šta zasija kad je komad nov
-let S = null, radi = null, skrol = 0;
+let S = null, radi = null, skrol = 0, ostrina = Math.min(2, globalThis.devicePixelRatio || 1), sporo = false;
 addEventListener('scroll', () => { skrol = performance.now(); }, { passive: true, capture: true });
 const prekriven = () => { const p = document.querySelector('dialog[open]'); return p && !p.contains(S.platno); };
 
 function scena(svetlo) {
   const platno = document.createElement('canvas'); platno.className = 'lik3d';
-  const st = studio(platno, { senke: 1024, svetlo }), { r, s, kadar } = st; kadar(.95, 1.35);
+  const st = studio(platno, { dpr: ostrina, senke: 1024, svetlo, nebo: false }), { r, s, kadar } = st; kadar(.95, 1.35); r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
   const kamera = new THREE.PerspectiveCamera(), sto = new THREE.Group(); s.add(sto);
   // svetlo pod nogama u boji aure
   const krug = new THREE.Mesh(new THREE.RingGeometry(.36, .62, 72, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uB: { value: new THREE.Color('#d9f04a') }, uJ: { value: 0 } }, vertexShader: 'varying float vR; void main(){ vR = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 uB; uniform float uJ; varying float vR; void main(){ float d = abs(vR - .49) / .13; gl_FragColor = vec4(uB, uJ * pow(max(0., 1. - d), 1.8)); }' }));
@@ -25,30 +25,54 @@ function mera() {
   const w = S.domacin.clientWidth, h = S.domacin.clientHeight; if (!w || !h) return false; if (S.w === w && S.h === h) return true;
   S.w = w; S.h = h; S.r.setSize(w, h, false); postaviKameru(S.kamera, w, h); return true;
 }
+const talas = (t, f, z) => Math.sin(t * f + z) * .62 + Math.sin(t * f * 1.73 + z * 2.1) * .38, meko = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (6 * u - 15) + 10); }; // dva talasa čiji se odnos ne ponavlja, da ljuljanje ne liči na klatno
+// Živost dok stoji: diše, prebacuje težinu, ruke kasne za telom, a pogled povremeno ode u stranu (prvo oči, pa glava).
+function zivi(p, t) {
+  const d = Math.sin(t * 1.5), w = talas(t, .31, .4), k = talas(t - .35, .31, .4), o = talas(t, .19, 2.2);
+  p.k[0] += .011 * w; p.k[1] -= .003 * Math.abs(w); p.kR[2] -= 1.1 * w; p.kR[1] += 1.4 * o; p.l1[2] += .7 * w; p.gr[2] += .5 * w; p.l2[0] += .3 * d; p.gr[0] -= .8 * d; p.rR[2] += .7 * d; p.rL[2] -= .7 * d;
+  for (const [r, s] of [[p.dR, 1], [p.dL, -1]]) { r[0] += .012 * k; r[1] += .004 * d; r[2] += .007 * talas(t - .5, .37, s); }
+  const g = S.pogled ??= { iz: 0, u: 0, od: t, sl: t + 5 }; if (t > g.sl) { g.iz = g.u; g.u = g.u ? 0 : (Math.random() < .5 ? -1 : 1) * (9 + Math.random() * 11); g.od = t; g.sl = t + (g.u ? 1.5 + Math.random() * 1.6 : 5 + Math.random() * 7); }
+  const gl = g.iz + (g.u - g.iz) * meko((t - g.od - .09) / .75), oc = g.iz + (g.u - g.iz) * meko((t - g.od) / .22); p.vr[1] += gl * .38 + 1.2 * o; p.gl[1] += gl * .62 + 1.6 * talas(t, .27, 4); p.gl[0] += .8 * talas(t, .23, 1) - .4 * d; p.oc[0] += Math.max(-9, Math.min(9, oc - gl)) - .5 * o; return p;
+}
+const pretopi = (t, traje = .32) => { if (S.zadnja) S.preliv = { iz: S.zadnja, od: t, traje }; }; // svaka promena držanja kreće iz poze u kojoj se telo stvarno zateklo
 function kadarLika(t, dah = 0) {
   const { lik } = S; let p;
-  if (S.pokret) { const u = t - S.od, kraj = S.pokret.at(-1)[0]; p = traka(S.pokret, u); if (S.lopta) letLopte(u); if (u >= kraj) { S.pokret = null; S.krug.material.uniforms.uJ.value = S.sija ? .5 : 0; if (S.lopta) { lik.lopta.visible = false; lik.lopta.userData.slobodna = false; S.lopta = false; } } }
-  else { p = poza(S.stav); const d = Math.sin(dah * 1.75), n = Math.sin(dah * .42); p.gr[0] += d * .7; p.l2[0] += d * .35; p.rR[2] += d * .5; p.rL[2] -= d * .5; p.k[0] += n * .006; p.gl[1] += n * 4; p.vr[1] += n * 2; p.dL[1] += d * .003; p.dR[1] += d * .003; }
-  if (t > S.trep) { const u = (t - S.trep) / .17; if (u >= 1) S.trep = t + 2.2 + Math.random() * 3; else p.iz[0] = Math.max(p.iz[0], Math.sin(u * Math.PI)); }
-  lik.postavi(p);
+  if (S.pokret) { const u = t - S.od, kraj = S.pokret.at(-1)[0]; p = traka(S.pokret, u); if (u >= kraj) { S.pokret = null; pretopi(t, .5); S.krug.material.uniforms.uJ.value = S.sija ? .5 : 0; if (S.lopta) { lik.lopta.visible = false; lik.lopta.userData.slobodna = false; S.lopta = false; } } }
+  if (!S.pokret) p = zivi(poza(S.stav), dah);
+  if (S.preliv) { const u = (t - S.preliv.od) / S.preliv.traje; if (u >= 1) S.preliv = null; else p = izmedju(S.preliv.iz, p, meko(u)); }
+  S.zadnja = p; if (t > S.trep) { const u = (t - S.trep) / .21; if (u >= 1) S.trep = t + (Math.random() < .14 ? .12 : 2 + Math.random() * 3.4); else { p = izmedju(p, p, 0); p.iz[0] = Math.max(p.iz[0], u < .36 ? meko(u / .36) : 1 - meko((u - .36) / .64)); } }
+  lik.postavi(p); if (S.pokret && S.lopta) letLopte(t - S.od);
 }
 // loptica pri servisu: iz ruke uvis, pa pravo u reket
+function odbijLoptu(u) {
+  const { lik } = S, l = lik.lopta, r = ODBIJANJE.find(([a, b]) => u >= a && u < b); l.visible = u > .42 && u < 3.3; l.userData.slobodna = Boolean(r); if (!r) { S.iz = null; return; }
+  S.iz ??= l.position.clone(); odbijena(l, (u - r[0]) / (r[1] - r[0]), S.iz, lik.uSaci('l', .0551, .0550, .0140)); l.rotation.x = u * 9;
+}
 function letLopte(u) {
+  if (S.lopta === 'odbija') return odbijLoptu(u);
   const { lik } = S, l = lik.lopta; l.visible = true; l.userData.slobodna = u > .36;
   if (u <= .36) { S.iz = null; return; }
   if (!S.iz) { S.iz = l.position.clone(); const q = poza('udar'); lik.postavi(q); S.cilj = lik.vrhReketa(); lik.postavi(traka(S.pokret, u)); }
   const T = .36, k = Math.min(1, (u - .36) / T), g = 9.81; l.position.lerpVectors(S.iz, S.cilj, k); l.position.y = S.iz.y + ((S.cilj.y - S.iz.y) / T + g * T / 2) * k * T - g / 2 * (k * T) ** 2;
   if (u > .72) { const v = u - .72; l.position.set(S.cilj.x, S.cilj.y - v * 3.5, S.cilj.z + v * 26); l.visible = v < .5; }
 }
+// Telefon sam bira oštrinu: ako slike kasne, platno se malo smanji, a ako ni to ne pomogne, u miru se crta svaka druga slika.
+// Tačno 30 slika bez kolebanja je štednja baterije, a ne spor telefon, pa se tada ne dira ništa.
+function meri(ms) {
+  const d = ms - (S.pr || 0); S.pr = ms; if (d > 120 || performance.now() - skrol < 400) { S.uz = []; return; } (S.uz ??= []).push(d); if (S.uz.length < 48) return;
+  const a = S.uz.sort((x, y) => x - y), sr = a[24], sir = a[40] - a[8]; S.uz = []; if (sr < 19.5 || (sr > 30 && sir < 4)) return; if (ostrina > 1.3) S.r.setPixelRatio(ostrina = Math.max(1.3, ostrina * .84)); else sporo = true;
+}
 function petlja(ms) {
-  radi = null; if (!S || !S.vidi || document.hidden || !S.platno.isConnected) return;
-  const t = ms / 1000, dt = Math.min(.05, t - (S.kad || t)); if (!S.pokret && !S.vuce && !S.sjaj && Math.abs(S.brzina) < .02 && (ms - (S.ms || 0) < 30 || (S.crtan && (performance.now() - skrol < 160 || prekriven())))) return pokreni(); // u miru 30 slika u sekundi, a dok se skroluje ili ga prozor pokriva nijedna
+  radi = null; if (!S || !S.vidi || document.hidden || !S.platno.isConnected) return; meri(ms);
+  const t = ms / 1000, dt = Math.min(.05, t - (S.kad || t)), zivo = S.pokret || S.vuce || S.sjaj || S.preliv || Math.abs(S.brzina) >= .02, skroluje = performance.now() - skrol < 160;
+  if (!zivo && S.crtan && (prekriven() || (skroluje && sporo) || ((skroluje || sporo) && ms - S.ms < 30))) return pokreni(); // ispod prozora se ne crta ništa, a dok se skroluje svaka druga slika
   S.kad = t; S.ms = ms; S.dah = (S.dah || 0) + dt; if (!mera()) return pokreni();
   if (!S.vuce) { S.ugao += S.brzina * dt; S.brzina *= Math.exp(-dt * 3.2); if (!S.slobodno && !S.sjaj && Math.abs(S.brzina) < .3) S.ugao += (S.polazni + 2 * Math.PI * Math.round((S.ugao - S.polazni) / (2 * Math.PI)) - S.ugao) * Math.min(1, dt * 1.6); } // sam se vrati licem ka tebi
   if (S.lik.pehar && !S.pokret && !mirno && t - S.od > 7.5) dodir(); // na dodeli ga podiže iznova
+  if (!S.lik.pehar && !zivo && !mirno && (S.dosada = (S.dosada || 0) + dt) > (S.ceka ??= 13 + Math.random() * 9)) { S.dosada = 0; S.ceka = null; dodir('odbija'); } // dugo stoji: odbije lopticu dvaput
   if (S.sjaj) { const u = (t - S.sjaj) / 2.2; if (u >= 1) S.sjaj = 0; for (const m of S.novo) { m.emissive.set(S.boja); m.emissiveIntensity = u >= 1 ? 0 : .55 * Math.sin(Math.min(1, u * 1.02) * Math.PI) ** 2; } if (S.ulaz !== null) S.ugao = S.ulaz + (1 - (1 - Math.min(1, u * 1.5)) ** 3) * Math.PI * 2; }
   if (S.krug.material.uniforms.uJ.value > 0) S.krug.material.uniforms.uJ.value = .42 + .10 * Math.sin(t * 2.1);
-  if (!mirno) { S.publika?.korak(dt); S.padavine?.korak(dt); } S.sto.rotation.y = S.ugao; if (!mirno || !S.crtan) kadarLika(t, S.dah); S.r.render(S.s, S.kamera); S.domacin.classList.add('zivo');
+  if (!mirno) { S.publika?.korak(dt); S.padavine?.korak(dt); } S.sto.rotation.y = S.ugao; if (!mirno || !S.crtan) kadarLika(t, S.dah); S.publika?.osvezi(S.r, S.kamera, t); S.br = (S.br || 0) + 1; S.r.shadowMap.needsUpdate = Boolean(zivo) || !S.crtan || S.br % 3 === 0; S.r.render(S.s, S.kamera); /* senka u miru jedva mrda: svaka treća slika */ S.domacin.classList.add('zivo');
   if (!S.crtan) { S.crtan = true; S.naPrvi?.(); }
   if (!mirno || S.vuce || Math.abs(S.brzina) > .02) pokreni();
 }
@@ -69,7 +93,7 @@ export async function dodir(sta) {
   if (!S?.lik || mirno || S.pokret) return;
   if (S.lik.pehar) sta = 'pehar'; sta ??= ['servis', S.potez, 'forhend'][red++ % 3];
   if (sta === 'forhend') { try { await ucitajUdarce(); } catch { sta = 'servis'; } if (!S?.lik || S.pokret) return; }
-  const s = sta === 'servis'; S.pokret = s ? POKRETI.servis.concat([[1.95, S.stav]]) : (POKRETI[sta] || POKRETI.slavlje).map((k) => (k[1] === 'stoji' ? [k[0], S.stav, ...k.slice(2)] : k)); S.od = performance.now() / 1000; S.lopta = s; if (s) { S.od += .35; S.pokret = [[-.35, S.stav], ...S.pokret]; } else if (sta !== 'forhend') S.krug.material.uniforms.uJ.value = .5; pokreni();
+  const s = sta === 'servis'; if (sta !== 'odbija') S.dosada = 0; S.pokret = s ? POKRETI.servis.concat([[1.95, S.stav]]) : (POKRETI[sta] || POKRETI.slavlje).map((k) => (k[1] === 'stoji' ? [k[0], S.stav, ...k.slice(2)] : k)); S.od = performance.now() / 1000; pretopi(S.od); S.lopta = sta === 'odbija' ? sta : s; if (s) { S.od += .35; S.pokret = [[-.35, S.stav], ...S.pokret]; } else if (sta !== 'forhend' && sta !== 'odbija') S.krug.material.uniforms.uJ.value = .5; pokreni();
 }
 
 /** Mirne slike za sledeće otvaranje (providna pozadina): posebno lik, posebno publika, jer se menjaju u različito vreme. */
@@ -83,7 +107,7 @@ export const publikaRadi = (sta, sek, jako) => { S?.publika?.reaguj(sta, sek, ja
 
 // Publika i padavine stižu posle lika, da prvi prikaz ne čeka; ista tribina samo menja koliko je puna.
 async function ozivljenStadion(st) {
-  const k = `${st.koji}-${st.doba}-${st.zima}`; if (S.pubKljuc === k) S.publika?.postavi(st.puno); else { S.pubKljuc = k; const p = await napraviPubliku(st); if (!S || S.pubKljuc !== k) return p.otpusti(); S.publika?.o.removeFromParent(); S.publika?.otpusti(); S.publika = p; S.s.add(p.o); if (mirno || st.odmah) p.odmah(); }
+  const k = `${st.koji}-${st.doba}-${st.zima}`; if (S.pubKljuc === k) S.publika?.postavi(st.puno); else { S.pubKljuc = k; const p = slikaPublike(await napraviPubliku(st)); if (!S || S.pubKljuc !== k) return p.otpusti(); S.publika?.o.removeFromParent(); S.publika?.otpusti(); S.publika = p; S.s.add(p.o); if (mirno || st.odmah) p.odmah(); }
   if (S.pada !== st.pada) { S.pada = st.pada; S.padavine?.o.removeFromParent(); S.padavine?.otpusti(); S.padavine = null; if (st.pada) { S.padavine = napraviPadavine(st.pada, { mrak: /noc$/.test(st.doba) }); S.s.add(S.padavine.o); } }
   pokreni();
 }
@@ -96,10 +120,11 @@ export async function ozivi(el, st, novo = null, naPrvi = null) {
   const svetlo = st.stadion && svetloZa(st.stadion.koji, st.stadion.doba), kSvetla = st.stadion && `${st.stadion.koji}-${st.stadion.doba}`;
   if (!S) { S = scena(svetlo); S.kSvetla = kSvetla; S.platno.addEventListener('webglcontextlost', (e) => { e.preventDefault(); zatvori(); }); }
   if (!await jos()) return;
+  if (!S.s.environment) { S.st.dodajNebo(); if (!await jos()) return; }
   const { stav = 'stoji', potez = 'slavlje', aura = '#d9f04a', sija = false, x = 0, ugao = UGAO, slobodno = false, stadion = null, ...izgled } = st, kljuc = JSON.stringify(izgled), presvucen = S.kljuc !== kljuc, prvi = !S.lik;
   Object.assign(S, { stav, potez, boja: aura, sija, polazni: ugao, slobodno, naPrvi }); S.krug.material.uniforms.uB.value.set(aura); S.krug.material.uniforms.uJ.value = sija ? .5 : 0; S.sto.position.x = S.krug.position.x = x;
   if (presvucen && S.prevod) { await S.prevod; if (!await jos()) return; } // dok se šejderi prevode, stari lik mora da ostane: čekanje bi inače visilo zauvek
-  if (presvucen) { const l = napravi(d, izgled); if (S.lik) { S.sto.remove(S.lik.grupa); S.lik.otpusti(); } S.lik = l; S.sto.add(l.grupa); S.kljuc = kljuc; S.pokret = null; S.lopta = false; } // isti materijali imaju isti program, pa presvlačenje ne prevodi šejdere
+  if (presvucen) { const l = napravi(d, izgled); if (S.lik) { S.sto.remove(S.lik.grupa); S.lik.otpusti(); } S.lik = l; S.sto.add(l.grupa); S.kljuc = kljuc; S.pokret = null; S.lopta = false; S.r.shadowMap.needsUpdate = true; } // isti materijali imaju isti program, pa presvlačenje ne prevodi šejdere
   if (svetlo && S.kSvetla !== kSvetla) { S.kSvetla = kSvetla; osvetli(S.st, svetlo, [S.lik]); }
   if (prvi || S.domacin !== el) S.crtan = false;
   if (!await jos()) return;

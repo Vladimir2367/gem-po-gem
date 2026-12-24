@@ -1,8 +1,8 @@
 // Duel dana u 3D-u: ti sa leđa, Stari ja preko mreže, teren je slika iz iste kamere (alati/stadioni, kamera „duel“).
 // Pravila su u duel.js; ovde se samo pokazuje ko gde stoji, ko udara i kuda lopta leti.
 import * as THREE from './three/three.module.js';
-import { izmedju, napravi, poza, studio, ucitajUdarce } from './lik3d.js';
-import { napraviPadavine, napraviPubliku, svetloZa } from './tribina.js';
+import { napravi, poza, studio, traka, ucitajUdarce } from './lik3d.js';
+import { napraviPadavine, napraviPubliku, slikaPublike, svetloZa } from './tribina.js';
 
 const A = 0.6, FOV = 44, KOL = 3, KOL_TI = 1.42, TI_Z = 0.55, ON_Z = -24.2; // odnos strana slike, ugao kamere, razmak kolona u metrima
 const SIVI = { majica: { kroj: 'rukav', tip: 0, boja: '#7d838d', okov: '#6b717b' }, sorc: { boja: '#2b3142', pruga: '#2b3142' }, patike: { osn: '#c9c6bd', boja: '#8f8d86' }, carape: { boja: '#b9b7b0' }, reket: { ram: '#9aa1ad' }, sat: null };
@@ -18,14 +18,14 @@ export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a', st
   const N = 26, tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); tg.setAttribute('a', new THREE.BufferAttribute(Float32Array.from({ length: N * 2 }, (_, i) => 1 - (i >> 1) / (N - 1)), 1)); tg.setIndex(Array.from({ length: N - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
   const trag = new THREE.Mesh(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { b: { value: new THREE.Color(aura) } }, vertexShader: 'attribute float a; varying float v; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 b; varying float v; void main(){ gl_FragColor = vec4(b, v * v * .75); }' })); trag.frustumCulled = false; s.add(trag); const istorija = [];
   const meta = new THREE.Mesh(new THREE.RingGeometry(.5, .62, 40), new THREE.MeshBasicMaterial({ color: '#f4f6f2', transparent: true, opacity: 0, depthWrite: false })); meta.rotation.x = -Math.PI / 2; meta.position.y = .01; s.add(meta);
-  let publika = null, padavine = null; if (stadion) { napraviPubliku({ ...stadion, mutno: -.3, sirina: 12.5 }).then((p) => { if (!ziv) return p.otpusti(); publika = p; p.odmah(); s.add(p.o); p.reaguj('aplauz', 2.4, .7); }, () => {}); if (stadion.pada) { padavine = napraviPadavine(stadion.pada, { dubina: 22, mrak: /noc$/.test(stadion.doba) }); s.add(padavine.o); } }
+  let publika = null, padavine = null; if (stadion) { napraviPubliku({ ...stadion, mutno: -.3, sirina: 12.5 }).then((q) => { const p = slikaPublike(q, .85); if (!ziv) return p.otpusti(); publika = p; p.odmah(); s.add(p.o); p.reaguj('aplauz', 2.4, .7); }, () => {}); if (stadion.pada) { padavine = napraviPadavine(stadion.pada, { dubina: 22, mrak: /noc$/.test(stadion.doba) }); s.add(padavine.o); } }
   const stanje = { ti: { l: ti, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' }, on: { l: on, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' } }; let let_ = null, trese = 0, radi = 0, ziv = true, w = 0, h = 0, spor = 1, sat = 0, pret = 0;
 
   function mera() { const b = platno.parentElement.clientWidth, c = platno.parentElement.clientHeight; if (b === w && c === h) return; w = b; h = c; r.setSize(w, h, false); const a = w / h, puno = a > A ? w / A : h; k.aspect = w / puno; if (puno > h) k.setViewOffset(w, puno, 0, (puno - h) / 2, w, h); else k.clearViewOffset(); k.position.set(0, 6.4, 12.5); k.lookAt(0, .25, -7); k.updateProjectionMatrix(); k.updateMatrixWorld(); }
   function igrac(o, dt) {
     const dx = o.cx - o.x, brz = 5.4 * dt; let p;
     if (Math.abs(dx) > .02) o.x += Math.sign(dx) * Math.min(Math.abs(dx), brz * (.45 + Math.min(1, Math.abs(dx)))); else o.x = o.cx;
-    if (o.traka) { const u = sat - o.od, z = o.traka; let i = 1; while (i < z.length && u >= z[i][0]) i++; if (i >= z.length) { o.traka = null; p = poza(o.osnova); } else { const [a, q] = z[i - 1], [b, m] = z[i], e = lagano((u - a) / (b - a)); p = izmedju(poza(q), poza(m), e); } } else p = poza(o.osnova);
+    if (o.traka) { const u = sat - o.od; if (u >= o.traka.at(-1)[0]) { o.traka = null; p = poza(o.osnova); } else p = traka(o.traka, u); } else p = poza(o.osnova);
     // sitan korak u stranu dok se pomera, i živost dok stoji
     const kor = Math.abs(dx) > .06 && !o.traka ? 1 : 0, f = sat * 15; p.k[1] += kor * .045 * Math.abs(Math.sin(f)) - (kor ? .02 : 0) + (kor ? 0 : .012 * Math.sin(sat * 5.2 + (o === stanje.on ? 1 : 0))); p.nR[0] += kor * .10 * Math.sin(f); p.nL[0] += kor * .10 * Math.sin(f); p.nR[1] += kor * .07 * Math.max(0, Math.sin(f)); p.nL[1] += kor * .07 * Math.max(0, -Math.sin(f)); p.kR[2] += (o === stanje.ti ? 1 : -1) * Math.max(-9, Math.min(9, dx * 7)) * kor;
     o.l.postavi(p); o.l.grupa.position.x = o.x;
@@ -38,7 +38,7 @@ export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a', st
     } else if (istorija.length) istorija.pop();
     { const P = tg.attributes.position.array, v = new THREE.Vector3(), c = k.position; for (let i = 0; i < N; i++) { const q = istorija[Math.min(i, istorija.length - 1)] || lopta.position, n = istorija[Math.min(i + 1, istorija.length - 1)] || q; v.subVectors(q, n).cross(new THREE.Vector3().subVectors(c, q)).normalize().multiplyScalar(.075 * (1 - i / N)); P.set([q.x + v.x, q.y + v.y, q.z + v.z, q.x - v.x, q.y - v.y, q.z - v.z], i * 6); } tg.attributes.position.needsUpdate = true; trag.visible = istorija.length > 1; }
     if (trese > .001) { k.position.x = Math.sin(sat * 90) * trese; trese *= Math.exp(-dt * 9); } else k.position.x = 0;
-    meta.material.opacity *= Math.exp(-dt * 1.6); r.render(s, k); radi = requestAnimationFrame(petlja);
+    meta.material.opacity *= Math.exp(-dt * 1.6); publika?.osvezi(r, k, sat); r.render(s, k); radi = requestAnimationFrame(petlja);
   }
   /** Lopta od a do b za `traje` sekundi, sa odskokom na delu `odskok` puta (0–1) ili bez njega. */
   function leti(a, b, traje, { odskok = 0, vrh = 1.2, kraj = b.y } = {}) {

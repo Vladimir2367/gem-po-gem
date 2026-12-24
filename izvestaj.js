@@ -63,7 +63,7 @@ function prikaziIzvestaj(pon) {
       ${pon < tekuca ? `<button data-akcija="izvestaj" data-v="${tekuca}">Ova nedelja</button>` : ''}
       <button id="podeli" data-akcija="podeliSliku" disabled>Podeli sliku</button>
     </div>
-    <button class="glavno siroko" data-akcija="snimak" data-v="${pon}">${ik('video')}Napravi snimak nedelje</button>
+    <button class="glavno siroko" data-akcija="snimak" data-v="${pon}">${ik('video')}Napravi film nedelje</button>
     <div class="red"><button class="akcija slaba" data-akcija="zatvori">Zatvori</button></div>`);
   $('prozor').querySelector('h1').focus();
   $('prozor').scrollTop = 0;

@@ -39,14 +39,16 @@ function raspakuj(buf, uz = null) { // uz = već učitan model: fajl nosi samo d
   }
   return { ...z, geo };
 }
-const PUT = new URL('.', import.meta.url).href; let _pod;
+const PUT = new URL('.', import.meta.url).href;
 const uzmi = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).then((b) => { const [x, y] = new Uint8Array(b, 0, 2); return x === 31 && y === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }); // neki serveri .gz sami otpakuju
+// Dva modela istog lika: laki (mali/, pravi ga alati/lik-3d/mali.mjs) je za sve što se kreće na ekranu, a pun samo za snimak nedelje.
+const _pod = {}, _dop = {}, mapa = (f, boja) => new THREE.TextureLoader().loadAsync(f).then(async (t) => { await t.image.decode?.().catch(() => {}); /* raspakovana slika ne zadržava prvo crtanje */ t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 /** Tkanina za dodatne poze: poseban fajl, učita se tek kad zatreba. Udarci su za duel (forhend, bekhend, stav pred lopticu), pehar za dodelu kupa. */
-const _dop = {}, dopuna = (f) => _dop[f] ||= Promise.all([ucitaj(), uzmi(PUT + f)]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _dop[f] = null; throw e; });
-export const ucitajUdarce = () => dopuna('udarci.gz'), ucitajPehar = () => dopuna('pehar.gz');
-export function ucitaj(stari) { // jednom po stranici; `stari` je adresa modela „starog ja“ (samo za pravljenje sličica)
-  const sl = (f, boja) => new THREE.TextureLoader().loadAsync(PUT + f).then((t) => { t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
-  return _pod ||= Promise.all([uzmi(PUT + 'lik.gz'), uzmi(PUT + 'dlake.gz'), sl('koza.webp', 1), sl('oko.webp', 1), sl('patika.webp'), sl('patika_n.webp'), stari ? uzmi(stari) : null]).then(([a, b, koza, oko, patika, patikaN, c]) => { const d = raspakuj(a); if (c) Object.assign(d.geo, raspakuj(c).geo); return { ...d, dlake: b, koza, oko, patika, patikaN }; }).catch((e) => { _pod = null; throw e; });
+const dopuna = (f, pun) => _dop[f + pun] ||= Promise.all([ucitaj(null, pun), uzmi(PUT + (pun ? '' : 'mali/') + f)]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _dop[f + pun] = null; throw e; });
+export const ucitajUdarce = (pun = false) => dopuna('udarci.gz', pun), ucitajPehar = (pun = false) => dopuna('pehar.gz', pun);
+export function ucitaj(stari = null, pun = Boolean(stari)) { // jednom po stranici; `stari` je adresa modela „starog ja“ (samo za pravljenje sličica)
+  const o = PUT + (pun ? '' : 'mali/');
+  return _pod[pun] ||= Promise.all([uzmi(o + 'lik.gz'), uzmi(o + 'dlake.gz'), mapa(o + 'koza.webp', 1), mapa(o + 'oko.webp', 1), mapa(o + 'patika.webp'), mapa(o + 'patika_n.webp'), stari ? uzmi(stari) : null]).then(([a, b, koza, oko, patika, patikaN, c]) => { const d = raspakuj(a); if (c) Object.assign(d.geo, raspakuj(c).geo); return { ...d, dlake: b, koza, oko, patika, patikaN, mali: !pun }; }).catch((e) => { _pod[pun] = null; throw e; });
 }
 
 /* ---------- oblik: mišići i nabori tkanine po pozi; računa se samo kad se promene ---------- */
@@ -77,8 +79,11 @@ function kroj(g0, M) { // svaki lik ima svoj oblik; osnovni model ostaje netaknu
 }
 
 /* ---------- materijali ---------- */
-function kozaSjaj(m) { // svetlo zalazi iza ivice senke, crveno najdalje: koža a ne plastika
-  m.onBeforeCompile = (s) => {
+function kozaSjaj(m, rukav = 0) { // svetlo zalazi iza ivice senke, crveno najdalje: koža a ne plastika
+  const U = { uRukav_: { value: rukav } };
+  m.onBeforeCompile = (s) => { s.uniforms.uRukav_ = U.uRukav_;
+    // nadlaktica pod rukavom uvek ide iza tkanine, pa koža ne viri kroz porub ni kad je ruka podignuta (mera je duž nadlaktice od ramena; porub je na 15–19 cm)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uRukav_;').replace('#include <begin_vertex>', '#include <begin_vertex>\n float duz_ = dot(vec3(abs(position.x), position.yz) - vec3(.19, 1.455, -.015), vec3(.451, -.892, .037)); if (uRukav_ > .5) { transformed -= objectNormal * .009 * (1. - smoothstep(.06, .20, duz_)); vZat *= smoothstep(.16, .24, duz_); }').replace('#include <project_vertex>', '#include <project_vertex>\n if (uRukav_ > .5) { vec4 iza = projectionMatrix * (mvPosition - vec4(0., 0., .034 * (1. - smoothstep(.135, .200, duz_)), 0.)); gl_Position.z = iza.z / iza.w * gl_Position.w; }');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment
       .replace('vec3 irradiance = dotNL * directLight.color;', `float nl = dot( geometryNormal, directLight.direction );
         vec3 irradiance = dotNL * directLight.color; vec3 meko = saturate( ( vec3( nl ) + vec3( .20, .11, .08 ) ) / vec3( 1.20, 1.11, 1.08 ) ) * directLight.color;`)
@@ -95,6 +100,7 @@ function tkanina(boja, { tip = 0, pruga = null, rap = .92, sjaj = .35, rebra = 0
   m.customProgramCacheKey = () => 'tk' + tip + (rebra ? 'r' : '') ; const U = { uPruga: { value: new THREE.Color(pruga || '#000') }, uIma: { value: pruga ? 1 : 0 }, uRebra: { value: rebra } }; m.userData.u = U;
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 mera; varying vec2 vMera, vTk; varying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vMera = mera; vTk = uv; vP = position;');
+    if (tip === 2) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 iza = projectionMatrix * (mvPosition - vec4(0., 0., .11 * smoothstep(.72, .82, position.y), 0.)); gl_Position.z = iza.z / iza.w * gl_Position.w; }'); // šorts je pri struku uvek iza majice, pa ne viri kroz porub ni kad se telo savije
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vMera, vTk; varying vec3 vP; uniform vec3 uPruga; uniform float uIma, uRebra;
       float tr(float d, float w) { float a = fwidth(d) + 1e-6; return smoothstep(w + a, w - a, abs(d)); }`)
@@ -208,12 +214,12 @@ function loptaMat() { const m = gladak('#d3ea2e', .95, { sheen: 1, sheenRoughnes
 /* ---------- dlake: prave trake okrenute ka kameri ---------- */
 const VERT = `
 attribute vec3 koren, pravac, nor; attribute vec4 ton; attribute float grupa;
-uniform float uKosa, uTreptaj, uSirina, uKapa, uNered; uniform vec3 uOko;
+uniform float uKosa, uTreptaj, uSirina, uKapa, uNered, uGust; uniform vec3 uOko;
 varying vec3 vBoja, vN, vT, vP; varying float vt;
 #include <common>
 void main() {
   float t = position.y, L = 1., sir = .00042, du = length(pravac); vec3 p = koren, d = pravac, n = nor;
-  if (grupa < .5) { L = 1. + uKosa * (1.4 + .5 * ton.a) * smoothstep(.0015, .009, length(pravac)); sir = mix(.00026, .00066, smoothstep(.001, .006, du));
+  if (grupa < .5) { L = 1. + uKosa * (1.4 + .5 * ton.a) * smoothstep(.0015, .009, length(pravac)); sir = mix(.00026, .00066, smoothstep(.001, .006, du)) * uGust;
     d += uNered * length(pravac) * .55 * vec3(sin(koren.x * 90. + koren.z * 60.), .25 * sin(koren.z * 140.), cos(koren.x * 70. - koren.z * 80.));
     float u = clamp((.09 - koren.z) / .18, 0., 1.);
     if (uKapa > 1.5 && koren.y > mix(.330, .286, u)) L = 0.;
@@ -238,20 +244,20 @@ void main() {
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-let dlakeGeo;
-function dlake(buf, oko) {
-  if (!dlakeGeo) {
+const dlakeGeo_ = new Map();
+function dlake(buf, oko, gust = 1) {
+  let dlakeGeo = dlakeGeo_.get(buf); if (!dlakeGeo) {
     const n = buf.byteLength / 20, pl = new Uint8Array(buf), red = new Uint8Array(n * 20), dv = new DataView(red.buffer), f = (k) => new Float32Array(n * k), koren = f(3), pravac = f(3), nor = f(3), ton = f(4), grupa = f(1);
     for (let k = 0; k < 20; k++) for (let i = 0; i < n; i++) red[i * 20 + k] = pl[k * n + i]; // u fajlu je bajt po bajt svih dlaka, da se bolje sabije
     for (let i = 0; i < n; i++) { // Blender (z gore) -> three (y gore)
       const o = i * 20, v = (a) => dv.getInt16(o + a, true), b = (a) => dv.getInt8(o + a), x = v(0) / 100, y = v(2) / 100 - 20, z = v(4) / 100 + 250;
       koren.set([x / 1e3, z / 1e3, -y / 1e3], i * 3); pravac.set([v(6) / 1e5, v(10) / 1e5, -v(8) / 1e5], i * 3); nor.set([b(12) / 42, b(14) / 42, -b(13) / 42], i * 3); grupa[i] = dv.getUint8(o + 15); for (let j = 0; j < 3; j++) ton[i * 4 + j] = dv.getUint8(o + 16 + j) / 255; ton[i * 4 + 3] = i * .618034 % 1; // četvrto je slučajan broj po dlaci
     }
-    const g = dlakeGeo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, -.5, .55, 0, .5, .55, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); g.instanceCount = n;
+    const g = dlakeGeo = new THREE.InstancedBufferGeometry(); dlakeGeo_.set(buf, g); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, -.5, .55, 0, .5, .55, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); g.instanceCount = n;
     for (const [k, a, s] of [['koren', koren, 3], ['pravac', pravac, 3], ['nor', nor, 3], ['ton', ton, 4], ['grupa', grupa, 1]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a, s));
   }
   const u = (value) => ({ value }), sv = SVETLA.map((s) => new V3(...s.p).normalize()), sb = SVETLA.map((s) => new THREE.Color(s.c).multiplyScalar(s.i));
-  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uKosa: u(0), uTreptaj: u(0), uSirina: u(1), uKapa: u(0), uNered: u(0), uOko: u(oko), uSv: u(sv), uSb: u(sb), uNebo: u(new THREE.Color(.55, .62, .75)), uTlo: u(new THREE.Color(.22, .2, .2)) } });
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uKosa: u(0), uTreptaj: u(0), uSirina: u(1), uKapa: u(0), uNered: u(0), uGust: u(gust), uOko: u(oko), uSv: u(sv), uSb: u(sb), uNebo: u(new THREE.Color(.55, .62, .75)), uTlo: u(new THREE.Color(.22, .2, .2)) } });
   const o = new THREE.Mesh(dlakeGeo, m); o.frustumCulled = false; return o;
 }
 
@@ -260,21 +266,21 @@ let SVETLA = [{ p: [-1.1, 1.5, 1.6], c: '#fff7ee', i: 2.8 }, { p: [1.7, .5, .6],
 function okolina(r, [gore, nebo, tlo] = ['#fff1e0', '#bcd4ff', '#5a5048']) { // mek studio: veliko svetlo gore levo, hladno desno, tamno dole
   const s = new THREE.Scene(), k = (x, y, z, w, h, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   s.background = new THREE.Color(.10, .13, .19); k(-4, 4, 4, 4, 4, gore, 5); k(5, 2, 1, 3, 5, nebo, 3); k(0, 6, 0, 7, 7, '#dfe9ff', 1.3); k(0, -5, 0, 12, 12, tlo, .5); k(-3, 1, -5, 2, 5, '#cfe0ff', 4); k(3.5, 0, 5, 1, 3, '#ffffff', 1.2);
-  const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, .03).texture; p.dispose(); return t;
+  const p = new THREE.PMREMGenerator(r), t = p.fromScene(s, .03, .1, 100, { size: 128 }).texture; p.dispose(); return t;
 }
-export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio || 1), senke = 2048, cuvaj = false, svetlo = null } = {}) {
+export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio || 1), senke = 2048, cuvaj = false, svetlo = null, nebo = true } = {}) {
   if (svetlo) SVETLA = svetlo.svetla;
   const r = new THREE.WebGLRenderer({ canvas: platno, antialias: true, alpha: true, preserveDrawingBuffer: cuvaj }); r.setPixelRatio(dpr); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.2; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-  const s = new THREE.Scene(); s.environment = okolina(r, svetlo?.nebo); s.environmentIntensity = .55;
+  const s = new THREE.Scene(); if (nebo) s.environment = okolina(r, svetlo?.nebo); s.environmentIntensity = .55;
   const sv = SVETLA.map((o) => { const l = new THREE.DirectionalLight(o.c, o.i); l.position.set(...o.p); s.add(l, l.target); return l; }), k = sv[0]; k.castShadow = true; k.shadow.mapSize.set(senke, senke); k.shadow.radius = 4; k.shadow.bias = -.0005; k.shadow.normalBias = .004;
   const kadar = (cy, polu) => { k.target.position.set(0, cy, 0); k.position.set(...SVETLA[0].p).multiplyScalar(1.6).add(k.target.position); Object.assign(k.shadow.camera, { left: -polu, right: polu, top: polu, bottom: -polu, near: .3, far: 12 }); k.shadow.camera.updateProjectionMatrix(); }; kadar(.95, 1.35);
   const pod = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: .32 })); pod.rotation.x = -Math.PI / 2; pod.receiveShadow = true; s.add(pod);
-  const st = { r, s, pod, kadar, sv, nebo: svetlo?.nebo }; if (svetlo) osvetli(st, svetlo); return st;
+  const st = { r, s, pod, kadar, sv, nebo: svetlo?.nebo, dodajNebo() { s.environment = okolina(r, st.nebo); } }; /* bez neba platno nastane brže, a odsjaj se doda u sledećem predahu */ if (svetlo) osvetli(st, svetlo); return st;
 }
 /** Menja svetlo cele scene (doba dana, tribina.js); `likovi` su već napravljeni, jer kosa ima svoje svetlo u šejderu. */
-export function osvetli(st, L, likovi = []) {
+export function osvetli(st, L, likovi = [], kes = null) { // kes: odsjaji koji ostaju u memoriji, kad se doba dana menja iz kadra u kadar
   SVETLA = L.svetla; st.sv.forEach((l, i) => { l.color.set(SVETLA[i].c); l.intensity = SVETLA[i].i; if (i) l.position.set(...SVETLA[i].p); }); st.kadar(.95, st.polu || 1.35); st.s.environmentIntensity = L.sredina; st.r.toneMappingExposure = L.izlozenost; st.pod.material.opacity = L.senka;
-  if (L.nebo !== st.nebo) { st.nebo = L.nebo; const pre = st.s.environment; st.s.environment = okolina(st.r, L.nebo); pre?.dispose(); }
+  if (L.nebo !== st.nebo) { st.nebo = L.nebo; const pre = st.s.environment; if (kes && !kes.has(L.nebo)) kes.set(L.nebo, okolina(st.r, L.nebo)); st.s.environment = kes ? kes.get(L.nebo) : okolina(st.r, L.nebo); if (!kes) pre?.dispose(); }
   for (const l of likovi) { const u = l.kose.material.uniforms; u.uSv.value = SVETLA.map((s) => new V3(...s.p).normalize()); u.uSb.value = SVETLA.map((s) => new THREE.Color(s.c).multiplyScalar(s.i)); }
 }
 
@@ -291,8 +297,8 @@ const OSN = { k: [0, 0, 0], kR: [0, 0, 0], l1: [0, 0, 0], l2: [0, 0, 0], gr: [0,
   nR: [-.13, .096, .01], nRk: [-.12, 0, 1], nRy: [-12, 0, 0], nL: [.13, .096, .01], nLk: [.12, 0, 1], nLy: [12, 0, 0], pD: [1, 0, 0], pL: [.22, 0, 0], iz: [0, .06, .15], oc: [0, 0, 0] };
 // dRo = kuda gleda glava reketa, dRn = kuda gleda dlan desne; dLd = kuda gledaju prsti leve, dLn = dlan leve; pD/pL = stisak šaka; iz = treptaj, umor, osmeh; oc = pogled
 export const POZE = {
-  // opušteno, težina na desnoj nozi, reket uz telo
-  stoji: { k: [-.020, .016, .006], kR: [-1, 3, -3], l1: [-1, 0, 1.8], l2: [-4, -1, 2], gr: [-7, -2, 1], vr: [-6, -2, -.6], gl: [9, -4, -.4], rR: [0, 9, 1], rL: [0, -9, -.5], dR: [-.300, .918, .040], dRe: [-.55, 0, -1], dRo: [.04, -.54, .84], dRn: [1, .05, .05], dL: [.268, .930, .035], dLe: [.50, 0, -1], dLd: [-.03, -1, .24], dLn: [-.95, 0, -.30], nR: [-.092, .096, -.01], nRk: [-.16, 0, 1], nRy: [-12, 0, 0], nL: [.172, .096, .072], nLk: [.34, 0, 1], nLy: [25, 0, 0] },
+  // opušteno: težina na desnoj nozi, grudi i brada spuštene, laktovi meki, reket uz telo
+  stoji: { k: [-.026, .008, .004], kR: [1, 3, -3.6], l1: [.5, 0, 2.2], l2: [-.5, -1, 2.2], gr: [0, -2, 1], vr: [4, -1, -.6], gl: [-3, -3, -.6], rR: [0, 8, 4], rL: [0, -8, -3.5], dR: [-.290, .928, .085], dRe: [-.60, 0, -1], dRo: [.04, -.54, .84], dRn: [1, .05, .05], dL: [.262, .942, .090], dLe: [.58, 0, -1], dLd: [-.03, -1, .24], dLn: [-.95, 0, -.30], nR: [-.092, .096, -.01], nRk: [-.16, 0, 1], nRy: [-12, 0, 0], nL: [.172, .096, .072], nLk: [.34, 0, 1], nLy: [25, 0, 0], pL: [.30, -1.5, 0], iz: [0, .05, .3], oc: [0, -4, 0] },
   // za sliku izbliza: reket na ramenu
   portret: { k: [0, .001, 0], kR: [0, 10, 0], l2: [-3, 0, 0], gr: [-6, -8, 0], vr: [-5, 4, 0], gl: [7, 6, 1], rR: [0, 6, 3], rL: [0, -8, 0], dR: [-.254, 1.253, .233], dRe: [.16, -.27, -.95], dRo: [-.17, .98, -.1], dRn: [.62, .43, .66], dL: [.247, .902, .057], dLe: [.55, -.32, -.77], dLd: [.02, -.96, .29], dLn: [-.88, -.44, -.17], nR: [-.12, .096, 0], nL: [.14, .096, .05], iz: [0, .05, .35] },
   // pred servis: bokom ka mreži, loptica u levoj
@@ -320,7 +326,7 @@ export const POZE = {
   sirom: { k: [0, .012, .02], kR: [-3, 0, 0], l1: [-3, 0, 0], l2: [-4, 0, 0], gr: [-8, 0, 0], vr: [-8, 0, 0], gl: [-4, 0, 0], rR: [0, 8, -12], rL: [0, -8, 12], dR: [-.70, 1.58, .16], dRe: [-.4, -1, -.1], dRo: [-.42, .86, .28], dRn: [.5, .1, .86], dL: [.70, 1.60, .16], dLe: [.4, -1, -.1], dLd: [.5, .82, .2], dLn: [-.5, .25, .8], pL: [.1, 3, 0], nR: [-.17, .096, -.02], nL: [.17, .096, .05], iz: [0, .1, 1], oc: [0, 0, .6] },
   skok: { k: [0, .300, .02], kR: [-2, -8, 0], l1: [-2, 0, 0], l2: [-3, 0, 0], gr: [-6, -8, -4], vr: [-6, 6, 0], gl: [-6, 6, 0], rR: [0, 0, -4], rL: [0, 0, 24], dR: [-.46, 1.36, .20], dRe: [-.6, -.3, -.8], dRo: [-.3, .5, .8], dRn: [.8, -.2, -.5], dL: [.24, 2.32, .20], dLe: [.9, -.3, .1], dLd: [-.05, 1, .05], dLn: [-.2, 0, -1], pL: [1, 0, 0], nR: [-.13, .46, -.26], nRk: [-.15, 0, 1], nRy: [-10, 60, 8], nL: [.13, .50, -.10], nLk: [.15, 0, 1], nLy: [10, 52, 8], iz: [0, .1, 1], oc: [0, 0, .7] },
   // prekršta ruke ispod grudi (reket pod miškom ne ide, pa je reket spušten a leva šaka na kuku): samouveren stav
-  ponos: { k: [.022, .014, .004], kR: [-1, -6, 3], l1: [-1, 0, -1.8], l2: [-4, 0, -2], gr: [-8, 2, -1], vr: [-7, 4, 0], gl: [6, 4, 2], rR: [0, 9, 1], rL: [0, -8, 2], dR: [-.36, 1.30, .22], dRe: [-.5, -.6, -.6], dRo: [-.16, .95, -.28], dRn: [.7, .3, .6], dL: [.262, 1.075, .035], dLe: [1, .05, -.35], dLd: [-.75, -.35, .55], dLn: [-.5, -.1, -.85], pL: [.25, 0, 0], nR: [-.15, .096, .05], nRk: [-.3, 0, 1], nRy: [-22, 0, 0], nL: [.115, .096, -.01], nLk: [.12, 0, 1], nLy: [12, 0, 0], iz: [0, 0, .35] },
+  ponos: { k: [.024, .008, .004], kR: [0, -6, 3.4], l1: [0, 0, -2], l2: [-1, 0, -2.2], gr: [-3, 2, -1], vr: [1, 4, 0], gl: [-1, 4, 2], rR: [0, 9, 1], rL: [0, -8, 2], dR: [-.36, 1.30, .22], dRe: [-.5, -.6, -.6], dRo: [-.16, .95, -.28], dRn: [.7, .3, .6], dL: [.262, 1.075, .035], dLe: [1, .05, -.35], dLd: [-.75, -.35, .55], dLn: [-.5, -.1, -.85], pL: [.25, 0, 0], nR: [-.15, .096, .05], nRk: [-.3, 0, 1], nRy: [-22, 0, 0], nL: [.115, .096, -.01], nLk: [.12, 0, 1], nLy: [12, 0, 0], iz: [0, 0, .35] },
   // pehar u obe ruke: ispred grudi, pa visoko iznad glave (reket se tada ne vidi)
   peharDole: { k: [0, .004, .01], kR: [-2, 0, 0], l1: [-1, 0, 0], l2: [-3, 0, 0], gr: [-6, 0, 0], vr: [-4, 0, 0], gl: [6, 0, 0], rR: [0, -8, 0], rL: [0, 8, 0], dR: [-.180, 1.175, .315], dRe: [-.8, -.6, -.15], dRo: [0, 1, -.12], dRn: [1, 0, -.05], dL: [.180, 1.175, .315], dLe: [.8, -.6, -.15], dLd: [0, .12, 1], dLn: [-1, 0, -.05], pL: [.82, 0, 0], nR: [-.15, .096, -.02], nRk: [-.2, 0, 1], nL: [.15, .096, .04], nLk: [.2, 0, 1], iz: [0, 0, 1], oc: [0, 0, .3] },
   pehar: { k: [0, .016, .02], kR: [-4, 0, 0], l1: [-3, 0, 0], l2: [-4, 0, 0], gr: [-7, 0, 0], vr: [-6, 0, 0], gl: [-8, 0, 0], rR: [0, 0, -30], rL: [0, 0, 30], dR: [-.192, 2.066, .010], dRe: [-1, -.05, .25], dRo: [0, .70, -.72], dRn: [1, 0, 0], dL: [.192, 2.066, .010], dLe: [1, -.05, .25], dLd: [0, .72, .70], dLn: [-1, 0, 0], pL: [.82, 0, 0], nR: [-.16, .096, -.03], nRk: [-.2, 0, 1], nL: [.16, .096, .05], nLk: [.2, 0, 1], iz: [0, .1, 1], oc: [0, 0, .7] },
@@ -334,19 +340,31 @@ const SAKE = {drska: {index: [13.4, 66.0, 41.0, 2.0], middle: [57.0, 68.4, 37.6,
 const LOPTA = [0.0551, 0.0550, 0.0140]; // sredina loptice u šaci: od kostiju dlana, duž šake (uz .045 u uSaci), ka kažiprstu
 const TELEFON = [0.0341, 0.0691, 0.0434, 0.340, 0.869]; // sredina telefona kao LOPTA, pa njegova duža osa: udeo duž šake i ka kažiprstu
 // pokreti: [sekunda, poza, kako se stiže]
+const odPoze = (ime, o) => ({ ...POZE[ime], ...o, t: { [ime]: 1 } }); // ista tkanina, malo drugačije telo
+const CUCNI = odPoze('spreman', { k: [0, -.128, .03], kR: [15, 0, 0], l1: [7, 0, 0], gl: [-14, 0, 0], iz: [0, .1, .3] }), DOSKOK = odPoze('spreman', { k: [0, -.138, .03], kR: [15, -3, 0], l1: [7, 0, 0], gl: [-12, 0, 0], iz: [0, .1, .8] }), STISNI = odPoze('stisni', { k: [-.01, -.064, .025], kR: [9, -12, 0], l1: [5, 0, 0], gr: [11, -9, 0] }), PUSTI = odPoze('ceka', { k: [0, -.030, .02], gl: [13, 14, 0], vr: [8, 10, 0], dL: [.092, 1.035, .505], pL: [.16, 2, 0] }), HVATA = odPoze('ceka', { gl: [9, 14, 0], vr: [6, 10, 0], dL: [.092, 1.085, .500], pL: [.2, 1, 0] });
+export const ODBIJANJE = [[.98, 1.60], [1.84, 2.46]]; // kad loptica napusti ruku i kad se vrati u nju
+/** Gde je loptica dok se odbija o teren: q 0–1 od ruke (iz) do ruke (c). Naniže ubrzava, naviše usporava. */
+export function odbijena(l, q, iz, c) { const v = q < .45 ? q / .45 : (1 - q) / .55, h = q < .45 ? iz.y : c.y; l.position.lerpVectors(iz, c, q); l.position.z += .05 * Math.sin(Math.PI * q); l.position.y = .034 + (h - .034) * (1 - (q < .45 ? .45 * v + .55 * v * v : .45 * (1 - v) + .55 * (1 - v) ** 2)); }
 export const POKRETI = {
+  odbija: [[0, 'stoji'], [.78, 'ceka'], [.98, PUSTI], [1.24, HVATA], [1.60, HVATA], [1.84, PUSTI], [2.10, HVATA], [2.46, HVATA], [2.85, 'ceka'], [3.7, 'stoji']],
   servis: [[0, 'ceka'], [.17, 'spusti'], [.40, 'baci', 'prav'], [.56, 'trofej', 'spor'], [.66, 'petlja', 'brz'], [.72, 'udar', 'prav'], [.84, 'prati', 'prav'], [1.0, 'zavrsi', 'spor'], [1.12, 'zavrsi'], [1.45, 'ceka']],
-  slavlje: [[0, 'stoji'], [.22, 'stisni'], [.46, 'slavi', 'spor'], [.66, 'stisni'], [.86, 'slavi', 'spor'], [1.15, 'slavi'], [1.6, 'stoji']],
+  slavlje: [[0, 'stoji'], [.26, STISNI], [.50, 'slavi'], [.74, STISNI], [.98, 'slavi'], [1.32, 'slavi'], [1.95, 'stoji']],
   sirom: [[0, 'stoji'], [.55, 'sirom', 'spor'], [1.7, 'sirom'], [2.3, 'stoji']],
-  skok: [[0, 'stoji'], [.26, 'stisni'], [.52, 'skok', 'spor'], [.86, 'stisni', 'brz'], [1.05, 'stisni'], [1.5, 'stoji']],
+  skok: [[0, 'stoji'], [.30, CUCNI], [.60, 'skok'], [.88, DOSKOK], [1.14, STISNI], [1.36, 'slavi'], [1.62, 'slavi'], [2.2, 'stoji']],
   ponos: [[0, 'stoji'], [.6, 'ponos'], [2.2, 'ponos'], [2.8, 'stoji']],
   pehar: [[0, 'peharDole'], [.18, 'peharDole'], [.85, 'pehar', 'spor'], [3.7, 'pehar'], [4.6, 'peharDole']],
-  forhend: [[0, 'stoji'], [.42, 'fpri'], [.66, 'fpri'], [.84, 'fudar', 'brz'], [1.08, 'fkraj', 'spor'], [1.35, 'fkraj'], [1.95, 'stoji']],
+  forhend: [[0, 'stoji'], [.46, 'fpri'], [.60, 'fpri'], [.78, 'fudar'], [1.02, 'fkraj'], [1.22, 'fkraj'], [1.95, 'stoji']],
 };
 const D = Math.PI / 180, spoji = (a) => { const o = { t: { ...a.t } }; for (const k in OSN) o[k] = (a[k] || OSN[k]).slice(); return o; }, mesaj = (a, b, t) => { const o = { t: {} }; for (const k in OSN) o[k] = a[k].map((v, i) => v + (b[k][i] - v) * t); for (const [s, w] of [[a.t, 1 - t], [b.t, t]]) for (const k in s) o.t[k] = (o.t[k] || 0) + s[k] * w; return o; };
 export const poza = (a) => spoji(typeof a === 'string' ? { ...POZE[a], t: { [a]: 1 } } : a), izmedju = mesaj; // t = udeo svake poze, po njemu se mešaju nabori
-export function traka(kljucevi, t) { // [[vreme, poza, 'mek'|'brz'|'spor']...] -> poza u trenutku t
-  if (t <= kljucevi[0][0]) return poza(kljucevi[0][1]); for (let i = 1; i < kljucevi.length; i++) if (t < kljucevi[i][0]) { const [a, p] = kljucevi[i - 1], [b, q, v = 'mek'] = kljucevi[i], u = (t - a) / (b - a), e = v === 'brz' ? u * u : v === 'spor' ? 1 - (1 - u) ** 2 : v === 'prav' ? u : u * u * (3 - 2 * u); return mesaj(poza(p), poza(q), e); } return poza(kljucevi.at(-1)[1]);
+// Glatka kriva kroz sve ključeve (monotona kubna): telo prolazi kroz pozu svojom brzinom, a staje samo tamo gde se pokret stvarno okreće ili miruje.
+export function traka(kljucevi, t) { // [[vreme, poza]...] -> poza u trenutku t
+  const n = kljucevi.length; if (t <= kljucevi[0][0]) return poza(kljucevi[0][1]); if (t >= kljucevi[n - 1][0]) return poza(kljucevi[n - 1][1]);
+  let i = 1; while (t >= kljucevi[i][0]) i++; const K = [i - 2, i - 1, i, i + 1].map((j) => (j >= 0 && j < n ? [kljucevi[j][0], poza(kljucevi[j][1])] : null)), [[a, p], [b, q]] = [K[1], K[2]], h = b - a, u = (t - a) / h, o = { t: {} }, e = u * u * (3 - 2 * u);
+  const nagib = (l, d, hl, hd) => (l * d <= 0 ? 0 : (3 * (hl + hd)) / ((2 * hd + hl) / l + (hd + 2 * hl) / d)); // Fritsch–Carlson: bez preleta preko poze
+  if (kljucevi[i][1] === kljucevi[i - 1][1]) { const w = K[0] ? .055 * Math.sin(Math.PI * Math.sqrt(u)) * Math.min(1, h / .3) : 0; for (const k in OSN) o[k] = p[k].map((v, j) => v + (k === 'iz' ? 0 : (v - (K[0]?.[1][k][j] ?? v)) * w)); o.t = { ...p.t }; return o; } // zadržana poza nije zaleđena: telo malo preleti i smiri se
+  for (const k in OSN) o[k] = p[k].map((v, j) => { const w = q[k][j], d = (w - v) / h, l = K[0] ? (v - K[0][1][k][j]) / (a - K[0][0]) : 0, r = K[3] ? (K[3][1][k][j] - w) / (K[3][0] - b) : 0, m0 = K[0] ? nagib(l, d, a - K[0][0], h) : 0, m1 = K[3] ? nagib(d, r, h, K[3][0] - b) : 0; return v + (m0 * u * (1 - u) ** 2 - m1 * u * u * (1 - u)) * h + (w - v) * e; });
+  for (const [s, w] of [[p.t, 1 - e], [q.t, e]]) for (const k in s) o.t[k] = (o.t[k] || 0) + s[k] * w; return o;
 }
 const okvir = (a, b) => { const x = a.clone().normalize(), z = new V3().crossVectors(x, b).normalize(), y = new V3().crossVectors(z, x); return new Q4().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }, uKvat = (a1, b1, a2, b2) => okvir(a2, b2).multiply(okvir(a1, b1).invert());
 const eul = (a) => new Q4().setFromEuler(new THREE.Euler(a[0] * D, a[1] * D, a[2] * D, 'YXZ'));
@@ -355,12 +373,12 @@ export function napravi(d, { odelo = {}, misici = {}, kosa = 0, umor = 0, nered 
   const O = { ...OSNOVNO, ...odelo };
   const kost = {}, kosti = d.kosti.map((k) => { const b = new THREE.Bone(); b.name = k; return kost[k] = b; }), P = d.poz.map(v3), I = Object.fromEntries(d.kosti.map((k, i) => [k, i])), grupa = new THREE.Group(); let koren;
   kosti.forEach((b, i) => { const o = d.otac[i]; b.position.copy(P[i]); if (o >= 0) { b.position.sub(P[o]); kosti[o].add(b); } else koren = b; }); grupa.add(koren); grupa.updateMatrixWorld(true); const skelet = new THREE.Skeleton(kosti), del = {};
-  const M = { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0, ...misici, uvuci: O.majica.kroj === 'bez' ? 0 : 1 }, kroji = [], dodaj = (ime, mat, o = {}) => { let g = d.geo[ime]; if (!g) return null; if (g.userData.morf || g.userData.poze) { const k = kroj(g, M); g = k.g; kroji.push(k); } const m = new THREE.SkinnedMesh(g, mat); m.bind(skelet, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.senka !== false; m.receiveShadow = o.prima !== false; grupa.add(m); del[ime] = m; return m; };
+  const M = { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0, ...misici, uvuci: 0 }, kroji = [], dodaj = (ime, mat, o = {}) => { let g = d.geo[ime]; if (!g) return null; if (g.userData.morf || g.userData.poze) { const k = kroj(g, M); g = k.g; kroji.push(k); } const m = new THREE.SkinnedMesh(g, mat); m.bind(skelet, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.senka !== false; m.receiveShadow = o.prima !== false; grupa.add(m); del[ime] = m; return m; };
   const kruto = (ime, mat, senka = true) => { const m = new THREE.Mesh(d.geo[ime] || new THREE.BufferGeometry(), mat); m.castShadow = senka; m.receiveShadow = true; return m; };
   const ten = new THREE.Color().setRGB(...d.ten.map((v) => v / 255), THREE.SRGBColorSpace);
-  dodaj('glava', kozaSjaj(new THREE.MeshPhysicalMaterial({ map: d.koza, ...KOZA })), { }); const telo = kozaSjaj(new THREE.MeshPhysicalMaterial({ color: ten, vertexColors: true, ...KOZA, roughness: .52 })); dodaj('sake', telo);
+  dodaj('glava', kozaSjaj(new THREE.MeshPhysicalMaterial({ map: d.koza, ...KOZA })), { }); const telo = kozaSjaj(new THREE.MeshPhysicalMaterial({ color: ten, vertexColors: true, ...KOZA, roughness: .52 })), nadlaktica = O.majica.kroj === 'bez' || stari ? telo : kozaSjaj(new THREE.MeshPhysicalMaterial({ color: ten, vertexColors: true, ...KOZA, roughness: .52 }), 1); dodaj('sake', telo);
   if (stari) { dodaj('ruke', telo); const du = '#8a8f98', tr = '#2b3142'; dodaj('duks', tkanina(du, { tip: 3 })); dodaj('duks_kragna', tkanina(du, { rebra: 520 })); dodaj('kapuljaca', tkanina(du)); dodaj('vrpce', gladak('#e4e2da', .9)); dodaj('trenerka', tkanina(tr, { tip: 3 })); }
-  else { const mj = O.majica, bez = mj.kroj === 'bez', ok = mj.okov || mj.boja; dodaj('ruke', telo); dodaj('trup', telo); dodaj('sija', telo); dodaj('noge', telo); dodaj('majica', majicaMat(mj, false)); dodaj('kragna', tkanina(ok, { rebra: 520 })); if (bez) { dodaj('rame', telo); dodaj('paspul', tkanina(ok, { rebra: 520 })); } else dodaj('rukavi', majicaMat(mj, true)); dodaj('sorc', tkanina(O.sorc.boja, { tip: 2, pruga: O.sorc.pruga || O.sorc.boja, rap: .8 })); }
+  else { const mj = O.majica, bez = mj.kroj === 'bez', ok = mj.okov || mj.boja; dodaj('ruke', nadlaktica); dodaj('trup', telo); dodaj('sija', telo); dodaj('noge', telo); dodaj('majica', majicaMat(mj, false)); dodaj('kragna', tkanina(ok, { rebra: 520 })); dodaj('rame', nadlaktica); if (bez) { dodaj('paspul', tkanina(ok, { rebra: 520 })); } else dodaj('rukavi', majicaMat(mj, true)); dodaj('sorc', tkanina(O.sorc.boja, { tip: 2, pruga: O.sorc.pruga || O.sorc.boja, rap: .8 })); }
   dodaj('carape', tkanina(stari ? '#f1f0ec' : O.carape.boja, { tip: 5, pruga: stari ? null : O.carape.pruga || null, rebra: 380 })); dodaj('patike', patikaMat(d, stari ? '#d9d5cb' : O.patike.osn, stari ? '#a8a69e' : O.patike.boja)); dodaj('pertle', gladak(stari ? '#ececec' : O.patike.pertle || '#ffffff', .9));
   if (!stari) {
     if (O.sat) { dodaj('sat', gladak(O.sat, .45)); dodaj('sat_staklo', gladak('#0b0f18', .12, { clearcoat: 1 }), { senka: false }); }
@@ -369,7 +387,7 @@ export function napravi(d, { odelo = {}, misici = {}, kosa = 0, umor = 0, nered 
   const R_ = stari ? { ram: '#9aa1ad' } : O.reket; dodaj('reket_ram', ramMat(R_.ram, R_.b2)); dodaj('reket_drska', gladak(R_.drska || '#22252d', .85)); dodaj('reket_zice', gladak(R_.zice || '#f2f2ee', .5), { senka: false });
   const nosac = (k, o) => { kost[k].add(o); o.position.sub(P[I[k]]); return o; };
   const oci = d.oci.map((o) => { const g = new THREE.SphereGeometry(o[3], 40, 28), a = g.attributes, uv = a.uv; g.rotateX(Math.PI / 2); for (let i = 0; i < uv.count; i++) { const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); uv.setXY(i, z > -.0002 ? .5 + x / (1.78 * o[3]) : .03, z > -.0002 ? .5 + y / (1.78 * o[3]) : .5); } const m = new THREE.Mesh(g, okoMat(d)); m.receiveShadow = true; m.position.set(o[0], o[1], o[2]); return nosac('head', m); });
-  const kose = dlake(d.dlake, new V3(.0313, .2796, .102)); kose.position.set(...d.glava); nosac('head', kose); const uk = kose.material.uniforms; uk.uKosa.value = stari ? .85 : kosa; uk.uNered.value = stari ? 1 : nered; uk.uKapa.value = !stari && O.traka ? 1 : 0;
+  const kose = dlake(d.dlake, new V3(.0313, .2796, .102), d.mali ? 1.72 : 1); kose.position.set(...d.glava); nosac('head', kose); const uk = kose.material.uniforms; uk.uKosa.value = stari ? .85 : kosa; uk.uNered.value = stari ? 1 : nered; uk.uKapa.value = !stari && O.traka ? 1 : 0;
   const lopta = kruto('loptica', loptaMat()); lopta.visible = Boolean(!stari && O.lopta); grupa.add(lopta); if (!stari && O.torba) { const t = new THREE.Group(); for (const [i, m] of [['torba', torbaMat(O.torba)], ['torba_traka', tkanina('#dcd7c9', { rebra: 1500 })], ['torba_drske', gladak('#22252d', .85)]]) t.add(del[i] = kruto(i, m)); t.position.set(.27, 0, -.37); t.rotation.y = -.40; grupa.add(t); }
   if (!stari && O.lopta) { const m = kruto('loptica', lopta.material); m.position.set(-.43, .0335, .26); m.rotation.set(.5, .9, .2); grupa.add(m); } // rezervna loptica na podlozi; u šaci se spreda ne vidi
   let pehar = null; if (!stari && O.pehar) { pehar = napraviPehar(O.pehar.medalja, O.pehar.natpis); grupa.add(pehar.o); for (const k of ['reket_ram', 'reket_drska', 'reket_zice']) del[k].visible = false; }

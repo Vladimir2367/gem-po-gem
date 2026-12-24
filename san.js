@@ -1,56 +1,101 @@
 'use strict';
-// San: ujutru pitanje čim se aplikacija otvori, brojčanik koji se vuče prstom, popodnevna dremka i koliko si spreman za trening.
+// San: ujutru jednom iskoči pitanje, a posle se upis (noć ili dremka) otvara iz reda „San“ na strani Danas. Ovde je i koliko si spreman za trening.
 // Zbir noći i dremke je S.time[dan].san (logika.js), pa poeni, gem, duel i trener gledaju isti broj.
 
 // Pita se od 4 do 15 h, dok san za danas nije upisan (i dok ne meri „Idem na spavanje“).
 const trebaSan = (danas, sat) => !(S.time[danas]?.san > 0) && !S.tajmaut?.includes(danas) && sat >= 4 && sat < 15 && !S.spava;
-function pitanjeZaSan(danas) {
-  const obicna = obicnaNoc(S, danas);
-  const sat = new Date().getHours();
-  return `<section class="karta karta-san" data-deo="san-jutro"><header><h2>${sat < 11 ? 'Dobro jutro. Koliko si spavao?' : 'Koliko si spavao noćas?'}</h2></header>${brojcanikSna(danas)}
-    ${obicna ? `<button class="siroko" data-akcija="obicnaNoc">Kao obično: ${trajanje(obicna)}</button>` : ''}</section>`;
+const SAN_PITAN = 'gem-san-pitan'; // van S: dan kad je pitanje poslednji put iskočilo
+function pitajSan() {
+  const danas = danasKljuc();
+  if (!trebaSan(danas, new Date().getHours()) || localStorage.getItem(SAN_PITAN) === danas || tab !== 'danas' || izabran !== danas || document.hidden || document.querySelector('dialog[open]')) return;
+  localStorage.setItem(SAN_PITAN, danas);
+  prozorSna(danas, 'noc', true);
 }
 
-const SAN_OD = 240;
-const SAN_DO = 600;
-const opisSna = (noc, dremka) => {
-  const san = noc + dremka;
-  return !san ? 'prevuci da upišeš san' : `${dremka ? `noć ${trajanje(noc)} i dremka ${trajanje(dremka)}` : san >= SAN_CILJ ? 'odmoran' : `do 7 sati fali ${trajanje(SAN_CILJ - san)}`}`;
+// Lenjir ide tačno za prstom i staje čim prst stane: podeok je 5 minuta. Ništa se ne upisuje dok se ne dodirne „Upiši“.
+const SNA = { noc: { od: 120, do: 780, ime: 'Noć' }, dremka: { od: 10, do: 180, ime: 'Dremka' } };
+const SNA_KORAK = 5;
+const SNA_PX = 13;
+let nacrtSna = null; // { k, sta, min, uvod }
+const pocetnoSna = (k, sta) => (sta === 'noc' ? nocDana(S, k) || obicnaNoc(S, k) || 450 : dremkaDana(S, k) || 90);
+function prozorSna(k = izabran, sta = 'noc', uvod = false) {
+  nacrtSna = { k, sta, min: pocetnoSna(k, sta), uvod };
+  crtajSan();
+  $('prozor').classList.add('list');
+}
+const opisSna = () => {
+  const { k, sta, min } = nacrtSna;
+  const ukupno = min + (sta === 'noc' ? dremkaDana(S, k) : nocDana(S, k));
+  const sa = sta === 'noc' ? (dremkaDana(S, k) ? 'Sa dremkom ' : '') : 'Sa noći ';
+  return ukupno >= SAN_CILJ ? `${sa ? `${sa}${trajanje(ukupno)}. ` : ''}Odmoran, +2 poena.` : `${sa ? `${sa}${trajanje(ukupno)}, do` : 'Do'} 7 sati fali ${trajanje(SAN_CILJ - ukupno)}.`;
 };
-// Luk od 4 do 10 sati: kredom je noć, bojom loptice ono što je dodala dremka.
-function brojcanikSna(k) {
-  const noc = nocDana(S, k);
-  const dremka = dremkaDana(S, k);
-  const deo = (min) => Math.min(1, Math.max(0, (min - SAN_OD) / (SAN_DO - SAN_OD)));
-  const u = deo(noc);
-  const crte = Array.from({ length: 49 }, (_, i) => {
-    const a = Math.PI * (1 - i / 48);
-    const dug = i % 8 === 0;
-    const r = dug ? 96 : 102;
-    const kl = noc && i / 48 <= u + 1e-6 ? 'puna' : dremka && i / 48 <= deo(noc + dremka) + 1e-6 ? 'dremka' : '';
-    return `<path data-i="${i}" class="${kl}${dug ? ' duga' : ''}" d="M${(140 + r * Math.cos(a)).toFixed(1)} ${(128 - r * Math.sin(a)).toFixed(1)}L${(140 + 116 * Math.cos(a)).toFixed(1)} ${(128 - 116 * Math.sin(a)).toFixed(1)}"/>`;
-  }).join('');
-  const cilj = Math.PI * (1 - (SAN_CILJ - SAN_OD) / (SAN_DO - SAN_OD));
-  return `<div class="brojcanik" data-san="${k}" role="slider" tabindex="0" aria-label="San noću" aria-valuemin="4" aria-valuemax="10" aria-valuenow="${(noc / 60).toFixed(2)}" aria-valuetext="${noc ? trajanje(noc) : 'nije upisano'}">
-    <svg viewBox="0 0 280 150" aria-hidden="true"><g class="crte">${crte}</g><text x="${(140 + 128 * Math.cos(cilj)).toFixed(0)}" y="${(128 - 128 * Math.sin(cilj)).toFixed(0)}" class="cilj-sna">7</text>
-      <g class="kazaljka" style="--a:${(-90 + u * 180).toFixed(1)}deg"${noc ? '' : ' hidden'}><circle cx="140" cy="30" r="8"/></g></svg>
-    <p class="san-broj"><b>${noc + dremka ? trajanje(noc + dremka) : '–'}</b><span>${opisSna(noc, dremka)}</span></p></div>`;
+// Sedam poslednjih noći kao stubići; današnji raste dok pomeraš lenjir.
+function stubiciSna() {
+  const { k, sta, min } = nacrtSna;
+  const v = (m) => `${Math.min(100, m / 6).toFixed(1)}%`; // vrh je 10 sati, a crta na 7 je u stilu
+  return `<div class="san-stubici" aria-hidden="true"><i class="san-cilj"></i>${Array.from({ length: 7 }, (_, i) => {
+    const d = pomeri(k, i - 6);
+    const sad = d === k;
+    const n = sad && sta === 'noc' ? min : nocDana(S, d);
+    const dr = sad && sta === 'dremka' ? min : dremkaDana(S, d);
+    return `<div class="${sad ? 'sad' : ''}${n + dr >= SAN_CILJ ? ' dosta' : ''}"><span><b style="height:${v(n)}"></b><em style="height:${v(dr)}"></em></span><small>${DANI[danUNedelji(d)].slice(0, 2)}</small></div>`;
+  }).join('')}</div>`;
 }
-// Brojčanik i, za danas, dremka ispod njega.
-function teloSna(k) {
-  const danas = danasKljuc();
-  const dremka = dremkaDana(S, k);
-  const red = k === danas && S.drema ? `<div class="dremka-red"><span>${ik('mesec')}Dremaš od ${new Date(S.drema).toTimeString().slice(0, 5)}</span><button data-akcija="dremkaOtkazi">Otkaži</button><button class="glavno" data-akcija="dremkaKraj">Budan sam</button></div>`
-    : dremka ? `<div class="dremka-red"><span>${ik('mesec')}Dremka <b>${trajanje(dremka)}</b></span>${k === danas ? '<button data-akcija="dremka" data-v="15">+15 min</button>' : ''}<button class="x" data-akcija="dremkaBrisi" data-v="${k}" aria-label="Obriši dremku">${ik('x')}</button></div>`
-      : k === danas && S.time[k]?.san > 0 ? `<div class="dremka-red"><span>${ik('mesec')}Dremka</span>${[25, 45, 90].map((m) => `<button data-akcija="dremka" data-v="${m}" aria-label="Upiši dremku od ${m} minuta">${m}</button>`).join('')}<button class="glavno" data-akcija="dremam">Meri</button></div>` : '';
-  return `${brojcanikSna(k)}${red}`;
+function crtajSan() {
+  const { k, sta, uvod } = nacrtSna;
+  const danas = k === danasKljuc();
+  const ima = sta === 'dremka' && dremkaDana(S, k);
+  const n = (SNA[sta].do - SNA[sta].od) / SNA_KORAK + 1;
+  const sat = new Date().getHours();
+  prozor(`<h1 tabindex="-1" autofocus>${uvod ? (sat < 11 ? 'Dobro jutro. Koliko si spavao?' : 'Koliko si spavao noćas?') : danas ? 'San' : `San, ${kratko(k)}`}</h1>
+    ${uvod || !(S.time[k]?.san > 0) ? '' : `<div class="prekidac" role="group" aria-label="Šta upisuješ">${Object.entries(SNA).map(([id, o]) => `<button data-akcija="sanSta" data-v="${id}" aria-pressed="${id === sta}">${o.ime}</button>`).join('')}</div>`}
+    <div class="san-red"><button class="okruglo" data-san="-1" aria-label="Pet minuta manje">${ik('minus')}</button><p class="san-broj" aria-live="polite"></p><button class="okruglo" data-san="1" aria-label="Pet minuta više">${ik('plus')}</button></div>
+    <div class="san-lenjir" role="slider" tabindex="0" aria-label="${sta === 'noc' ? 'San noću' : 'Dremka'}" aria-valuemin="${SNA[sta].od}" aria-valuemax="${SNA[sta].do}"><div class="san-traka" style="width:${(n - 1) * SNA_PX}px">${Array.from({ length: Math.floor((SNA[sta].do - Math.ceil(SNA[sta].od / 60) * 60) / 60) + 1 }, (_, i) => { const m = (Math.ceil(SNA[sta].od / 60) + i) * 60; return `<b style="left:${((m - SNA[sta].od) / SNA_KORAK) * SNA_PX}px">${m / 60}</b>`; }).join('')}</div></div>
+    <p class="sivo san-opis"></p>
+    <div class="san-nedelja"></div>
+    <button class="glavno siroko" data-akcija="upisiSan"></button>
+    ${sta === 'dremka' && danas && !S.drema ? `<button class="siroko" data-akcija="dremam">${ik('start')}Meri od sada</button>` : sta === 'dremka' && danas ? '<button class="siroko" data-akcija="dremkaOtkazi">Otkaži merenje dremke</button>' : ''}
+    <button class="akcija slaba san-kraj" data-akcija="${ima ? 'dremkaBrisi' : 'zatvori'}" data-v="${k}">${ima ? 'Obriši dremku' : uvod ? 'Kasnije' : 'Zatvori'}</button>`);
+  $('prozor').querySelector('.san-traka').style.setProperty('--faza', `${(((SNA[sta].od % 60) / SNA_KORAK) * SNA_PX)}px`);
+  osveziSan(true);
 }
-// Popodne, posle kratke noći: red koji nudi dremku koja još ima smisla.
-function redDremke(danas, sada) {
-  if (S.drema) return poziv('dremkaKraj', 'sunce', 'Budan sam', `dremaš od ${new Date(S.drema).toTimeString().slice(0, 5)}`, 'na-redu');
-  const min = dremkaDana(S, danas) ? 0 : predlogDremke(S, danas, sada.getHours() + sada.getMinutes() / 60);
-  return min ? poziv('dremam', 'mesec', `Dremni ${min} min`, `fali ${trajanje(SAN_CILJ - S.time[danas].san)}`) : '';
+function osveziSan(prvi) {
+  const p = $('prozor');
+  const { sta, min } = nacrtSna;
+  p.querySelector('.san-broj').innerHTML = `<b>${trajanje(min)}</b>`;
+  p.querySelector('.san-opis').textContent = opisSna();
+  p.querySelector('[data-akcija=upisiSan]').textContent = `${sta === 'noc' ? 'Upiši' : 'Upiši dremku'} ${trajanje(min)}`;
+  const l = p.querySelector('.san-lenjir');
+  l.setAttribute('aria-valuenow', min);
+  l.setAttribute('aria-valuetext', trajanje(min));
+  l.firstElementChild.style.transform = `translate3d(${-((min - SNA[sta].od) / SNA_KORAK) * SNA_PX}px, 0, 0)`;
+  if (prvi) { p.querySelector('.san-nedelja').innerHTML = stubiciSna(); return; }
+  const v = (m) => `${Math.min(100, m / 6).toFixed(1)}%`;
+  const sad = p.querySelector('.san-stubici .sad');
+  sad.querySelector(sta === 'noc' ? 'b' : 'em').style.height = v(min);
+  sad.classList.toggle('dosta', min + (sta === 'noc' ? dremkaDana(S, nacrtSna.k) : nocDana(S, nacrtSna.k)) >= SAN_CILJ);
 }
+function pomeriSan(min) {
+  const { od, do: do_ } = SNA[nacrtSna.sta];
+  const m = Math.max(od, Math.min(do_, Math.round(min / SNA_KORAK) * SNA_KORAK));
+  if (m === nacrtSna.min) return;
+  nacrtSna.min = m;
+  haptika();
+  osveziSan();
+}
+function upisiSan() {
+  const { k, sta, min } = nacrtSna;
+  $('prozor').close();
+  if (sta === 'noc') upisiNoc(k, min); else upisiDremku(k, min);
+}
+// Šta piše u redu „San“ na strani Danas.
+const stanjeSna = (k) => { const noc = nocDana(S, k); const dr = dremkaDana(S, k); return noc + dr ? `${trajanje(noc)}${dr ? ` + dremka ${trajanje(dr)}` : ''}` : 'upiši'; };
+// Dan odmora: san je ceo poen, pa kartica pokazuje koliko fali; dodir otvara upis.
+function odmorSna(k) {
+  const san = S.time[k]?.san || 0;
+  return `<button class="odmor-san" data-akcija="san" data-v="${k}"${k > danasKljuc() ? ' disabled' : ''}><b>${san ? trajanje(san) : 'Upiši san'}</b><span class="sivo">${san >= SAN_CILJ ? 'odmoran' : san ? `do 7 sati fali ${trajanje(SAN_CILJ - san)}` : 'od 7 sati je poen tvoj'}</span><i style="--p:${Math.min(1, san / SAN_CILJ)}"></i></button>`;
+}
+const redDremke = () => (S.drema ? poziv('dremkaKraj', 'sunce', 'Budan sam', `dremaš od ${new Date(S.drema).toTimeString().slice(0, 5)}`, 'na-redu') : '');
 
 function javiSan(k, uvod) {
   osvezi();
@@ -94,29 +139,29 @@ function spremnost() {
 }
 
 (() => {
-  let v = null; // { el, noc }
-  const uMinute_ = (e) => {
-    const r = v.el.querySelector('svg').getBoundingClientRect();
-    const a = Math.atan2(r.top + (128 / 150) * r.height - e.clientY, e.clientX - (r.left + r.width / 2));
-    const u = Math.min(1, Math.max(0, 1 - (a < -Math.PI / 2 ? Math.PI : Math.max(0, a)) / Math.PI));
-    return Math.round((SAN_OD + u * (SAN_DO - SAN_OD)) / 15) * 15;
-  };
-  const crtaj_ = (noc) => {
-    if (noc === v.noc) return;
-    v.noc = noc;
-    haptika();
-    const dremka = dremkaDana(S, v.el.dataset.san);
-    const deo = (min) => (min - SAN_OD) / (SAN_DO - SAN_OD) + 1e-6;
-    v.el.querySelectorAll('.crte path').forEach((p) => { const i = p.dataset.i / 48; p.classList.toggle('puna', i <= deo(noc)); p.classList.toggle('dremka', i > deo(noc) && dremka > 0 && i <= deo(noc + dremka)); });
-    const kz = v.el.querySelector('.kazaljka');
-    kz.removeAttribute('hidden');
-    kz.style.setProperty('--a', `${-90 + (deo(noc) - 1e-6) * 180}deg`);
-    v.el.querySelector('.san-broj').innerHTML = `<b>${trajanje(noc + dremka)}</b><span>${opisSna(noc, dremka)}</span>`;
-  };
-  document.addEventListener('pointerdown', (e) => { const el = e.target.closest?.('.brojcanik'); if (!el || e.button || el.dataset.san > danasKljuc()) return; v = { el, noc: 0 }; el.setPointerCapture(e.pointerId); crtaj_(uMinute_(e)); });
-  document.addEventListener('pointermove', (e) => { if (v) crtaj_(uMinute_(e)); });
-  const kraj = (e) => { if (!v) return; const { el, noc } = v; v = null; if (e.type === 'pointerup') upisiNoc(el.dataset.san, noc); else crtaj(); };
-  document.addEventListener('pointerup', kraj);
-  document.addEventListener('pointercancel', kraj);
-  document.addEventListener('keydown', (e) => { const el = e.target.closest?.('.brojcanik'); const d = { ArrowLeft: -15, ArrowDown: -15, ArrowRight: 15, ArrowUp: 15 }[e.key]; if (!el || !d) return; e.preventDefault(); const k = el.dataset.san; upisiNoc(k, Math.min(SAN_DO, Math.max(SAN_OD, (nocDana(S, k) || SAN_CILJ - d) + d))); document.querySelector('.brojcanik')?.focus(); });
+  let v = null; // { x0, min0 } dok prst vuče lenjir
+  let drzi = 0; // držanje dugmeta − ili + ponavlja korak
+  const pusti_ = () => { v = null; clearTimeout(drzi); };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button || !nacrtSna) return;
+    const l = e.target.closest?.('.san-lenjir');
+    if (l) { v = { x0: e.clientX, min0: nacrtSna.min }; l.setPointerCapture(e.pointerId); return; }
+    const d = e.target.closest?.('[data-san]');
+    if (!d) return;
+    const korak = () => pomeriSan(nacrtSna.min + SNA_KORAK * +d.dataset.san);
+    korak();
+    const jos = () => { korak(); drzi = setTimeout(jos, 110); };
+    drzi = setTimeout(jos, 480);
+  });
+  document.addEventListener('pointermove', (e) => { if (v) pomeriSan(v.min0 - ((e.clientX - v.x0) / SNA_PX) * SNA_KORAK); });
+  document.addEventListener('pointerup', pusti_);
+  document.addEventListener('pointercancel', pusti_);
+  document.addEventListener('keydown', (e) => {
+    const dugme = e.target.closest?.('[data-san]');
+    if (dugme && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return pomeriSan(nacrtSna.min + SNA_KORAK * +dugme.dataset.san); }
+    const d = { ArrowLeft: -SNA_KORAK, ArrowDown: -SNA_KORAK, ArrowRight: SNA_KORAK, ArrowUp: SNA_KORAK, PageDown: -30, PageUp: 30 }[e.key];
+    if (!d || !e.target.closest?.('.san-lenjir')) return;
+    e.preventDefault();
+    pomeriSan(nacrtSna.min + d);
+  });
 })();

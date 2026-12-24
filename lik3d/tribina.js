@@ -46,7 +46,7 @@ export function sedista(koji, sirina = 1e3) {
 }
 
 const slike = {}; // jedna slika publike za celu aplikaciju
-const ucitajSliku = (zima) => (slike[zima] ??= new THREE.TextureLoader().loadAsync(new URL(`./stadioni/publika-${zima ? 'zima' : 'leto'}.webp`, import.meta.url).href).then((t) => { t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; return t; }, (g) => { slike[zima] = null; throw g; }));
+const ucitajSliku = (zima) => (slike[zima] ??= new THREE.TextureLoader().loadAsync(new URL(`./stadioni/publika-${zima ? 'zima' : 'leto'}.webp`, import.meta.url).href).then(async (t) => { await t.image.decode?.().catch(() => {}); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; return t; }, (g) => { slike[zima] = null; throw g; }));
 
 /** Publika za stadion. `puno` 0–1 je koliko je sedišta popunjeno; `mutno` je za karticu, gde je tribina van fokusa. */
 export async function napraviPubliku({ koji, doba, puno = 1, zima = false, mutno = 1.6, sirina = 9.5 }) {
@@ -55,36 +55,57 @@ export async function napraviPubliku({ koji, doba, puno = 1, zima = false, mutno
   S.forEach((q, i) => { mesto.set([q.x, q.y, q.z, q.rang], i * 4); let p = Math.floor(s() * 24); if (p === pre) p = (p + 7) % 24; pre = p; ko.set([p, s(), s(), s() < .5 ? -1 : 1], i * 4); const b = boje[Math.floor(s() * boje.length)], k = .86 + s() * .28; maj.set(b.map((v) => v * k), i * 3); });
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
   g.setAttribute('mesto', new THREE.InstancedBufferAttribute(mesto, 4)); g.setAttribute('ko', new THREE.InstancedBufferAttribute(ko, 4)); g.setAttribute('majica', new THREE.InstancedBufferAttribute(maj, 3));
-  const ton = TON_MESTA[`${koji}-${doba}`] || TON_MESTA[koji] || TON[doba] || TON.dan, mrak = /noc$/.test(doba) || koji === 'noc' || koji === 'dvorana', u = { uMapa: { value: mapa }, uT: { value: 0 }, uPuno: { value: 0 }, uTon: { value: new THREE.Vector3(...ton) }, uMutno: { value: mutno }, uSta: { value: 0 }, uOd: { value: 0 }, uJako: { value: 0 }, uBlic: { value: mrak ? 1 : 0 } };
+  const tonZa = (d) => TON_MESTA[`${koji}-${d}`] || TON_MESTA[koji] || TON[d] || TON.dan, mrakZa = (d) => /noc$/.test(d) || koji === 'noc' || koji === 'dvorana', ton = tonZa(doba), mrak = mrakZa(doba), u = { uMapa: { value: mapa }, uT: { value: 0 }, uPuno: { value: 0 }, uTon: { value: new THREE.Vector3(...ton) }, uMutno: { value: mutno }, uSta: { value: 0 }, uOd: { value: 0 }, uJako: { value: 0 }, uBlic: { value: mrak ? 1 : 0 } };
   const m = new THREE.ShaderMaterial({
     uniforms: u, depthTest: false, depthWrite: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     // uSta: 0 mirno, 1 aplauz, 2 slavlje (ustaju), 3 talas; uJako je koliko ljudi učestvuje
-    vertexShader: `attribute vec4 mesto; attribute vec4 ko; attribute vec3 majica; uniform float uT, uPuno, uSta, uOd, uJako; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh;
+    vertexShader: `attribute vec4 mesto; attribute vec4 ko; attribute vec3 majica; uniform float uT, uPuno, uSta, uOd, uJako; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika;
       float h(float n){ return fract(sin(n * 78.233 + 4.17) * 43758.5453); }
       void main(){ if (mesto.w > uPuno) { gl_Position = vec4(2., 2., 2., 1.); return; }
-        float t = uT + ko.y * 40., red = floor(t / (7. + 9. * ko.z)), poza = h(red + ko.y * 91.) < .52 ? 0. : 1., gore = 0., u = uT - uOd;
+        float t = uT + ko.y * 40., per = 7. + 9. * ko.z, red = floor(t / per), poza = h(red + ko.y * 91.) < .52 ? 0. : 1., bila = h(red - 1. + ko.y * 91.) < .52 ? 0. : 1., gore = 0., u = uT - uOd; vPreliv = smoothstep(0., .55 / per, fract(t / per));
         float tap = step(.5, fract(t * (2.3 + ko.z))) > .5 ? 2. : 3.;
-        if (h(floor(t * .11) + ko.z * 57.) < .035) poza = tap;
-        if (uSta > .5 && ko.y < uJako && u > ko.z * .35) {
+        if (uSta > .5 && ko.y < uJako && u > ko.z * .35) { vPreliv = 1.;
           if (uSta < 1.5) poza = tap;
           else if (uSta < 2.5) { if (h(ko.y * 311.) < .78) { poza = ko.z < .62 ? 4. : 5.; gore = .10 * abs(sin(t * (5.2 + ko.z * 2.))); } else poza = tap; }
           else { float f = fract((mesto.x + 11.) / 22. - u * .42 + 1.); poza = f < .16 ? 4. : f < .34 ? tap : poza; gore = f < .16 ? .10 * sin(f / .16 * 3.1416) : 0.; } }
         vec2 c = position.xy; vU = c; float k = .97 + .10 * ko.z; vec3 p = mesto.xyz + vec3(c.x * k * 1.0, c.y * 1.875 * k + gore, 0.);
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); float x = ko.w > 0. ? c.x + .5 : .5 - c.x; vUv = vec2((ko.x + x) / 24., (poza + 1. - c.y) / 12.); vUm = vUv + vec2(0., .5); vM = majica; vVrh = poza < 3.5 ? .80 : .972; vBlic = step(.9972, h(floor(uT * 7.) * .37 + ko.y * 613.)); }`,
-    fragmentShader: `uniform sampler2D uMapa; uniform vec3 uTon; uniform float uMutno, uBlic; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh;
-      void main(){ if (vU.y > vVrh || vU.y < .012 || abs(vU.x) > .488) discard; vec4 a = texture2D(uMapa, vUv, uMutno); if (a.a < .02) discard; float m = texture2D(uMapa, vUm, uMutno).r; vec3 b = mix(a.rgb, a.rgb * vM * 1.36, m) * mix(.62, 1.06, smoothstep(.02, .42, vU.y)); b = mix(vec3(dot(b, vec3(.3, .59, .11))), b, .84) * uTon;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); float x = ko.w > 0. ? c.x + .5 : .5 - c.x; vUv = vec2((ko.x + x) / 24., (poza + 1. - c.y) / 12.); vRazlika = (bila - poza) / 12.; vUm = vUv + vec2(0., .5); vM = majica; vVrh = poza < 3.5 ? .80 : .972; vBlic = step(.9972, h(floor(uT * 7.) * .37 + ko.y * 613.)); }`,
+    fragmentShader: `uniform sampler2D uMapa; uniform vec3 uTon; uniform float uMutno, uBlic; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika;
+      void main(){ if (vU.y > vVrh || vU.y < .012 || abs(vU.x) > .488) discard; vec4 a = texture2D(uMapa, vUv, uMutno); float m = texture2D(uMapa, vUm, uMutno).r; if (vPreliv < .999) { vec2 q = vec2(0., vRazlika); a = mix(texture2D(uMapa, vUv + q, uMutno), a, vPreliv); m = mix(texture2D(uMapa, vUm + q, uMutno).r, m, vPreliv); } if (a.a < .02) discard; vec3 b = mix(a.rgb, a.rgb * vM * 1.36, m) * mix(.62, 1.06, smoothstep(.02, .42, vU.y)); b = mix(vec3(dot(b, vec3(.3, .59, .11))), b, .84) * uTon;
         float bl = uBlic * vBlic * smoothstep(.16, .0, length((vU - vec2(.0, .40)) * vec2(1., 1.8))); gl_FragColor = vec4(b + bl * vec3(.95, .98, 1.), max(a.a, bl)); }`,
   });
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -10; let cilj = puno, kraj = 0;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -10; o.add(ograda(koji)); let cilj = puno, kraj = 0;
   return {
     o, ima: () => n,
     postavi(p) { cilj = p; },
+    /** Boja publike za drugo doba dana (snimak nedelje ide od zore do noći). */
+    doba(d) { u.uTon.value.set(...tonZa(d)); u.uBlic.value = mrakZa(d) ? 1 : 0; },
+    /** Koliko puta u sekundi publiku vredi iznova nacrtati. */
+    slika: () => (u.uSta.value ? 30 : u.uPuno.value !== cilj ? 20 : 8),
     /** 'aplauz', 'slavlje' ili 'talas' na `sek` sekundi; `jako` 0–1 je koliko ljudi se pridruži. */
     reaguj(sta, sek = 3, jako = .85) { u.uSta.value = { aplauz: 1, slavlje: 2, talas: 3 }[sta] || 0; u.uOd.value = u.uT.value; u.uJako.value = jako; kraj = u.uT.value + sek; },
     korak(dt) { u.uT.value += dt; const r = cilj - u.uPuno.value; u.uPuno.value = Math.abs(r) < .01 ? cilj : u.uPuno.value + r * Math.min(1, dt * 2); if (kraj && u.uT.value > kraj) { u.uSta.value = 0; kraj = 0; } },
     odmah() { u.uPuno.value = cilj; },
-    otpusti() { g.dispose(); m.dispose(); },
+    otpusti() { o.children[0].geometry.dispose(); o.children[0].material.dispose(); g.dispose(); m.dispose(); },
   };
+}
+// Ograda ispred prvog reda već je na slici stadiona. Ovde se na njenom mestu publika samo obriše, pa ljudi sede iza ograde (mere su iz tribine() u alati/stadioni/stadion2.py).
+function ograda(koji) {
+  const P = [], I = [], kut = (x, y, z, w, h) => { const n = P.length / 3; P.push(x - w / 2, y - h / 2, z, x + w / 2, y - h / 2, z, x + w / 2, y + h / 2, z, x - w / 2, y + h / 2, z); I.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  for (const t of TRIBINE[koji].tribine) { const z = -(t.y0 - .46), s = t.x1 - t.x0, c = (t.x0 + t.x1) / 2; kut(c, t.z0 + .92, z, s, .06); kut(c, t.z0 + .48, z, s, .04); for (let x = t.x0; x < t.x1 + .1; x += 2.2) kut(x, t.z0 + .46, z, .05, .92); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setIndex(I);
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }' });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -9; return o;
+}
+/** Publika se crta u svoju malu sliku, nekoliko puta u sekundi (češće dok slavi), a u svaki kadar ide samo ta slika.
+ *  Stotine providnih ljudi se tako ne slažu iznova šezdeset puta u sekundi. Dodati `o` u scenu i zvati osvezi() pre crtanja. */
+export function slikaPublike(p, razmera = .62) {
+  const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), sc = new THREE.Scene(), v = new THREE.Vector2(); sc.add(p.o); let pre = -1, w = 0, h = 0;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const m = new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = texture2D(t, u); }' });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -10;
+  return { ...p, o, osvezi(r, k, t) { r.getDrawingBufferSize(v); const a = Math.round(v.x * razmera), b = Math.round(v.y * razmera), nova = a !== w || b !== h; if (!nova && t - pre < 1 / p.slika() - .004) return; if (nova) { rt.setSize(a, b); w = a; h = b; } pre = t; const s = r.getRenderTarget(), x = r.shadowMap.enabled; r.shadowMap.enabled = false; r.setRenderTarget(rt); r.clear(); r.render(sc, k); r.setRenderTarget(s); r.shadowMap.enabled = x; },
+    otpusti() { p.otpusti(); rt.dispose(); g.dispose(); m.dispose(); } };
 }
 
 /** Sneg ili kiša oko lika: pahulje prolaze i ispred i iza njega. `dubina` je do koje daljine pada (kartica 9 m, duel 30 m). */

@@ -14,7 +14,7 @@ const slikaIz = async (baza, sta, vrednost) => {
 const slikaLika = (sta, vrednost) => slikaIz(SLIKA_LIKA, sta, vrednost);
 const auraSada = () => ORMAR.AURE.find(([id]) => id === S.ormar.aura)[2];
 const izgledLika = () => ({ odelo: ORMAR.odelo(S.ormar), misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() });
-const kljucIzgleda = (i) => JSON.stringify([i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
+const kljucIzgleda = (i) => JSON.stringify(['stav-2', i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
 
 let kljucScene = '';
 let presvuceno = null; // vrsta komada koji je upravo obučen, da zasija
@@ -28,8 +28,8 @@ function osveziScenu() {
   const slika = `lik3d/stadioni/${stadionSada()}-kartica.webp`;
   const st = el.querySelector('.stadion');
   if (st.getAttribute('src') !== slika) st.src = slika;
-  $('scena-vrh').innerHTML = tab === 'danas' ? vrhScene(danas) : tab === 'ormar' ? `<button class="okruglo" data-akcija="tab" data-v="danas" aria-label="Nazad na Danas">${ik('levo')}</button><span class="niz"><b>${Object.keys(S.ormar.ima).length}</b> od ${ORMAR.ukupno(S.ormar)}</span>` : '';
-  $('scena-dno').innerHTML = tab === 'danas' ? tvSemafor(danas) : '';
+  obnovi($('scena-vrh'), tab === 'danas' ? vrhScene(danas) : tab === 'ormar' ? `<button class="okruglo" data-akcija="tab" data-v="danas" aria-label="Nazad na Danas">${ik('levo')}</button><span class="niz"><b>${Object.keys(S.ormar.ima).length}</b> od ${ORMAR.ukupno(S.ormar)}</span>` : '');
+  obnovi($('scena-dno'), tab === 'danas' ? tvSemafor(danas) : '');
   if (!likUProzoru()) oziviScenu();
 }
 const likUProzoru = () => $('prozor').open && Boolean($('prozor').querySelector('.avatar')); // platno je jedno: dok je u prozoru, početna ga ne dira
@@ -205,7 +205,7 @@ const plocice = (stavke, u, buducnost) => `<div class="plocice">${stavke.map((s)
 // Kartica jednog dela dana: prsten postane loptica kad je poen osvojen, a cela kartica dobije boju terena.
 const karta = (d, telo, { podnaslov = '', kljuc = '', klasa = '' } = {}) => `<section class="karta ${klasa}${d.ima ? ' osvojena' : ''}" data-deo="${d.id}">
   <header><i class="poen-znak" role="img" aria-label="${d.ima ? 'Poen je osvojen' : 'Poen čeka'}"></i><h2>${d.ime}${podnaslov ? `<small>${podnaslov}</small>` : ''}</h2>
-    ${d.od && d.id !== 'oporavak' && d.id !== 'san' ? `<span class="karta-mera">${d.ura}<small>/${d.od}</small></span>` : ''}
+    ${d.od && d.id !== 'oporavak' && d.id !== 'san' ? `<span class="karta-mera"><b>${d.ura}</b><small>/${d.od}</small></span>` : ''}
     ${kljuc ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>` : ''}</header>${telo}</section>`;
 
 // ---------- trening dana i prevlačenje na drugi dan ----------
