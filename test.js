@@ -14,7 +14,7 @@ for (let n = 0; n < 6; n++) {
   assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
 }
 
-for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-gem.js', './test-duel.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-gem.js', './test-duel.js', './test-prikaz.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -690,6 +690,20 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
     if (otvori) assert.strictEqual(await sw.trazi('', 'navigate'), ' 1');
     assert.deepStrictEqual([await sw.trazi('lik3d/lik.gz'), await sw.trazi('sah.js')], ['', 'sah.js 1']);
   }
+  // vežbe pod istim brojem se ne proveravaju, prelaze u nov komplet i stižu sa mreže i dok nova objava čeka
+  const vezbe = { 'lik3d/vezbe/1/a.gz': 'a', 'lik3d/vezbe/1/b.gz': 'b' }; const s8 = { sada: { ...objava(1), ...vezbe } }; const k5 = skladiste();
+  await noviSw(k5, sa(s8)).install();
+  const pre = noviSw(k5, sa(s8)); await pre.trazi('lik3d/vezbe/1/a.gz'); await pre.posao();
+  s8.sada = { ...objava(2), ...vezbe }; const trazeno = [];
+  const s9 = noviSw(k5, (put, metod) => { trazeno.push(put); return sa(s8)(put, metod); });
+  await s9.trazi('', 'navigate'); await s9.posao();
+  assert.deepStrictEqual([trazeno.some((x) => x.startsWith('lik3d/vezbe/')), await s9.trazi('lik3d/vezbe/1/b.gz')], [false, 'b']);
+  assert.deepStrictEqual([await noviSw(k5, bezMreze).trazi('', 'navigate'), await noviSw(k5, bezMreze).trazi('lik3d/vezbe/1/a.gz')], [' 2', 'a']);
+  // skripta koju nova strana traži, a ovaj SW nema na spisku, ipak ulazi u komplet: strana iz kompleta mora da radi i bez mreže
+  s8.sada = { ...objava(3), '': '<script src="nova.js"></script>', 'nova.js': 'nova' };
+  const s10 = noviSw(k5, sa(s8)); await s10.trazi('', 'navigate'); await s10.posao();
+  await noviSw(k5, bezMreze).trazi('', 'navigate');
+  assert.strictEqual(await noviSw(k5, bezMreze).trazi('nova.js'), 'nova');
   // pun keš ne kvari odgovor sa mreže; bez ijednog kompleta ide mreža
   const k3 = skladiste(); k3.pun = true;
   await assert.rejects(noviSw(k3, sa(s6)).install());
@@ -700,5 +714,8 @@ import('./api/_podsetnik.mjs').then(({ proveriPretplatu, porukaZaDan }) => {
   const strana = require('node:fs').readFileSync('./index.html', 'utf8');
   for (const m of strana.matchAll(/<script src="([^"]+)"|ucitajSkriptu\('([^']+)'|url\("(fonts\/[^"]+)"|new Worker\('([^']+)'/g)) assert.ok(fajloviSw.includes(m[1] || m[2] || m[3] || m[4]), `nije u sw.js: ${m[0]}`);
   for (const f of fajloviSw) assert.ok(require('node:fs').existsSync(`./${f}`), f);
+  // telefon novu objavu prvo skida sw.js-om koji je sada na sajtu: i on mora da zna svaku skriptu nove strane (ili da je sam nađe u strani)
+  let saSajta = ''; try { saSajta = require('node:child_process').execFileSync('git', ['show', 'origin/main:sw.js'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* bez gita nema s čim da se poredi */ }
+  if (saSajta && !saSajta.includes('<script src=')) for (const m of strana.matchAll(/<script src="([^"]+)"/g)) assert.ok(saSajta.includes(`'${m[1]}'`), `sw.js sa sajta ne zna za ${m[1]}: prvo otvaranje posle objave bilo bi pokvareno`);
   console.log('Sve provere prolaze.');
 }).catch((e) => { console.error(e); process.exit(1); });

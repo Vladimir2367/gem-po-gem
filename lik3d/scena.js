@@ -1,7 +1,7 @@
 // Živ 3D teniser: na početnoj strani, u ormaru i u prozoru novog nivoa. Okreće se prstom, na dodir servira, udari forhend ili slavi.
 // Jedno platno i jedan lik za celu aplikaciju; platno se seli tamo gde ga kartica traži. Dok se model ne učita (ili ako ne može), vidi se mirna slika.
 import * as THREE from './three/three.module.js';
-import { ODBIJANJE, POKRETI, UGAO, odbijena, kamera as postaviKameru, izmedju, napravi, osvetli, poza, studio, traka, ucitaj, ucitajPehar, ucitajUdarce } from './lik3d.js';
+import { ODBIJANJE, POKRETI, UGAO, odbijena, kamera as postaviKameru, izmedju, napravi, osvetli, poza, studio, traka, ucitajOdelo, ucitajPehar, ucitajUdarce } from './lik3d.js';
 import { napraviPadavine, napraviPubliku, slikaPublike, svetloZa } from './tribina.js';
 
 const mirno = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,7 +65,7 @@ function meri(ms) {
 function petlja(ms) {
   radi = null; if (!S || !S.vidi || document.hidden || !S.platno.isConnected) return; meri(ms);
   const t = ms / 1000, dt = Math.min(.05, t - (S.kad || t)), zivo = S.pokret || S.vuce || S.sjaj || S.preliv || Math.abs(S.brzina) >= .02, skroluje = performance.now() - skrol < 160;
-  if (!zivo && S.crtan && (prekriven() || (skroluje && sporo) || ((skroluje || sporo) && ms - S.ms < 30))) return pokreni(); // ispod prozora se ne crta ništa, a dok se skroluje svaka druga slika
+  if (S.crtan && (prekriven() || (!zivo && ((skroluje && sporo) || ((skroluje || sporo) && ms - S.ms < 30))))) return pokreni(); // ispod prozora se ne crta ništa, a dok se skroluje svaka druga slika
   S.kad = t; S.ms = ms; S.dah = (S.dah || 0) + dt; if (!mera()) return pokreni();
   if (!S.vuce) { S.ugao += S.brzina * dt; S.brzina *= Math.exp(-dt * 3.2); if (!S.slobodno && !S.sjaj && Math.abs(S.brzina) < .3) S.ugao += (S.polazni + 2 * Math.PI * Math.round((S.ugao - S.polazni) / (2 * Math.PI)) - S.ugao) * Math.min(1, dt * 1.6); } // sam se vrati licem ka tebi
   if (S.lik.pehar && !S.pokret && !mirno && t - S.od > 7.5) dodir(); // na dodeli ga podiže iznova
@@ -115,20 +115,20 @@ async function ozivljenStadion(st) {
 /** Oživi karticu. `st`: { odelo, misici, umor, kosa, stav, potez, aura, sija, x, ugao, slobodno, stadion: { koji, doba, puno, zima, pada } }; `novo`: vrsta komada koji treba da zasija, ili true za slavlje. */
 let poziv = 0;
 export async function ozivi(el, st, novo = null, naPrvi = null) {
-  const moj = ++poziv, d = await ucitaj(); if (st.odelo?.pehar) await ucitajPehar().catch(() => {}); if (moj !== poziv || !el.isConnected) return; // bez tkanine za pehar majica je samo manje lepa
+  const moj = ++poziv, d = await ucitajOdelo([st.odelo]); if (st.odelo?.pehar) await ucitajPehar().catch(() => {}); if (moj !== poziv || !el.isConnected) return; // bez tkanine za pehar majica je samo manje lepa
   const jos = async () => { do await new Promise((r) => { setTimeout(r, 8); }); while (performance.now() - skrol < 200); return moj === poziv && S && el.isConnected; }; // predah između delova posla; dok prst skroluje, posao čeka
   const svetlo = st.stadion && svetloZa(st.stadion.koji, st.stadion.doba), kSvetla = st.stadion && `${st.stadion.koji}-${st.stadion.doba}`;
-  if (!S) { S = scena(svetlo); S.kSvetla = kSvetla; S.platno.addEventListener('webglcontextlost', (e) => { e.preventDefault(); zatvori(); }); }
+  if (!S) { S = scena(svetlo); S.kSvetla = kSvetla; S.platno.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const el = S?.domacin; zatvori(); el?.dispatchEvent(new CustomEvent('ugaslo', { bubbles: true })); }); }
   if (!await jos()) return;
   if (!S.s.environment) { S.st.dodajNebo(); if (!await jos()) return; }
   const { stav = 'stoji', potez = 'slavlje', aura = '#d9f04a', sija = false, x = 0, ugao = UGAO, slobodno = false, stadion = null, ...izgled } = st, kljuc = JSON.stringify(izgled), presvucen = S.kljuc !== kljuc, prvi = !S.lik;
   Object.assign(S, { stav, potez, boja: aura, sija, polazni: ugao, slobodno, naPrvi }); S.krug.material.uniforms.uB.value.set(aura); S.krug.material.uniforms.uJ.value = sija ? .5 : 0; S.sto.position.x = S.krug.position.x = x;
   if (presvucen && S.prevod) { await S.prevod; if (!await jos()) return; } // dok se šejderi prevode, stari lik mora da ostane: čekanje bi inače visilo zauvek
-  if (presvucen) { const l = napravi(d, izgled); if (S.lik) { S.sto.remove(S.lik.grupa); S.lik.otpusti(); } S.lik = l; S.sto.add(l.grupa); S.kljuc = kljuc; S.pokret = null; S.lopta = false; S.r.shadowMap.needsUpdate = true; } // isti materijali imaju isti program, pa presvlačenje ne prevodi šejdere
+  if (presvucen) { const l = napravi(d, izgled); if (S.lik) { S.sto.remove(S.lik.grupa); S.stari?.otpusti(); S.stari = S.lik; } S.lik = l; S.sto.add(l.grupa); S.kljuc = kljuc; S.pokret = null; S.lopta = false; S.r.shadowMap.needsUpdate = true; } // isti materijali imaju isti program, pa presvlačenje ne prevodi šejdere
   if (svetlo && S.kSvetla !== kSvetla) { S.kSvetla = kSvetla; osvetli(S.st, svetlo, [S.lik]); }
   if (prvi || S.domacin !== el) S.crtan = false;
   if (!await jos()) return;
-  await (S.prevod = S.r.compileAsync(S.s, S.kamera)); if (moj !== poziv || !S || !el.isConnected) return; // šejderi se prave u pozadini, skrol ne staje
+  await (S.prevod = S.r.compileAsync(S.s, S.kamera)); if (S?.stari) { S.stari.otpusti(); S.stari = null; } /* tek sad: dok neko nosi iste materijale, programi se ne brišu */ if (moj !== poziv || !S || !el.isConnected) return; // šejderi se prave u pozadini, skrol ne staje
   S.posmatrac?.disconnect(); if (S.domacin !== el) { S.domacin?.classList.remove('zivo'); S.ugao = ugao; } S.domacin = el; if (S.platno.parentNode !== el) el.append(S.platno); S.w = 0; S.vuce = false; S.brzina = 0; if (!el.dataset.prsti) { el.dataset.prsti = '1'; prsti(el); }
   if (prvi && mera()) { // prvo crtanje deo po deo, dok se vidi mirna slika: svaki deo u svom kadru napravi šejdere i pošalje teksturu
     S.vidi = false; kadarLika(performance.now() / 1000);
@@ -147,7 +147,7 @@ export async function ozivi(el, st, novo = null, naPrvi = null) {
 const M = 140, SS = 1.5, W0 = 3.4, H0 = 3.5, X0 = 1.7, Y0 = .25; // px po metru; velika slika oko stopala, pa se iseče na ćeliju
 /** `list` je LIST.ti iz lik.js ({ cel, kol, red }). Vraća { slika: Blob, ruka, udar } ili null ako je prekinuto. */
 export async function sliciceTerena(st, list, zivo = () => true) {
-  const d = await ucitajUdarce(), c = document.createElement('canvas'), { r, s, pod } = studio(c, { dpr: 1, senke: 1024 }); pod.visible = false; const VW = Math.round(W0 * M * SS), VH = Math.round(H0 * M * SS); r.setSize(VW, VH, false);
+  await ucitajOdelo([st.odelo]); const d = await ucitajUdarce(), c = document.createElement('canvas'), { r, s, pod } = studio(c, { dpr: 1, senke: 1024 }); pod.visible = false; const VW = Math.round(W0 * M * SS), VH = Math.round(H0 * M * SS); r.setSize(VW, VH, false);
   const fov = 12, D = H0 / 2 / Math.tan(fov * Math.PI / 360), e = 7 * Math.PI / 180, cy = H0 / 2 - Y0, k = new THREE.PerspectiveCamera(fov, W0 / H0, .1, 80); k.position.set(0, cy + Math.sin(e) * D, Math.cos(e) * D); k.lookAt(0, cy, 0); k.updateMatrixWorld();
   const { odelo, misici, kosa, umor } = st, l = napravi(d, { odelo: { ...odelo, torba: null, lopta: false, pehar: null }, misici, kosa, umor: 0 }), P = poza, mid = izmedju, mir = P('ceka'), sp = P('spreman'), za = P('fpri'), sti = P('stisni'), sl = P('slavi');
   const K = { mir, umor: mir, p1: mid(mir, sp, .5), p2: sp, p3: mid(sp, za, .35), p4: mid(sp, za, .75), p5: za, p6: mid(za, mir, .55), f1: mid(mir, sti, .5), f2: sti, f3: mid(sti, sl, .5), f4: sl, f5: mid(sl, mir, .5) };

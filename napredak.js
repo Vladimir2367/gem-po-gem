@@ -105,7 +105,8 @@ const kaRekordu = (rekord, log, telo, danas) => {
 const MISICI = ['Grudi', 'Leđa', 'Prednje rame', 'Bočno rame', 'Zadnje rame', 'Biceps', 'Triceps', 'Podlaktice', 'Stomak', 'Prednja loža', 'Zadnja loža', 'Zadnjica', 'Donja leđa', 'Listovi'];
 // [glavni, pomoćni, vežbe]
 const RADE = [
-  ['Grudi', ['Triceps', 'Prednje rame'], ['Ravni benč', 'Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Potisak na spravi sa pločama', 'Sklekovi', 'Sklekovi sa podignutim nogama']],
+  ['Grudi', ['Triceps', 'Prednje rame'], ['Ravni benč', 'Potisak bučicama na ravnoj klupi', 'Potisak na mašini za grudi', 'Potisak na spravi sa pločama', 'Sklekovi']],
+  ['Grudi', ['Prednje rame', 'Triceps'], ['Kosi benč', 'Kosi potisak bučicama', 'Kosi potisak na mašini', 'Kosi benč na Smit mašini', 'Sklekovi sa podignutim nogama']],
   ['Grudi', ['Prednje rame'], ['Leptir mašina', 'Ukrštanje sajli']],
   ['Leđa', [], ['Pulover na sajli']],
   ['Leđa', ['Biceps'], ['Visoko veslanje na mašini', 'T-veslanje', 'Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Zgib sa gumom', 'Australijski zgib', 'Lat mašina', 'Povlačenje V ručkom', 'Veslanje na mašini', 'Veslanje na sajli', 'Veslanje šipkom', 'Veslanje bučicom']],
@@ -124,8 +125,8 @@ const RADE = [
   ['Zadnja loža', ['Zadnjica'], ['Nožni pregib na lopti', 'GHD pregib']],
   ['Zadnjica', ['Prednja loža', 'Zadnja loža', 'Donja leđa'], ['Mrtvo dizanje trap šipkom']],
   ['Zadnja loža', ['Zadnjica', 'Donja leđa'], ['Rumunsko mrtvo dizanje', 'Rumunsko dizanje bučicama']],
-  ['Zadnjica', ['Zadnja loža'], ['Hip thrust', 'Glute bridge']],
-  ['Zadnjica', [], ['Abduktor', 'Odguravanje nogom na sajli']],
+  ['Zadnjica', ['Zadnja loža'], ['Hip thrust', 'Glute bridge', 'Odguravanje nogom na sajli']],
+  ['Zadnjica', [], ['Abduktor']],
   ['Donja leđa', ['Zadnjica', 'Zadnja loža'], ['Hiperekstenzije']],
   ['Listovi', [], ['Listovi', 'Listovi sedeći', 'Listovi na presi', 'Listovi sa bučicom']],
   ['Stomak', [], ['Dead bug', 'Plank', 'Bočni plank', 'Pallof press', 'Trbušnjaci na sajli', 'Trbušnjaci na kosoj klupi', 'Mašina za stomak', 'Podizanje kolena u visu', 'Podizanje nogu u visu', 'Podizanje nogu ležeći', 'Točak za stomak']],

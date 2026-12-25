@@ -622,7 +622,9 @@
   dialog#prozor[open]:not(.igra):not(.ceremonija):not(.bos-scena):not(.dodela) { animation: list-gore .44s var(--izlaz); }
   @keyframes list-gore { from { transform: translateY(100%); } }
   dialog.duh { position: fixed; inset: 0; pointer-events: none; animation: none; }
-  dialog.duh::backdrop { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  dialog.duh::backdrop { background: rgb(0 0 0 / .45); -webkit-backdrop-filter: none; backdrop-filter: none; animation: odmrak .27s ease-in forwards; } /* tama se gubi zajedno sa listom */
+  dialog.duh.vezba::backdrop { background: rgb(0 0 0 / .62); }
+  @keyframes odmrak { to { opacity: 0; } }
   /* godina: kvadratići se crtaju na platnu */
   .godina canvas { display: block; width: 100%; margin-top: 14px; }
   .godina-kljuc { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; font-size: .86rem; }
@@ -669,6 +671,7 @@
   .potvrda .raste { overflow-wrap: anywhere; }
   dialog::backdrop { background: rgb(0 0 0 / .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
   dialog[open]::backdrop { animation: zatamni .34s ease-out; }
+  dialog[data-spusten]::backdrop { opacity: 0; transition: opacity .22s ease-in; }
   /* proslava turnira: prozor sedi dole, teren sa konačnim rezultatom ostaje vidljiv gore */
   dialog.ceremonija { margin: auto auto calc(14px + env(safe-area-inset-bottom)); }
   :root:has(#prozor.ceremonija[open]) .setovi { display: none; } /* red nedelje već pripada novom turniru */
@@ -684,10 +687,32 @@
   .pehar circle { fill: var(--loptica); transform-box: fill-box; transform-origin: center; animation: odskok .7s var(--opruga) .95s both; }
   @keyframes iscrtaj { to { stroke-dashoffset: 0; } }
   .video { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; }
-  .kako-anim { position: relative; margin-top: 12px; aspect-ratio: 3 / 2; background: #fff; color: #191919; border-radius: 14px; overflow: hidden; }
-  .kako-anim img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .kako-anim img + img { position: absolute; inset: 0; background: #fff; animation: smena 1.8s steps(1) infinite; }
-  @keyframes smena { 0% { opacity: 0; } 50% { opacity: 1; } }
+  /* vežba u 3D-u: lik je na svojoj podlozi preko cele širine lista, a ispod njega loptica ide u tempu ponavljanja. List je pun, jer se zamućenje ne sme računati preko žive slike */
+  dialog#prozor.vezba { background: var(--okolina); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  dialog#prozor.vezba:not(.duh)::backdrop { background: rgb(0 0 0 / .62); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .vezba-scena { position: relative; margin: 8px -20px 0; height: min(100vw, 54dvh); overflow: hidden; touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; }
+  .vezba-scena:active { cursor: grabbing; }
+  .vezba-scena::before, .sprava-karta .slika { background: radial-gradient(50% 17% at 50% 84%, var(--teren) 30%, transparent) no-repeat; }
+  .vezba-scena::before { content: ""; position: absolute; inset: 0; }
+  .vezba-scena img, .vezba-platno { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .vezba-platno { transition: opacity .32s ease-out; }
+  .vezba-scena.ziva img, .vezba-scena.ziva::before { opacity: 0; transition: opacity .2s ease-out .22s; }
+  .vezba-scena::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--okolina), transparent) top / 100% 30px no-repeat, linear-gradient(transparent, var(--okolina)) bottom / 100% 24px no-repeat; pointer-events: none; } /* visoka ili široka sprava se gubi, a ne seče */
+  .vezba-pauza, .vezba-kg, .vezba-savet { z-index: 1; }
+  .vezba-pauza { position: absolute; right: 14px; bottom: 10px; display: none; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .3); color: var(--kreda); }
+  .vezba-scena.ziva .vezba-pauza { display: grid; }
+  .vezba-kg { position: absolute; left: 20px; top: 6px; font: 800 1.5rem/1 var(--naslovi); font-variant-numeric: tabular-nums; }
+  .vezba-kg small { font-size: .62em; font-weight: 700; color: var(--tekst2); }
+  .vezba-savet { position: absolute; right: 14px; top: 5px; padding: 5px 12px; border-radius: 999px; background: rgb(0 0 0 / .42); font-size: .84rem; opacity: 0; pointer-events: none; transition: opacity .3s; } /* podloga kao dugme za pauzu: na 20 od 96 vežbi ovde je sprava */
+  .vezba-scena.ziva .vezba-savet { opacity: 1; }
+  .vezba-tempo { position: relative; width: 184px; height: 14px; margin: 12px auto 0; background: linear-gradient(var(--kreda), var(--kreda)) 0 50% / 2px 14px no-repeat, linear-gradient(var(--kreda), var(--kreda)) 100% 50% / 2px 14px no-repeat, linear-gradient(rgb(244 246 242 / .34), rgb(244 246 242 / .34)) 50% 50% / 100% 2px no-repeat; }
+  .vezba-tempo i { position: absolute; left: -7px; top: 0; width: 14px; height: 14px; border-radius: 50%; background: var(--loptica); box-shadow: 0 2px 6px rgb(0 0 0 / .35); transform: translateX(92px); } /* sredina trake, kao pokret na slici koja čeka */
+  .vezba-faza { min-height: 1.2em; margin: 9px 0 0; font: 800 1.3rem/1.2 var(--naslovi); }
+  .vezba-misici { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 12px 0 0; padding: 0; list-style: none; font: 700 .98rem/1.2 var(--naslovi); }
+  .vezba-misici li { display: flex; align-items: center; gap: 7px; }
+  .vezba-misici li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--loptica); }
+  .vezba-misici li + li { color: var(--tekst2); }
+  .vezba-misici li + li::before { background: none; box-shadow: inset 0 0 0 2px var(--loptica); opacity: .75; }
   .serija { justify-content: center; margin-top: 6px; }
   .odbroj { margin: 0; font: 800 1.15rem/1.4 var(--naslovi); font-variant-numeric: tabular-nums; color: var(--loptica); }
   .odbroj:empty { display: none; }
@@ -869,7 +894,8 @@
   /* ---------- ormar ---------- */
   .vrste { display: flex; gap: 7px; margin: 14px -16px 0; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
   .vrste::-webkit-scrollbar { display: none; }
-  .vrste button { flex: none; min-height: 42px; padding: 6px 15px; border-radius: 999px; font: 700 1rem/1 var(--naslovi); }
+  dialog .vrste { margin-inline: -20px; padding-inline: 20px; }
+  .vrste button { flex: none; min-height: 44px; padding: 6px 15px; border-radius: 999px; font: 700 1rem/1 var(--naslovi); }
   .vrste small { margin-left: 6px; color: var(--tekst2); font-size: .85em; }
   .vrste [aria-selected=true] { background: var(--kreda); color: var(--okolina); }
   .vrste [aria-selected=true] small { color: inherit; opacity: .6; }
@@ -1066,8 +1092,8 @@
   dialog#teretana[open] { display: flex; flex-direction: column; }
   .t-vrh, .t-traka, .t-telo, .t-dno { width: 100%; max-width: 480px; margin-inline: auto; }
   .t-vrh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
-  .t-vrh .x { margin-left: -10px; color: var(--kreda); }
-  .t-vrh .akcija { margin-right: -10px; }
+  .t-vrh .x { width: 44px; min-height: 44px; margin-left: -12px; color: var(--kreda); }
+  .t-vrh .akcija { min-height: 44px; margin-right: -10px; }
   .t-traka { position: relative; height: 2px; margin-top: 4px; background: rgb(244 246 242 / .2); }
   .t-traka::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--kreda); transition: width .6s var(--izlaz); }
   .t-telo { flex: 1; min-height: 0; overflow-y: auto; padding-top: 26px; }
@@ -1085,10 +1111,13 @@
   /* lenjir: podeoci kao na traci do 100; sredina je izabrana vrednost, prst ga vuče, svaki podeok kvrcne */
   .lenjir { position: relative; display: flex; align-items: flex-end; height: 40px; margin-top: 2px; padding: 0 calc(50% - 7px); overflow-x: scroll; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; -webkit-mask: linear-gradient(90deg, transparent, #000 22% 78%, transparent); mask: linear-gradient(90deg, transparent, #000 22% 78%, transparent); }
   .lenjir::-webkit-scrollbar { display: none; }
-  .t-nema { display: block; margin: 0 auto 10px; min-height: 36px; font-size: .92rem; }
+  .t-nema { display: block; margin: -4px auto 6px; min-height: 44px; font-size: .92rem; }
   .t-naslov h1 small { display: block; margin-top: 4px; font: 400 .95rem/1.3 var(--tekst-pismo, system-ui); color: var(--tekst2); }
-  .t-sprava { flex: none; padding: 0; min-height: 0; background: none; border: 0; }
-  .t-sprava img { display: block; width: 58px; height: 58px; border-radius: 14px; object-fit: cover; }
+  .t-naslov h1.dugo { font-size: 1.7rem; }
+  .t-sprava { position: relative; flex: none; padding: 0; min-height: 0; background: none; border: 0; }
+  .t-sprava img { display: block; width: min(112px, 27vw); aspect-ratio: 1; margin: -18px 0 -13px; object-fit: contain; background: radial-gradient(50% 17% at 50% 84%, var(--teren) 30%, transparent) no-repeat; }
+  .t-sprava .ik { position: absolute; right: 0; bottom: -10px; width: 28px; height: 28px; padding: 4px; border-radius: 50%; background: rgb(0 0 0 / .42); }
+  .t-sprava img.moja { width: 58px; height: 58px; margin: 0; border-radius: 14px; object-fit: cover; }
   .t-sprava img[hidden], .sprava-velika[hidden] { display: none; }
   .sprava-velika { display: block; width: 100%; max-height: 260px; margin: 12px 0; border-radius: 18px; object-fit: cover; }
   /* ---------- moja teretana ---------- */
@@ -1137,12 +1166,13 @@
   .segmenti.vazni { grid-template-columns: repeat(4, 1fr); }
   .sprave-mreza { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
   .sprava-karta { display: grid; gap: 4px; padding: 0 0 12px; border: 0; border-radius: 18px; background: rgb(244 246 242 / .06); overflow: hidden; text-align: left; align-content: start; }
-  .sprava-karta img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #e9ecea; }
+  .sprava-karta .slika { display: block; aspect-ratio: 1; }
+  .sprava-karta img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .sprava-karta b { padding: 6px 12px 0; font: 800 1.05rem/1.15 var(--naslovi); }
-  .sprava-karta em { display: flex; align-items: center; gap: 5px; padding: 1px 12px 2px; font: 700 .86rem/1.2 var(--naslovi); }
-  .sprava-karta em .ik { width: 15px; height: 15px; }
-  .vezba-slicica { flex: none; width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: #e9ecea; }
-  .sprava-karta small { padding: 0 12px; color: var(--tekst2); font-size: .84rem; }
+  dialog .grupa { margin: 20px 0 0; text-align: left; }
+  .grupa + .sprave-mreza { margin-top: 10px; }
+  .sprava-karta:last-child:nth-child(odd) { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; align-items: center; padding: 0; } /* poslednja sama u redu: slika levo, ime desno, bez rupe */
+  .vezba-slicica { flex: none; align-self: start; width: 84px; height: 84px; border-radius: 14px; object-fit: contain; background: radial-gradient(50% 17% at 50% 84%, var(--teren) 30%, transparent) no-repeat, rgb(244 246 242 / .05); }
   .lenjir i { flex: 0 0 14px; height: 13px; scroll-snap-align: center; background: linear-gradient(rgb(244 246 242 / .4) 0 0) 50% 0 / 1.5px 100% no-repeat; }
   .lenjir .deset { height: 22px; background-image: linear-gradient(rgb(244 246 242 / .75) 0 0); }
   .t-broj { position: relative; }
@@ -1199,6 +1229,7 @@
   .t-plan .sledece .t-plan-red::before { background: none; box-shadow: inset 0 0 0 2px var(--loptica); }
   .t-plan .sad .t-plan-opis { color: var(--kreda); }
   .t-plan .preskoceno .t-plan-opis::after { content: " · kasnije"; }
+  .t-plan .preskoceno .t-plan-opis:empty::after { content: "kasnije"; }
   @media (hover: hover) { button.t-plan-red:hover { background: rgb(244 246 242 / .04); } }
   .kreni .ik { width: 20px; height: 20px; fill: currentColor; }
   #poruka { position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(90px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 28px)); margin: 0 auto; padding: 12px 16px; border-radius: 18px; text-align: center; pointer-events: none; opacity: 0; transform: translateY(10px) scale(.97); translate: 0 var(--dno, 0px); transition: opacity .25s, transform .4s var(--izlaz); }
@@ -1214,8 +1245,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-    .kako-anim { aspect-ratio: auto; }
-    .kako-anim img + img { position: static; animation: none !important; }
   }
 </style>
 </head>
@@ -3245,9 +3274,11 @@ function konfete(n = 40) {
 function prozor(html) {
   const p = $('prozor');
   p.classList.remove('igra'); // ceo ekran samo za mini tenis, on ga sam vrati
+  ugasiVezbu();
   p.innerHTML = html;
   if (!p.open) p.showModal();
   pratiLika(p);
+  upaliVezbu(p);
 }
 
 function nagradi(nivoPre) {
@@ -3267,7 +3298,8 @@ function nagradi(nivoPre) {
 }
 
 $('prozor').addEventListener('close', () => {
-  $('prozor').classList.remove('list', 'bos-scena', 'paket', 'dodela', 'kolo');
+  $('prozor').classList.remove('list', 'bos-scena', 'paket', 'dodela', 'kolo', 'vezba');
+  ugasiVezbu();
   kljucScene = '';
   osveziScenu(); // 3D platno se vraća iz prozora na scenu
   if (T && $('teretana').open) crtajTeretanu();
@@ -3873,8 +3905,9 @@ function crtajTeretanu() {
         <button data-akcija="teretanaBroj" data-v="${sta}" data-smer="1" aria-label="${natpis} više">+</button></div>
       ${lenjir(sta)}</div>`;
   d.innerHTML = `${vrh}<div class="t-telo">${vest}
-      <div class="t-naslov"><h1 tabindex="-1">${esc(ime)}${S.sala?.sprave?.[ime]?.opis ? `<small>${esc(S.sala.sprave[ime].opis)}</small>` : ''}</h1><button class="t-sprava" data-akcija="vezba" data-id="${esc(st.id)}" aria-label="Tvoja sprava i kako se radi"><img data-sprava="${esc(ime)}" alt="" hidden></button>${info}</div>
-      <p class="t-tacke" role="img" aria-label="Serija ${T.sets.length + 1} od ${T.serije}">${Array.from({ length: T.serije }, (_, i) => `<i class="${i < T.sets.length ? 'gotova' : i === T.sets.length ? 'sad' : ''}"></i>`).join('')}<span>Serija ${T.sets.length + 1} od ${T.serije}</span></p>
+      <div class="t-naslov"><div class="raste"><h1 tabindex="-1"${ime.length > 24 ? ' class="dugo"' : ''}>${esc(ime)}${S.sala?.sprave?.[ime]?.opis ? `<small>${esc(S.sala.sprave[ime].opis)}</small>` : ''}</h1>
+        <p class="t-tacke" role="img" aria-label="Serija ${T.sets.length + 1} od ${T.serije}">${Array.from({ length: T.serije }, (_, i) => `<i class="${i < T.sets.length ? 'gotova' : i === T.sets.length ? 'sad' : ''}"></i>`).join('')}<span>Serija ${T.sets.length + 1} od ${T.serije}</span></p></div>
+        ${info ? `<button class="t-sprava" data-akcija="vezba" data-id="${esc(st.id)}" aria-label="Kako se radi: ${esc(ime)}"><img src="${slikaVezbe(ime)}" data-sprava="${esc(ime)}" alt="">${ik('info')}</button>` : `<span class="t-sprava"><img data-sprava="${esc(ime)}" alt="" hidden></span>`}</div>
       <div class="t-brojevi">${m.sek ? '' : polje('kg', saTelom ? 'kg dodatno' : 'kg')}${polje('pon', m.sek ? 'sekundi' : 'ponavljanja')}</div>
       <p class="t-kako">${kako}</p>
       <p class="sivo" id="t-sipka">${tekstSipke(ime)}</p>
@@ -4003,12 +4036,12 @@ function prikaziVezbu(id, ime) {
   const [folder, kako] = VEZBE[v];
   const opcije = original ? [original, ...VEZBE[original][2]].filter((o) => o !== v) : [];
   const video = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${folder.replace(/[_-]+/g, ' ')} exercise form`)}`;
-  const slika = (i, opis) => `<img src="${SLIKE}${folder}/${i}.jpg" alt="${v}: ${opis}" onerror="this.parentNode.textContent='Slika se ne učitava (treba internet).'">`;
   const izbor = (tekst, uvek, klasa) => `<button class="${klasa}" data-akcija="zameni" data-id="${esc(id)}" data-ime="${v}" data-uvek="${uvek}">${tekst}</button>`;
-  prozor(`<h1>${v}</h1>
-    <img class="sprava-velika" data-sprava="${v}" alt="Tvoja sprava" hidden>
-    <div class="kako-anim">${slika(0, 'početni položaj')}${slika(1, 'krajnji položaj')}</div>
+  prozor(`<h1 tabindex="-1" autofocus>${v}</h1>
+    ${scenaVezbe(v, kgNaSpravi(s, v))}
+    ${redMisica(v)}
     <p>${kako}</p>
+    <img class="sprava-velika" data-sprava="${v}" alt="Tvoja sprava" hidden>
     <a class="video" href="${video}" target="_blank" rel="noopener">${ik('video')}Pogledaj video</a>
     ${v !== trenutna && izabran >= danasKljuc() && !S.log?.[izabran]?.[id] ? `<p class="sivo">Zameni „${trenutna}“ ovom vežbom:</p><div class="red">${izbor('Samo ovaj dan', '', 'glavno')}${izbor('Uvek ubuduće', '1', '')}</div>` : ''}
     ${opcije.length ? `<p class="sivo">Nema sprave ili ti se ne radi? Dodirni zamenu:</p><div class="opcije">${opcije.map((o) => `<button class="malo" data-akcija="vezba" data-id="${esc(id)}" data-ime="${o}">${o}</button>`).join('')}</div>` : ''}
@@ -4431,6 +4464,7 @@ const AKCIJE = {
     poruka('Plan je učitan. Prvi korak je samo da odeš.');
   },
   vezba: (d) => prikaziVezbu(d.id, d.ime),
+  vezbaPauza: () => vezbaPauza(),
   upis: (d) => prikaziUpis(d.id),
   serija: (d) => {
     const redovi = [...$('serije').children];
@@ -4569,7 +4603,7 @@ const AKCIJE = {
   slikajSpravu: () => $('sprava-slika').click(),
   spravaTeg: (d) => pomeriTegSprave(d.v, +d.smer),
   nemaTega: zapamtiDaNema,
-  katalog: (d) => { if (d.v) grupaKataloga = d.v; prozorKataloga(); },
+  katalog: (d) => { if (d.v) grupaKataloga = d.v; prozorKataloga(d.mesto); },
   onaSprava: (d) => prozorOneSprave(d.ime),
   vezbeTeretane: () => prozorTeretane(),
   primiTeretanu,
@@ -4750,6 +4784,7 @@ const AKCIJE = {
     T.izbor = d.id;
     T.id = null;
     T.preskocene = T.preskocene.filter((x) => x !== d.id);
+    if (T.pregled) return AKCIJE.teretanaKreni(); // iz pregleda dodir na vežbu odmah kreće od nje, kao što i piše
     sacuvajT();
     haptika();
     crtajTeretanu();
@@ -4983,7 +5018,7 @@ $('prikaz').addEventListener('touchend', () => {
   let dy = 0;
   p.addEventListener('touchstart', (e) => {
     y0 = null;
-    if (p.classList.contains('igra') || p.scrollTop > 0 || e.target.closest('input, textarea, select, .tocak, .tockovi, .segmenti, .kako-anim')) return;
+    if (p.classList.contains('igra') || p.scrollTop > 0 || e.target.closest('input, textarea, select, .tocak, .tockovi, .segmenti, .vezba-scena')) return;
     y0 = e.touches[0].clientY;
     dy = 0;
   }, { passive: true });
@@ -4999,7 +5034,8 @@ $('prikaz').addEventListener('touchend', () => {
     if (dy > 110) {
       haptika();
       if (mirno) return p.close();
-      p.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(105%)' }], { duration: 220, easing: 'ease-in' }).onfinish = () => { p.dataset.spusten = 1; p.close(); };
+      p.dataset.spusten = 1; // uz to i tama iza lista nestaje dok silazi (CSS)
+      p.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(105%)' }], { duration: 220, easing: 'ease-in' }).onfinish = () => p.close();
     } else if (dy > 0 && !mirno) p.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.16, 1, .3, 1)' });
   });
 })();
@@ -5102,13 +5138,14 @@ setInterval(proveriStadion, 30000);
 proveriStadion();
 samPromeniPlan();
 // slika stadiona koja ne stigne (bez interneta, prvi put) ne sme da ostavi ikonicu pokvarene slike
-for (const v of ['error', 'load']) document.addEventListener(v, (e) => { if (e.target.matches?.('.stadion, .duel-teren')) e.target.style.visibility = v === 'error' ? 'hidden' : ''; }, true);
+for (const v of ['error', 'load']) document.addEventListener(v, (e) => { if (e.target.matches?.('.stadion, .duel-teren, .vezba-slicica, .sprava-karta img, .vezba-scena img, .t-sprava img')) e.target.style.visibility = v === 'error' ? 'hidden' : ''; }, true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   proveriDan();
   pokupiZamku();
   proveriDremku();
   setTimeout(pitajSan, 500);
+  setTimeout(spremiVezbe, 20000);
   if (pauzaDo > Date.now() && (!budan || budan.released)) navigator.wakeLock?.request('screen').then((b) => { budan = b; }, () => {}); // iPhone pušta zaključavanje kad se ekran ugasi
 });
 addEventListener('storage', (e) => {
@@ -5148,6 +5185,7 @@ const krajPrethodnih = zatvoriDane();
 proveriKraj();
 sacuvaj();
 crtaj();
+setTimeout(spremiVezbe, 20000); // da pokreti vežbi rade i kad u teretani nema mreže
 setTimeout(() => { uskladiTablu(); javiKraj(krajPrethodnih); proveriSezonu(); setTimeout(pitajSan, 700); }, 600); // kazne za propuštene dane se vide kako stižu
 setTimeout(ucitajZvuk, 1000);
 if (prviPut || noviPocetak) {
@@ -5181,6 +5219,7 @@ if (paliBosovi.length) setTimeout(() => { sacuvaj(); scenaBosa(paliBosovi); }, 9
 postaviZnacku();
 posaljiOblak().catch(() => {}); // bez mreže: proba ponovo pri sledećem otvaranju
 zakaziVidzet();
+navigator.storage?.persist?.().catch(() => {}); // iPhone inače sme da obriše sve podatke sajta kad mu ponestane mesta
 // rad bez interneta, samo na pravoj adresi (https), da lokalni pregled ne pamti stare fajlove
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>

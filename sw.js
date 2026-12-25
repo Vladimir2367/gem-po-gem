@@ -11,6 +11,10 @@ const FAJLOVI = [
   'zvuci/udarac.mp3', 'zvuci/odskok.mp3', 'zvuci/povik.mp3',
 ].map((f) => new URL(f, STRANA).href);
 
+// Pokreti i slike vežbi (vezbe.js): pod istim brojem se nikad ne menjaju, pa se posle prvog skidanja ne proveravaju; stari broj ne ide u nov komplet.
+const VEZBE = new URL('lik3d/vezbe/', STRANA).href;
+const VEZBE_SADA = VEZBE + '1/';
+
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(proveri()); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
@@ -49,15 +53,16 @@ const kompleti = async () => Promise.all((await caches.keys()).filter((k) => k.s
 // Poredi poslednji komplet sa serverom i, ako je stigla nova objava, skine je u nov komplet.
 async function proveri() {
   const stari = (await kompleti()).filter(ceo).at(-1);
-  const sve = [...new Set([...FAJLOVI, ...(stari ? stari.oznake.keys() : [])])];
+  const sve = [...new Set([...FAJLOVI, ...(stari ? [...stari.oznake.keys()].filter((u) => !u.startsWith(VEZBE) || u.startsWith(VEZBE_SADA)) : [])])];
   const naServeru = () => Promise.all(sve.map(async (u) => {
+    if (u.startsWith(VEZBE_SADA)) return stari.oznake.get(u) || 'ista';
     const o = await fetch(u, { method: 'HEAD', cache: 'no-store' });
     if (!o.ok && (o.status !== 404 || FAJLOVI.includes(u))) throw new Error(`${o.status} ${u}`);
     return o.ok ? oznaka(o) : ''; // '' je fajl kog više nema
   }));
   const sada = await naServeru();
-  const isti = new Set(sve.filter((u, i) => sada[i] && sada[i] === stari?.oznake.get(u)));
-  if (isti.size === sve.length) return;
+  const isti = new Set(sve.filter((u, i) => u.startsWith(VEZBE_SADA) || (sada[i] && sada[i] === stari?.oznake.get(u))));
+  if (isti.size === sve.length) return Promise.all([...stari.oznake.keys()].filter((u) => u.startsWith(VEZBE) && !u.startsWith(VEZBE_SADA)).map(async (u) => (await caches.open(stari.ime)).delete(u))); // vežbe starog broja je preneo prethodni SW
 
   const kes = stari && await caches.open(stari.ime);
   const nov = await caches.open(KES + Math.max(Date.now(), stari ? +stari.ime.slice(KES.length) + 1 : 0)); // sat na telefonu ume da se vrati
@@ -69,7 +74,9 @@ async function proveri() {
   const prenesi = async (u) => upisi(nov, u, await donesi(u));
   const veliki = sve.filter((u) => !FAJLOVI.includes(u));
   const strana = await donesi(STRANA);
-  await Promise.all([...FAJLOVI.slice(1), ...veliki.filter((u) => isti.has(u))].map(prenesi));
+  // skripta koju nova strana traži, a ovaj (stari) SW je još nema na spisku: bez nje se strana iz kompleta otvori pokvarena
+  const nove = [...(await strana.clone().text()).matchAll(/<script src="([^"]+)"/g)].map((m) => new URL(m[1], STRANA).href).filter((u) => !sve.includes(u));
+  await Promise.all([...FAJLOVI.slice(1), ...nove, ...veliki.filter((u) => isti.has(u))].map(prenesi));
   if ((await naServeru()).join() !== sada.join()) throw new Error('nova objava usred skidanja');
   await upisi(nov, STRANA, strana);
   if (stari) for (const p of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) p.postMessage('nova-objava');
@@ -78,12 +85,14 @@ async function proveri() {
 }
 
 let komplet; // iz kog je otvorena strana; kad se SW u međuvremenu ugasi, to je najstariji ceo (noviji čeka sledeće otvaranje)
-let provera; // jedna dok je SW budan
+let provera; // najviše jedna u minutu
+let proverena = 0;
 
 async function strana(e) {
   const svi = await kompleti();
   komplet = svi.filter(ceo).at(-1)?.ime;
   await Promise.all((await caches.keys()).filter((k) => k !== komplet).map((k) => caches.delete(k))); // i keš od pre kompleta; pre provere, da ga ona ne otvori iznova
+  proverena = Date.now();
   provera = proveri().catch(() => {}); // bez mreže: sledeći put
   e.waitUntil(provera);
   if (!svi.every(ceo)) { // nova objava je prošli put nađena, ali nije cela skinuta: sačekaj je, najviše 1,5 s
@@ -100,8 +109,9 @@ async function fajl(e) {
   const kes = komplet && await caches.open(komplet);
   const imam = await kes?.match(e.request, { ignoreSearch: true, ignoreVary: true });
   if (imam) return imam;
-  if (kes) { // nema ga u kompletu: sa mreže sme samo ako tamo nije nova objava (njen komplet posle provere stoji pored našeg)
-    await (provera ??= proveri().catch(() => {}));
+  if (kes && !e.request.url.startsWith(VEZBE_SADA)) { // vežbe se pod istim brojem ne menjaju, pa smeju uvek; ostalog nema u kompletu: sa mreže sme samo ako tamo nije nova objava (njen komplet posle provere stoji pored našeg)
+    if (Date.now() - proverena > 60000) { proverena = Date.now(); provera = proveri().catch(() => {}); } // aplikacija stoji otvorena danima, a objava stigne za to vreme
+    await provera;
     if ((await kompleti()).length > 1) return Response.error();
   }
   const o = await fetch(e.request);

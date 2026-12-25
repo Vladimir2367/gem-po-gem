@@ -1,7 +1,7 @@
 // Film nedelje u 3D-u: kadrovi, doba dana, usporenja i prelazi. Sve je funkcija vremena, pa slika za slikom ispada isto na svakom telefonu.
 // Šta piše u kadru i koliko traje zna snimak.js; ovde je samo šta se vidi. Natpise crta snimak.js, iza lika i ispred njega.
 import * as THREE from './three/three.module.js';
-import { ODBIJANJE, POKRETI, napravi, odbijena, osvetli, poza, studio, traka, ucitajPehar, ucitajUdarce } from './lik3d.js';
+import { ODBIJANJE, POKRETI, napravi, odbijena, osvetli, poza, studio, traka, ucitajOdelo, ucitajPehar, ucitajUdarce } from './lik3d.js';
 import { napraviPubliku, svetloZa } from './tribina.js';
 
 export const W = 1080, H = 1920;
@@ -23,7 +23,7 @@ const ucitajSliku = (src) => new Promise((da, ne) => { const i = new Image(); i.
 
 /** `kadrovi`: [{ id, od, traje, … }] iz snimak.js; `natpis(sloj, x, kadar, u)` crta tekst ('iza' lika ili 'ispred'); `odece` je do četiri odela za dane u nedelji. Vraća { crtaj(x, t), otpusti }. */
 export async function napraviSnimak({ izgled, odece = [], stadion, rival = null, pehar = null, kadrovi, natpis, teren = null }) {
-  const d = await ucitajUdarce(); if (pehar) await ucitajPehar();
+  await ucitajOdelo([izgled.odelo, ...odece, { majica: rival }]); const d = await ucitajUdarce(); if (pehar) await ucitajPehar();
   const { koji } = stadion, dobaZa = (id, doba) => (koji === 'dvorana' ? 'dan' : koji === 'noc' ? 'noc' : KAM[id].sva ? doba : 'zalazak'), slike = {}, slikaZa = async (id, doba) => { const k = `${dobaZa(id, doba)}-${KAM[id].slika}`; slike[k] ??= await ucitajSliku(`${new URL('.', import.meta.url).href}stadioni/${koji}-${k}.webp`); };
   await Promise.all([...['jutro', 'dan', 'zalazak', 'noc'].flatMap((q) => [slikaZa('kartica', q), slikaZa('uvod', q)]), ...['odozdo', 'bok', 'preko'].map((id) => slikaZa(id, 'zalazak'))]);
   const platno = document.createElement('canvas'), prvo = dobaZa('kartica', 'zalazak'), st = studio(platno, { dpr: 1, senke: 2048, svetlo: svetloZa(koji, prvo) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(30, 1, .05, 120); r.setSize(W, H, false);

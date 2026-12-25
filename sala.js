@@ -86,7 +86,7 @@ const adresaSprave = async (ime) => {
 };
 // Svaki <img data-sprava="ime"> dobije tvoju sliku ako postoji; bez nje ostaje sakriven, a uz njega se vidi ikonica.
 function pokaziSprave(koren = document) {
-  koren.querySelectorAll('img[data-sprava]:not([src])').forEach(async (el) => { const a = await adresaSprave(el.dataset.sprava); if (a) { el.src = a; el.hidden = false; } });
+  koren.querySelectorAll('img[data-sprava]:not(.moja)').forEach(async (el) => { const a = await adresaSprave(el.dataset.sprava); if (a) { el.src = a; el.hidden = false; el.classList.add('moja'); } });
 }
 const imaTeg = (ime) => ['klin', 'ploce'].includes(SALA.vrsta(ime, S.sala)) && (POCETNE[ime] > 0 || (!(ime in POCETNE) && Object.values(S.log || {}).some((d) => Object.values(d).some((z) => z.ime === ime && z.sets.some(([kg]) => kg > 0)))));
 // Sprave koje stvarno koristiš: iz plana i iz upisa.
@@ -165,7 +165,7 @@ async function sacuvajSlikuSprave(fajl) {
     await slikaIz(SLIKE_SPRAVA, ime, await smanji(fajl));
     adreseSprava.delete(ime);
     const el = $('prozor').querySelector('img[data-sprava]');
-    el?.removeAttribute('src');
+    el?.classList.remove('moja');
     pokaziSprave($('prozor'));
     haptika();
   } catch { poruka('Slika nije mogla da se sačuva. Probaj još jednom.'); }
@@ -195,7 +195,7 @@ function zapamtiDaNema() {
 const GRUPE_KATALOGA = ['Grudi', 'Leđa', 'Ramena', 'Ruke', 'Noge', 'Stomak'];
 const grupaVezbe = (ime) => GRUPE_TRENINGA[misiciVezbe(ime, S.misici)?.[0]];
 let grupaKataloga = 'Grudi';
-// Sprave prepoznate na slikama koje je teretana objavila (24. 12. 2026). Ostale su u katalogu, samo bez oznake.
+// Sprave prepoznate na slikama koje je teretana objavila (24. 12. 2026). Ostale su u katalogu u drugoj grupi.
 const VIDJENE = new Set(['Lat mašina', 'Povlačenje V ručkom', 'Veslanje na sajli', 'Pulover na sajli', 'T-veslanje', 'Visoko veslanje na mašini', 'Ukrštanje sajli', 'Potisak na spravi sa pločama', 'Kosi benč na Smit mašini', 'Potisak za ramena na Smit mašini', 'Lateralno na sajli', 'Zadnje rame na sajli', 'Face pull', 'Biceps na sajli', 'Čekić na sajli', 'Skotova klupa', 'Triceps na sajli', 'Triceps iznad glave', 'Čučanj na Smit mašini', 'Guranje saonica', 'Mrtvo dizanje trap šipkom', 'GHD pregib', 'Hiperekstenzije', 'Trbušnjaci na sajli', 'Trbušnjaci na kosoj klupi']);
 const BEZ_STUBICA = ['Skotova klupa', 'Hiperekstenzije', 'GHD pregib', 'Mrtvo dizanje trap šipkom', 'Trbušnjaci na kosoj klupi']; // sprave bez svog tega, a ipak u katalogu
 
@@ -211,7 +211,7 @@ const zameneZaTeretanu = () => { const danas = danasKljuc(); const uPlanu = new 
 const redTeretane = () => { const n = localStorage.getItem(VEZBE_KLJUC) ? 0 : zameneZaTeretanu().length; return n ? poziv('vezbeTeretane', 'trening', 'Vežbe za tvoju teretanu', `${n} ${mnozina(n, 'zamena', 'zamene', 'zamena')}`, 'na-redu') : ''; };
 function prozorTeretane() {
   prozor(`<h1 tabindex="-1" autofocus>Vežbe za tvoju teretanu</h1><p class="sivo">Pogledao sam sprave koje imaš. Ovo bih zamenio; broj serija ostaje isti. Isključi ono što nećeš.</p>
-    <ul class="plan-izmene">${zameneZaTeretanu().map(([staro, novo, zasto]) => `<li><label><img class="vezba-slicica" src="${SLIKE}${VEZBE[novo][0]}/1.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="raste"><b>${novo}</b><span class="sivo">umesto: ${staro.toLowerCase()}</span><span class="sivo">${zasto}</span></span><input type="checkbox" switch data-zamena="${staro}" checked aria-label="Prihvati: ${novo}"></label></li>`).join('')}</ul>
+    <ul class="plan-izmene">${zameneZaTeretanu().map(([staro, novo, zasto]) => `<li><label><img class="vezba-slicica" src="${slikaVezbe(novo)}" alt="" loading="lazy"><span class="raste"><b>${novo}</b><span class="sivo">umesto: ${staro.toLowerCase()}</span><span class="sivo">${zasto}</span></span><input type="checkbox" switch data-zamena="${staro}" checked aria-label="Prihvati: ${novo}"></label></li>`).join('')}</ul>
     <button class="glavno siroko" data-akcija="primiTeretanu">Stavi u plan</button><button class="akcija slaba san-kraj" data-akcija="odbijTeretanu">Ostavi kako jeste</button>`);
   $('prozor').classList.add('list');
 }
@@ -226,28 +226,34 @@ function primiTeretanu() {
   vratiPotez = () => { S.stalne = pre; localStorage.removeItem(VEZBE_KLJUC); osvezi(); poruka('Vraćeno.'); };
   poruka(`U planu: ${izabrane.length} ${mnozina(izabrane.length, 'nova vežba', 'nove vežbe', 'novih vežbi')}. <button class="akcija jaka" data-akcija="vratiPotez">Vrati</button>`, true);
 }
-const kartaSprave = (ime) => `<button class="sprava-karta" data-akcija="onaSprava" data-ime="${esc(ime)}"><img src="${SLIKE}${VEZBE[ime][0]}/0.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${esc(ime)}</b>${VIDJENE.has(ime) ? `<em>${ik('kvacica', 'mala')}ima u tvojoj teretani</em>` : ''}<small>${VEZBE[ime][1]}</small></button>`;
-function prozorKataloga() {
-  const imena = Object.keys(VEZBE).filter((ime) => (['klin', 'ploce', 'smit'].includes(SALA.vrsta(ime)) && POCETNE[ime] > 0 || BEZ_STUBICA.includes(ime)) && grupaVezbe(ime) === grupaKataloga).sort((a, b) => VIDJENE.has(b) - VIDJENE.has(a));
-  prozor(`<h1 tabindex="-1" autofocus>Koja je ovo sprava?</h1><p class="sivo">Nađi sliku koja liči na spravu ispred tebe. Ispod piše kako se radi, a dodir otvara pokret i mišiće.</p>
+const kartaSprave = (ime) => `<button class="sprava-karta" data-akcija="onaSprava" data-ime="${esc(ime)}"><span class="slika"><img src="${slikaVezbe(ime)}" alt="" loading="lazy"></span><b>${esc(ime)}</b></button>`;
+function prozorKataloga(mesto = 0) {
+  const imena = Object.keys(VEZBE).filter((ime) => (['klin', 'ploce', 'smit'].includes(SALA.vrsta(ime)) && POCETNE[ime] > 0 || BEZ_STUBICA.includes(ime)) && grupaVezbe(ime) === grupaKataloga);
+  const deo = (natpis, v) => (v.length ? `<h2 class="grupa">${natpis}</h2><div class="sprave-mreza">${v.map(kartaSprave).join('')}</div>` : '');
+  prozor(`<h1 tabindex="-1" autofocus>Koja je ovo sprava?</h1><p class="sivo">Dodirni sliku da vidiš pokret i kako se radi.</p>
     <div class="vrste" role="tablist">${GRUPE_KATALOGA.map((g) => `<button role="tab" data-akcija="katalog" data-v="${g}" aria-selected="${g === grupaKataloga}">${g}</button>`).join('')}</div>
-    <div class="sprave-mreza">${imena.map(kartaSprave).join('')}</div>
+    ${deo('Ima u tvojoj teretani', imena.filter((ime) => VIDJENE.has(ime)))}${deo('Ostale sprave', imena.filter((ime) => !VIDJENE.has(ime)))}
     <p class="sivo">Nema je? Slikaj je i pošalji mi u razgovoru, pa je dodajem.</p>
     <button class="siroko" data-akcija="zatvori">Zatvori</button>`);
-  $('prozor').scrollTop = 0;
+  const p = $('prozor');
+  p.classList.add('vezba'); // ista puna podloga kao list vežbe: prelaz iz jednog u drugi ne bljesne
+  p.querySelector('.vrste [aria-selected=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
+  p.scrollTop = mesto;
 }
 function prozorOneSprave(ime) {
-  const [folder, kako] = VEZBE[ime];
-  const [glavni, ...pomocni] = misiciVezbe(ime, S.misici);
+  const mesto = $('prozor').querySelector('.sprave-mreza') ? $('prozor').scrollTop : 0; // „Nazad na slike“ vraća tamo gde si stao
+  const [, kako] = VEZBE[ime];
+  const [glavni] = misiciVezbe(ime, S.misici);
   const danas = danasKljuc();
   const dani = [...new Set(S.training.filter((t) => t.day !== undefined && t.from <= danas && (!t.to || t.to > danas)).map((t) => t.day))].sort();
   const vecIma = S.training.some((t) => (!t.to || t.to > danas) && imeVezbe(tekstZa(t, danas)) === ime);
   const umesto = [...new Set(S.training.filter((t) => t.from <= danas && (!t.to || t.to > danas)).map((t) => imeVezbe(tekstZa(t, danas))))].filter((v) => v !== ime && VEZBE[v] && misiciVezbe(v, S.misici)?.[0] === glavni);
   prozor(`<h1 tabindex="-1" autofocus>${esc(ime)}</h1>
-    <div class="kako-anim"><img src="${SLIKE}${folder}/0.jpg" alt="Početni položaj"><img src="${SLIKE}${folder}/1.jpg" alt="Krajnji položaj"></div>
-    <p>${kako}</p><p class="sivo">Radi: ${glavni.toLowerCase()}${pomocni.length ? `. Pomažu: ${pomocni.join(', ').toLowerCase()}` : ''}.</p>
+    ${scenaVezbe(ime)}
+    ${redMisica(ime)}
+    <p>${kako}</p>
     ${vecIma ? '<p><b>Već je u tvom planu.</b></p>' : `${umesto.length ? `<p class="sivo">Stavi je u plan umesto:</p><div class="opcije">${umesto.map((v) => `<button class="malo" data-akcija="spravaUmesto" data-ime="${esc(ime)}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : ''}
       ${dani.length ? `<p class="sivo">Ili je dodaj na dan:</p><div class="opcije">${dani.map((d) => `<button class="malo" data-akcija="spravaDodaj" data-ime="${esc(ime)}" data-v="${d}">${DANI[d]}</button>`).join('')}</div>` : ''}`}
-    <div class="red"><button data-akcija="katalog" data-v="${grupaKataloga}">Nazad na slike</button><button data-akcija="zatvori">Zatvori</button></div>`);
+    <div class="red"><button data-akcija="katalog" data-v="${grupaKataloga}" data-mesto="${mesto}">Nazad na slike</button><button data-akcija="zatvori">Zatvori</button></div>`);
   $('prozor').scrollTop = 0;
 }

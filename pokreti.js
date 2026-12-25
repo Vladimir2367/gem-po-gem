@@ -62,6 +62,7 @@ function obnovi(el, html) {
       d.inert = true;
       d.classList.add('duh');
       d.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+      vezba3d?.slikaj(d.querySelector('.vezba-platno')); // platno se ne kopira samo, pa bi lik nestao pre nego što list ode
       const skrol = p.scrollTop;
       document.body.append(d);
       d.showPopover();

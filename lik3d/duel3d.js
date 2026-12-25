@@ -1,7 +1,7 @@
 // Duel dana u 3D-u: ti sa leđa, Stari ja preko mreže, teren je slika iz iste kamere (alati/stadioni, kamera „duel“).
 // Pravila su u duel.js; ovde se samo pokazuje ko gde stoji, ko udara i kuda lopta leti.
 import * as THREE from './three/three.module.js';
-import { napravi, poza, studio, traka, ucitajUdarce } from './lik3d.js';
+import { napravi, poza, studio, traka, ucitajOdelo, ucitajUdarce } from './lik3d.js';
 import { napraviPadavine, napraviPubliku, slikaPublike, svetloZa } from './tribina.js';
 
 const A = 0.6, FOV = 44, KOL = 3, KOL_TI = 1.42, TI_Z = 0.55, ON_Z = -24.2; // odnos strana slike, ugao kamere, razmak kolona u metrima
@@ -9,7 +9,7 @@ const SIVI = { majica: { kroj: 'rukav', tip: 0, boja: '#7d838d', okov: '#6b717b'
 const lagano = (u) => u * u * (3 - 2 * u), pre = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a', stadion = null, protiv = null }) { // protiv: boje majice Starog ja, ili 'isto' kad nosi tvoju odeću
-  const d = await ucitajUdarce(), st = studio(platno, { senke: 1024, svetlo: stadion && svetloZa(stadion.koji, stadion.doba) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(FOV, A, .1, 90);
+  await ucitajOdelo([odelo, { majica: protiv }]); const d = await ucitajUdarce(), st = studio(platno, { senke: 1024, svetlo: stadion && svetloZa(stadion.koji, stadion.doba) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(FOV, A, .1, 90);
   pod.scale.setScalar(4); kadar(.95, 3.4);
   const ti = napravi(d, { odelo: { ...odelo, torba: null }, misici, kosa }), on = napravi(d, { odelo: protiv === 'isto' ? { ...odelo, torba: null } : { ...SIVI, majica: { ...SIVI.majica, ...protiv } }, misici: { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 }, kosa: .85, nered: 1 }); s.add(ti.grupa, on.grupa);
   // oba gledaju jedan u drugog; na daljini je Stari ja malo veći nego u stvarnosti, da se vidi šta radi
