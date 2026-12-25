@@ -106,31 +106,56 @@ function prozorGema() {
   $('prozor').classList.add('list');
 }
 
-// Osvojen gem: jednom dnevno. Lik slavi, a paket čeka na semaforu dok ga ne otvoriš.
+// Osvojen gem: jednom dnevno. Lik slavi, a paket čeka na semaforu dok ga ne otvoriš. Prošli dan koji si naknadno dopunio nosi svoj gem,
+// samo bez slavlja na stadionu. Zove se posle svake promene (osvezi) i pri otvaranju; vraća true ako je gem upravo osvojen.
 function proveriGem() {
   const danas = danasKljuc();
-  if (S.gemovi?.[danas] || !gemDana(S, danas)?.tvoj) return false;
-  (S.gemovi ??= {})[danas] = true;
+  const novi = noviGemovi(S, [izabran, ...Array.from({ length: DOPUNA_DANA + 1 }, (_, i) => pomeri(danas, -i))], danas);
+  if (!novi.length) return false;
+  for (const k of novi) (S.gemovi ??= {})[k] = true;
   sacuvaj();
   crtaj();
+  setTimeout(() => slaviGem(novi), mirno ? 0 : 900);
+  return true;
+}
+function slaviGem(novi) {
+  if (document.querySelector('dialog[open]')) return setTimeout(() => slaviGem(novi), 1500); // iza otvorenog prozora bi prošlo neviđeno
+  const danas = danasKljuc();
+  if (!novi.includes(danas)) {
+    konfete(30);
+    pusti('nivo');
+    haptika();
+    setTimeout(proveriSezonu, mirno ? 0 : 3200); // dopunjen gem ume da preokrene kolo
+    return poruka(novi.length > 1 ? `Dopunjeni dani su ti doneli ${novi.length} ${mnozina(novi.length, 'gem', 'gema', 'gemova')}. Paketi te čekaju na semaforu.` : `${novi[0] === pomeri(danas, -1) ? 'Jučerašnji gem' : `Gem za ${kratko(novi[0])}`} je ipak tvoj! Paket te čeka na semaforu.`);
+  }
   const niz = nizGemova(S, danas);
   const kup = kupSada();
   const kolo_ = kup?.kola[kup.sad]?.stanje === 'dobijeno' && S.sezone?.[kup.mesec]?.kola[kup.kola[kup.sad].pon] !== 'dobijeno' ? kup.kola[kup.sad] : null; // ovaj gem je odlučio kolo
-  setTimeout(() => {
-    if ($('prozor').open || $('teretana').open) return;
-    scrollTo({ top: 0, behavior: mirno ? 'auto' : 'smooth' });
-    konfete(60);
-    pusti('nivo');
-    haptika();
-    sudija('Game.');
-    potezLika(S.ormar.potez);
-    import('./lik3d/scena.js').then((m) => m.publikaRadi(niz % 7 === 0 ? 'talas' : 'slavlje', niz % 7 === 0 ? 9 : 5, 0.95), () => {});
-    const novih = gledalaca() - gledalaca(publikaPuna({ ...S, gemovi: { ...S.gemovi, [danas]: undefined } }, danas));
-    setTimeout(proveriSezonu, mirno ? 0 : 3200);
-    if (kolo_) return poruka(`Gem je tvoj, i to odlučujući: ${kolo_.ime.toLowerCase()} je ${/a$/.test(kolo_.ime) ? 'tvoja' : 'tvoje'}!`);
-    poruka(`Gem je tvoj${niz > 1 ? `, ${niz}. zaredom` : ''}! Paket te čeka na semaforu${novih > 0 ? `, a na tribine je stiglo još ${novih} ljudi` : ''}.`);
-  }, mirno ? 0 : 900);
-  return true;
+  scrollTo({ top: 0, behavior: mirno ? 'auto' : 'smooth' });
+  konfete(60);
+  pusti('nivo');
+  haptika();
+  sudija('Game.');
+  potezLika(S.ormar.potez);
+  import('./lik3d/scena.js').then((m) => m.publikaRadi(niz % 7 === 0 ? 'talas' : 'slavlje', niz % 7 === 0 ? 9 : 5, 0.95), () => {});
+  const novih = gledalaca() - gledalaca(publikaPuna({ ...S, gemovi: { ...S.gemovi, [danas]: undefined } }, danas));
+  setTimeout(proveriSezonu, mirno ? 0 : 3200);
+  if (kolo_) return poruka(`Gem je tvoj, i to odlučujući: ${kolo_.ime.toLowerCase()} je ${/a$/.test(kolo_.ime) ? 'tvoja' : 'tvoje'}!`);
+  poruka(`Gem je tvoj${niz > 1 ? `, ${niz}. zaredom` : ''}! Paket te čeka na semaforu${novih > 0 ? `, a na tribine je stiglo još ${novih} ljudi` : ''}.`);
+}
+
+// Poslednjih sedam dana na strani Danas: loptica je osvojen gem, inače piše koliko od četiri poena imaš. Dodir otvara taj dan da ga dopuniš.
+const prazanDan = (k) => k < danasKljuc() && !Object.keys(S.done[k] || {}).length && !Object.keys(S.time[k] || {}).length;
+function sedmica() {
+  const danas = danasKljuc();
+  const kraj = izabran > danas || izabran < pomeri(danas, -6) ? izabran : danas;
+  return `<div class="nedelja">${Array.from({ length: 7 }, (_, i) => {
+    const k = pomeri(kraj, i - 6);
+    const g = gemDana(S, k);
+    const [znak, opis] = S.gemovi?.[k] ? [ik('lopta'), 'gem je tvoj'] : k > danas || k < (S.pocetak || '') ? ['–', ''] : !g ? [ik('pauza'), 'tajm-aut']
+      : prazanDan(k) ? ['<em>dopuni</em>', 'ništa nije upisano, dopuni'] : [`${g.ti}/4`, `${g.ti} od 4 poena`];
+    return `<button class="${k === danas ? 'sad' : ''}" data-akcija="datum" data-v="${k}" aria-pressed="${k === izabran}" aria-label="${DANI[danUNedelji(k)]}, ${kratko(k)}${opis ? `: ${opis}` : ''}"><b>${DANI[danUNedelji(k)].slice(0, 3)}</b>${znak}</button>`;
+  }).join('')}</div>`;
 }
 
 // ---------- klizač: jedna po jedna stavka, prevlačenjem loptice preko terena ----------
@@ -203,10 +228,11 @@ const plocice = (stavke, u, buducnost) => `<div class="plocice">${stavke.map((s)
 }).join('')}</div>`;
 
 // Kartica jednog dela dana: prsten postane loptica kad je poen osvojen, a cela kartica dobije boju terena.
-const karta = (d, telo, { podnaslov = '', kljuc = '', klasa = '' } = {}) => `<section class="karta ${klasa}${d.ima ? ' osvojena' : ''}" data-deo="${d.id}">
+const karta = (d, telo, { podnaslov = '', kljuc = '', dugme = 'uredi', klasa = '' } = {}) => `<section class="karta ${klasa}${d.ima ? ' osvojena' : ''}" data-deo="${d.id}">
   <header><i class="poen-znak" role="img" aria-label="${d.ima ? 'Poen je osvojen' : 'Poen čeka'}"></i><h2>${d.ime}${podnaslov ? `<small>${podnaslov}</small>` : ''}</h2>
     ${d.od && d.id !== 'oporavak' && d.id !== 'san' ? `<span class="karta-mera"><b>${d.ura}</b><small>/${d.od}</small></span>` : ''}
-    ${kljuc ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>` : ''}</header>${telo}</section>`;
+    ${!kljuc || !dugme ? '' : dugme === 'uredi' ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>`
+    : d.ura < d.od ? `<button class="akcija slaba" data-akcija="${dugme}" data-v="${kljuc}" aria-label="${d.ime}: sve je urađeno">Sve</button>` : ''}</header>${telo}</section>`;
 
 // ---------- trening dana i prevlačenje na drugi dan ----------
 const GRUPE_TRENINGA = { Grudi: 'Grudi', Leđa: 'Leđa', 'Prednje rame': 'Ramena', 'Bočno rame': 'Ramena', 'Zadnje rame': 'Ramena', Biceps: 'Ruke', Triceps: 'Ruke', Podlaktice: 'Ruke', 'Prednja loža': 'Noge', 'Zadnja loža': 'Noge', Zadnjica: 'Noge', Listovi: 'Noge', 'Donja leđa': 'Leđa', Stomak: 'Stomak' };
@@ -220,45 +246,65 @@ function imeTreninga(k) {
   const [a, b] = Object.entries(z).sort((x, y) => y[1] - x[1]);
   return !a ? 'Trening' : b && b[1] > a[1] * 0.45 ? `${a[0]} i ${b[0].toLowerCase()}` : a[0];
 }
-const mozeDaSePomeri = (k) => k >= danasKljuc() && stavkeDana(k).training.some((t) => !(t.id in (S.done[k] || {})));
-// Dani od `od` do nedelje; trening je pločica koja se prevlači na drugi dan.
+const neuradjen = (k) => stavkeDana(k).training.some((t) => !(t.id in (S.done[k] || {})));
+// Nedelja u kojoj je dan `od`; svaki trening je pločica koja se prevlači na bilo koji dan, i unazad.
 function trakaDana(od) {
   const danas = danasKljuc();
-  const kraj = pomeri(od, 6 - danUNedelji(od));
-  const dani = [];
-  for (let k = od; k <= kraj; k = pomeri(k, 1)) dani.push(k);
-  return `<div class="traka-dana" style="--n:${dani.length}">${dani.map((k) => {
-    const tr = stavkeDana(k).training;
-    const n = tr.filter((t) => t.id in (S.done[k] || {})).length;
-    const cip = !tr.length ? '' : `<${mozeDaSePomeri(k) ? `button class="cip" data-cip="${k}" aria-label="${imeTreninga(k)}, ${DANI[danUNedelji(k)]}. Prevuci na drugi dan ili dodirni da izabereš."` : `span class="cip stoji${n === tr.length ? ' uradjen' : ''}"`}>${n === tr.length ? ik('kvacica', 'mala') : ''}<span>${imeTreninga(k).split(' i ').join('<br>')}</span></${mozeDaSePomeri(k) ? 'button' : 'span'}>`;
-    return `<div class="slot${k === danas ? ' sad' : ''}${k < danas ? ' prosao' : ''}" data-dan="${k}"><b>${k === danas ? 'Danas' : DANI[danUNedelji(k)].slice(0, 3)}</b>${cip}</div>`;
+  const pon = pomeri(od, -danUNedelji(od));
+  return `<div class="traka-dana">${DANI.map((ime, i) => {
+    const k = pomeri(pon, i);
+    const gotov = !neuradjen(k);
+    const cip = stavkeDana(k).training.length ? `<button class="cip${gotov ? ' uradjen' : ''}" data-cip="${k}" aria-label="${imeTreninga(k)}, ${ime}${gotov ? ', odrađen' : ''}. Prevuci na drugi dan ili dodirni da izabereš.">${gotov ? ik('kvacica', 'mala') : ''}<span>${imeTreninga(k).split(' i ').join('<br>')}</span></button>` : '';
+    return `<div class="slot${k === danas ? ' sad' : ''}${k < danas ? ' prosao' : ''}" data-dan="${k}"><b>${k === danas ? 'Danas' : ime.slice(0, 3)}</b>${cip}</div>`;
   }).join('')}</div>`;
 }
+const opisDana = (k) => { const n = danaIzmedju(danasKljuc(), k); return { '-1': 'juče', 0: 'danas', 1: 'sutra' }[n] || `${DANI[danUNedelji(k)].toLowerCase()}${Math.abs(n) > 6 ? `, ${kratko(k)}` : ''}`; };
+// Seli trening na bilo koji dan. Na prošli dan ide kao odrađen (zato se i seli unazad), a već odrađen nosi sa sobom kvačice, serije i poene.
 function prebaciTrening(od, na) {
-  if (od === na || na < danasKljuc()) return;
-  const pre = S.pomereno;
+  const danas = danasKljuc();
+  const gotov = !neuradjen(od);
+  if (od === na) return;
+  if (gotov && na > danas) return poruka('Odrađen trening ne može u dan koji tek dolazi.');
+  if (na > pomeri(danas, 28) || na < (S.pocetak || '')) return poruka('Izaberi dan u naredne četiri nedelje.');
   const ime = imeTreninga(od);
+  const vezbe = vezbeKaoTekst(od);
+  const mesta = ['done', 'tez', 'log'].flatMap((sta) => [od, na].map((k) => [sta, k]));
+  const pre = JSON.stringify({ pomereno: S.pomereno, upisano: mesta.map(([sta, k]) => S[sta]?.[k] || null) });
   S.pomereno = pomeriTrening(S, od, na);
-  if (ucitajT()) localStorage.removeItem(TERETANA);
+  if (gotov) for (const sta of ['done', 'tez', 'log']) for (const { id } of vezbe) if (S[sta]?.[od]?.[id] !== undefined) { ((S[sta] ??= {})[na] ??= {})[id] = S[sta][od][id]; delete S[sta][od][id]; }
+  uskladiBonus(od);
+  uskladiBonus(na);
+  if (!gotov && na < danas) uradi(na, vezbe.filter(({ id }) => !(id in (S.done[od] || {}))));
+  if ([od, na].includes(danas) && ucitajT()) localStorage.removeItem(TERETANA);
+  if (na <= danas) izabran = na;
   osvezi();
   haptika();
   pusti('pok');
-  vratiPotez = () => { if (pre) S.pomereno = pre; else delete S.pomereno; osvezi(); poruka('Vraćeno kako je bilo.'); };
-  poruka(`${ime}: ${na === pomeri(danasKljuc(), 1) ? 'sutra' : na === danasKljuc() ? 'danas' : DANI[danUNedelji(na)].toLowerCase()}. Danas za to nema kazne. <button class="akcija jaka" data-akcija="vratiPotez">Vrati</button>`, true);
+  vratiPotez = () => {
+    const p = JSON.parse(pre);
+    if (p.pomereno) S.pomereno = p.pomereno; else delete S.pomereno;
+    mesta.forEach(([sta, k], i) => { if (p.upisano[i]) (S[sta] ??= {})[k] = p.upisano[i]; else delete S[sta]?.[k]; });
+    osvezi();
+    poruka('Vraćeno kako je bilo.');
+  };
+  const dalje = na < danas ? (gotov ? ' Kvačice i serije su prešle s njim.' : ' Upisan je kao odrađen; što nisi radio, skini.') : od === danas ? ' Danas za to nema kazne.' : od < danas ? ' Za propušten dan više nema kazne.' : '';
+  poruka(`${ime}: ${opisDana(na)}.${dalje} <button class="akcija jaka" data-akcija="vratiPotez">Vrati</button>`, true);
 }
 let vratiPotez = null;
 function prozorPrebaci(od) {
   const danas = danasKljuc();
-  const dani = [];
-  for (let k = danas; k <= pomeri(od, 6 - danUNedelji(od)); k = pomeri(k, 1)) if (k !== od) dani.push(k);
-  prozor(`<h1 tabindex="-1" autofocus>${imeTreninga(od)}</h1><p class="sivo">Kad ti odgovara? Ako je tog dana već trening, on ide dan kasnije.</p>
-    ${dani.length ? redovi(...dani.map((k) => poziv('prebaci', stavkeDana(k).training.length ? 'trening' : 'dan', k === danas ? 'Danas' : k === pomeri(danas, 1) ? 'Sutra' : DANI[danUNedelji(k)], stavkeDana(k).training.length ? imeTreninga(k) : 'slobodno', '', `data-od="${od}" data-na="${k}"`))) : '<p>Nedelja je poslednji dan ove nedelje, pa nema kud dalje.</p>'}
+  const gotov = !neuradjen(od);
+  const pon = pomeri(od, -danUNedelji(od));
+  const dani = DANI.map((_, i) => pomeri(pon, i)).filter((k) => k !== od && !(gotov && k > danas) && k >= (S.pocetak || ''));
+  prozor(`<h1 tabindex="-1" autofocus>${imeTreninga(od)}</h1><p class="sivo">${gotov ? 'Kog dana si ga stvarno radio? Kvačice i serije idu s njim.' : 'Kad ga radiš, ili kad si ga već odradio? Ako je dan zauzet, treninzi se sami razmaknu.'}</p>
+    ${redovi(...dani.map((k) => { const ima = stavkeDana(k).training.length; const o = opisDana(k); return poziv('prebaci', ima ? 'trening' : 'dan', `${o[0].toUpperCase()}${o.slice(1)}`, ima ? imeTreninga(k) : 'slobodno', '', `data-od="${od}" data-na="${k}"`); }),
+      `<label class="veza datum-polje">${ik('dan')}<span class="raste">Neka druga nedelja</span><span class="sivo">datum</span>${ik('desno')}<input type="date" id="prebaci-datum" data-od="${od}" value="${od}" min="${S.pocetak || ''}" max="${gotov ? danas : pomeri(danas, 28)}" aria-label="Izaberi datum" data-akcija="kalendar"></label>`)}
     <button class="siroko" data-akcija="zatvori">Otkaži</button>`);
   $('prozor').classList.add('list');
 }
 (() => {
   let v = null; // { cip, od, x0, y0, meta, pokrenut }
-  const slotIspod = (e) => { v.cip.style.pointerEvents = 'none'; const s = document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot'); v.cip.style.pointerEvents = ''; return s && s.dataset.dan >= danasKljuc() && v.cip.closest('.traka-dana').contains(s) ? s : null; };
+  const slotIspod = (e) => { v.cip.style.pointerEvents = 'none'; const s = document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot'); v.cip.style.pointerEvents = ''; return s && v.cip.closest('.traka-dana').contains(s) && (s.dataset.dan <= danasKljuc() || neuradjen(v.od)) ? s : null; };
   document.addEventListener('pointerdown', (e) => {
     const cip = e.target.closest?.('button.cip');
     if (!cip || e.button) return;
@@ -295,10 +341,10 @@ function kartaTreninga(d, s, u) {
   const danas = danasKljuc();
   const vezbi = s.training.filter((t) => meraZa(tekstZa(t, k))).length;
   const gotovo = s.training.every((t) => t.id in u);
-  const jos = pomeri(k, 6 - danUNedelji(k)) > k && mozeDaSePomeri(k);
   return karta({ ...d, ime: imeTreninga(k) }, `
-    ${gotovo ? '<p class="karta-red">Odrađeno. Mišići rastu dok spavaš.</p>' : k === danas ? `<button class="glavno siroko kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>${spremnost()}` : ''}
-    ${jos ? `<p class="sivo karta-savet">Nemaš vremena? Prevuci trening na drugi dan.</p>${trakaDana(k)}` : ''}`, { podnaslov: `${vezbi} ${mnozina(vezbi, 'vežba', 'vežbe', 'vežbi')}`, klasa: 'karta-trening' });
+    ${gotovo ? '<p class="karta-red">Odrađeno. Mišići rastu dok spavaš.</p>' : k === danas ? `<button class="glavno siroko kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>${spremnost()}`
+      : k < danas ? `<div class="red karta-red"><button class="glavno raste" data-akcija="sve" data-v="training">${d.ura ? 'Sve je urađeno' : 'Odradio sam ga'}</button><button class="raste" data-akcija="uTrening">Upiši serije</button></div>` : ''}
+    ${gotovo || (k < danas && d.ura) ? '' : `<p class="sivo karta-savet">${k < danas ? 'Ili ga radiš nekog drugog dana? Prevuci ga tamo.' : 'Radiš ga drugog dana, ili si ga već odradio? Prevuci ga tamo.'}</p>${trakaDana(k)}`}`, { podnaslov: `${vezbi} ${mnozina(vezbi, 'vežba', 'vežbe', 'vežbi')}`, klasa: 'karta-trening' });
 }
 
 // ---------- ormar ----------

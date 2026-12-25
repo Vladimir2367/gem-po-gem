@@ -135,7 +135,7 @@ const tekstVezbe = (stavka, k, zamene = {}, stalne = {}) => {
 
 // Vežba u 3D-u: tvoj lik pokazuje pokret na pravoj spravi (lik3d/vezbe3d.js). Slika je odmah tu, a živ prikaz stigne preko nje.
 // Fajlovi vežbi su u VEZBE_PUT i nikad se ne menjaju pod istim brojem, pa ih sw.js posle prvog skidanja ne proverava.
-const VEZBE_PUT = 'lik3d/vezbe/1/';
+const VEZBE_PUT = 'lik3d/vezbe/2/';
 const slugVezbe = (ime) => ime.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'dj').replace(/[^a-z0-9]+/g, '-');
 const slikaVezbe = (ime) => `${VEZBE_PUT}${slugVezbe(ime)}.webp`;
 

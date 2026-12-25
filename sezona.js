@@ -45,7 +45,9 @@ const SEZONA = (() => {
       medalja: gotov ? (broj('dobijeno') && MEDALJE[izgubljeno]) || 'nista' : null, sad: kola.findIndex((k) => k.pon <= danas && k.kraj >= danas) };
   }
   // Upiše u S.sezone sve što je u međuvremenu odlučeno i vrati šta treba javiti, redom: { vrsta: 'kolo' | 'medalja', kup, kolo }.
-  // Naknadni tajm-aut može da preokrene izgubljeno kolo; tada se javlja ponovo. Podeljena medalja se ne oduzima.
+  // Naknadni tajm-aut ili dopunjen dan može da preokrene izgubljeno kolo; tada se javlja ponovo. Podeljena medalja se ne oduzima,
+  // ali može da postane bolja.
+  const bolja = (a, b) => [...MEDALJE, 'nista'].indexOf(a) < [...MEDALJE, 'nista'].indexOf(b);
   function zakljuci(s, danas) {
     const dog = [];
     if (!s.sezonaOd || danas < s.sezonaOd) return dog;
@@ -54,8 +56,8 @@ const SEZONA = (() => {
       if (mesec === pre) continue;
       pre = mesec;
       const z = ((s.sezone ??= {})[mesec] ??= { kola: {} });
-      if (z.medalja) continue;
       const k = kup(s, mesec, danas);
+      if (z.medalja && !(k.medalja && bolja(k.medalja, z.medalja))) continue;
       for (const o of k.kola) if (['dobijeno', 'izgubljeno', 'preskoceno'].includes(o.stanje) && z.kola[o.pon] !== o.stanje) { z.kola[o.pon] = o.stanje; if (o.stanje !== 'preskoceno') dog.push({ vrsta: 'kolo', kup: k, kolo: o }); }
       if (k.gotov) { z.medalja = k.medalja; z.datum = danas; dog.push({ vrsta: 'medalja', kup: k }); }
     }

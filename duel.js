@@ -310,9 +310,7 @@ async function birajUdarac(m, radi, dah, dodir) {
 function krajDuela(m, pobeda, zaRezultat, r, rv, cepa) {
   const k = danasKljuc();
   if (zaRezultat) {
-    const pre = poeniZaDan(S, k).ti;
     (S.dueli ??= {})[k] = { ti: m.ti, pro: m.pro, pobeda };
-    bodovi(k, poeniZaDan(S, k).ti - pre, 0);
     sacuvaj();
   }
   pusti(pobeda ? 'pehar' : 'poraz');

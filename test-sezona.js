@@ -49,6 +49,12 @@ sr.tajmaut = dani('2026-12-21', 2, 3, 4, 5);
 assert.deepStrictEqual(Z.zakljuci(sr, '2026-12-28').map((x) => x.kolo.stanje), ['dobijeno']);
 delete sr.sezone; sr.tajmaut = []; for (const x of dani('2026-12-28', 0, 1, 2, 3)) sr.gemovi[x] = true;
 assert.strictEqual(Z.zakljuci(sr, '2027-01-04').at(-1).kup.medalja, 'srebro');
+// posle dodele dopunjena dva dana iz izgubljenog polufinala: medalja postaje zlatna, javi se jednom i više se ne vraća na goru
+for (const x of dani('2026-12-21', 5, 6)) sr.gemovi[x] = true;
+assert.deepStrictEqual(Z.zakljuci(sr, '2027-01-05').map((x) => [x.vrsta, x.kup.medalja]), [['kolo', 'zlato'], ['medalja', 'zlato']]);
+assert.deepStrictEqual(Z.zakljuci(sr, '2027-01-05'), []);
+for (const x of dani('2026-12-21', 5, 6)) delete sr.gemovi[x];
+assert.deepStrictEqual([Z.zakljuci(sr, '2027-01-05').length, sr.sezone['2026-12'].medalja], [0, 'zlato']);
 assert.strictEqual(Z.zakljuci(st([]), '2027-01-05').at(-1).kup.medalja, 'nista'); // bez ijednog dobijenog kola nema medalje
 // mesec dana bez otvaranja: sve se zaključi redom i ništa ne ostane
 const dugo = st([]);

@@ -102,7 +102,6 @@ function javiSan(k, uvod) {
   haptika();
   const san = S.time[k]?.san || 0;
   poruka(`${uvod} ${san >= SAN_CILJ ? 'Odmoran si, +2 poena.' : `Do 7 sati fali ${trajanje(SAN_CILJ - san)}.`}`);
-  proveriGem();
 }
 function upisiNoc(k, min) {
   dodajVreme('san', min - nocDana(S, k), k);

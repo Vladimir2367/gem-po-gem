@@ -3,9 +3,9 @@ const assert = require('node:assert');
 const N = require('./napredak.js');
 const L = require('./logika.js');
 
-assert.deepStrictEqual(N.korakBosa({ ime: 'Kosi benč', kg: 100, pon: 5 }), { kg: 102.5, pon: 5 });
+assert.deepStrictEqual(N.korakBosa({ ime: 'Kosi benč', kg: 90, pon: 5 }), { kg: 92.5, pon: 5 });
 assert.deepStrictEqual(N.korakBosa({ ime: 'Lateralno podizanje', kg: 8, pon: 12 }), { kg: 9, pon: 12 }, 'sitne bučice idu po 1 kg');
-assert.deepStrictEqual(N.korakBosa({ ime: 'Zgib', kg: 0, pon: 42 }), { kg: 0, pon: 43 }, 'bez tega: ponavljanje više');
+assert.deepStrictEqual(N.korakBosa({ ime: 'Zgib', kg: 0, pon: 30 }), { kg: 0, pon: 31 }, 'bez tega: ponavljanje više');
 assert.deepStrictEqual(N.korakBosa({ ime: 'Zgib', kg: 15, pon: 5 }), { kg: 17.5, pon: 5 }, 'teg na zgibu ide po 2,5');
 
 const r = { id: 'r-a1', ime: 'Kosi benč', kg: 60, pon: 5, sada: { kg: 55, pon: 5, datum: '2026-12-01' } };

@@ -47,7 +47,7 @@ const _pod = {}, _dop = {}, mapa = (f, boja) => new THREE.TextureLoader().loadAs
 const dopuna = (f, pun) => _dop[f + pun] ||= Promise.all([ucitaj(null, pun), uzmi(PUT + (pun || f.startsWith('vezbe/') ? '' : 'mali/') + f)]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _dop[f + pun] = null; throw e; });
 export const ucitajUdarce = (pun = false) => dopuna('udarci.gz', pun), ucitajPehar = (pun = false) => dopuna('pehar.gz', pun);
 /** Tkanina i koža za jednu vežbu (pet trenutaka ponavljanja, vidi trenuci()); učita se kad se vežba otvori. */
-export const VEZBE_PUT = 'vezbe/1/'; // broj raste kad se promeni lik.gz ili pokret: ti fajlovi se posle prvog skidanja ne proveravaju (sw.js, vezbe.js)
+export const VEZBE_PUT = 'vezbe/2/'; // broj raste kad se promeni lik.gz ili pokret: ti fajlovi se posle prvog skidanja ne proveravaju (sw.js, vezbe.js)
 export const ucitajVezbu = (fajl) => dopuna(VEZBE_PUT + fajl + '.gz', false), zaboraviVezbu = (fajl) => { delete _dop[VEZBE_PUT + fajl + '.gz' + false]; };
 /** Majica bez rukava ima svoju tkaninu; učita se samo kad je neko nosi. */
 export const ucitajOdelo = (odela, pun = false) => (odela.some((o) => o?.majica?.kroj === 'bez') ? dopuna('bez.gz', pun).catch(() => ucitaj(null, pun)) : ucitaj(null, pun));

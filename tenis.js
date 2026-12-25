@@ -498,7 +498,7 @@ function zapisiGem(g) {
 function zavrsiGem(g) {
   const pobeda = rezultatGema(g.a, g.b).pobednik === 'ti';
   zaustaviGem();
-  prozor(`<div class="velika">${ik(pobeda ? 'pehar' : 'lopta', 'xl')}</div><h1>${pobeda ? 'Gem je tvoj!' : 'Gem za Starog ja'}</h1>
+  prozor(`<div class="velika">${ik(pobeda ? 'pehar' : 'lopta', 'xl')}</div><h1 tabindex="-1" autofocus>${pobeda ? 'Gem je tvoj!' : 'Gem za Starog ja'}</h1>
     <p>Najviše udaraca u razmeni: ${g.najduza}.</p>
     <p class="sivo">Ukupno gemova: ti ${S.tenis.dobijeni}, Stari ja ${S.tenis.izgubljeni}.${pobeda ? ' Sledeći put igra malo bolje.' : ''}</p>
     <div class="red">${pobeda ? '<button class="glavno" data-akcija="zatvori">Nazad u dan</button>' : '<button data-akcija="zatvori">Nazad u dan</button><button class="glavno" data-akcija="igraj">Revanš</button>'}</div>`);

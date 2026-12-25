@@ -35,6 +35,29 @@ p = posle(st, '2026-12-22', '2026-12-23');
 assert.deepStrictEqual([kazna(p, '2026-12-22'), kazna(p, '2026-12-23')], [0, 10]);
 assert.ok(L.ispravnoStanje(V(p)));
 assert.ok(!L.ispravnoStanje({ ...p, pomereno: { '2026-12-22': 'sutra' } }));
+// unazad: na slobodan dan, i zamena mesta kad je tamo neurađen trening
+p = posle(st, '2026-12-25', '2026-12-24');
+assert.deepStrictEqual([ids(p, '2026-12-24'), ids(p, '2026-12-25'), ids(p, '2026-12-26')], ['c1 c2', '', 'd1 d2']);
+p = posle(st, '2026-12-25', '2026-12-22');
+assert.deepStrictEqual([ids(p, '2026-12-22'), ids(p, '2026-12-25')], ['c1 c2', 'b1 b2']);
+// urađen trening ne ustupa mesto, ni unazad ni napred
+const uradjen = { ...st, done: { '2026-12-22': { b1: 'X', b2: 'X' } } };
+p = posle(uradjen, '2026-12-25', '2026-12-22');
+assert.deepStrictEqual([ids(p, '2026-12-22'), ids(p, '2026-12-25')], ['b1 b2 c1 c2', '']);
+p = posle(uradjen, '2026-12-21', '2026-12-22');
+assert.deepStrictEqual([ids(p, '2026-12-21'), ids(p, '2026-12-22'), ids(p, '2026-12-23')], ['', 'b1 b2 a1 a2', '']);
+// propušten utorak radi se u petak; petak i subota idu dan kasnije, a utorak više nije kazna
+p = posle(st, '2026-12-22', '2026-12-25');
+assert.deepStrictEqual([kazna(p, '2026-12-22'), ids(p, '2026-12-25'), ids(p, '2026-12-27')], [0, 'b1 b2', 'd1 d2']);
+// preko nedelje, napred i nazad; sledeća nedelja ostaje po planu osim onoga što se pomerilo
+p = posle(st, '2026-12-26', '2026-12-28');
+assert.deepStrictEqual([ids(p, '2026-12-26'), ids(p, '2026-12-28'), ids(p, '2026-12-29'), ids(p, '2026-12-30'), ids(p, '2027-01-01')], ['', 'd1 d2', 'a1 a2', 'b1 b2', 'c1 c2']);
+p = posle(st, '2026-12-28', '2026-12-24');
+assert.deepStrictEqual([ids(p, '2026-12-24'), ids(p, '2026-12-28'), ids(p, '2026-12-21')], ['a1 a2', '', 'a1 a2']);
+// dva puta pomeren, a deo urađen usput: urađeno se vidi na danu kad je urađeno i ne ponavlja se
+p = posle(st, '2026-12-22', '2026-12-23');
+p = posle({ ...p, done: { '2026-12-23': { b1: 'X' } } }, '2026-12-23', '2026-12-24');
+assert.deepStrictEqual([ids(p, '2026-12-22'), ids(p, '2026-12-23'), ids(p, '2026-12-24')], ['', 'b1', 'b2']);
 
 // ---------- gem dana ----------
 const k = '2026-12-23'; // sreda, dan odmora
@@ -63,6 +86,52 @@ assert.strictEqual(L.nizGemova(g, '2026-12-22'), 3);
 assert.strictEqual(L.nizGemova(g, '2026-12-23'), 0);
 assert.strictEqual(L.nizGemova({ ...g, tajmaut: ['2026-12-22'] }, '2026-12-23'), 3);
 assert.deepStrictEqual(L.setNedelje(g, '2026-12-23'), { ti: 1, pro: 1 });
+
+// prošli dan koji je naknadno dopunjen nosi svoj gem; budući dani i dani pre početka ne
+const dop = { ...pun, gemovi: {} };
+assert.deepStrictEqual(L.noviGemovi(dop, [k, '2026-12-22', k, '2026-12-13'], '2026-12-25'), [k]);
+assert.deepStrictEqual([L.noviGemovi(dop, [k], '2026-12-22'), L.noviGemovi({ ...dop, gemovi: { [k]: true } }, [k], '2026-12-25'), L.noviGemovi({ ...dop, pocetak: '2026-12-24' }, [k], '2026-12-25')], [[], [], []]);
+
+// ---------- dopuna prošlih dana: rezultat i turnir ----------
+{
+  const s = V({ ...st, pocetak: '2026-12-14', skrolOd: '2026-12-14', training: [], habits: ['h1', 'h2'].map((id) => ({ id, text: id, from: '2026-12-14' })), turniri: [], mec: L.noviMec('2026-12-21'), kazne: {} });
+  const sad = () => { const r = L.rezultatMeca(s, s.mec, s.kazne, '2026-12-24'); return [r.ti, r.pro]; };
+  s.done = { '2026-12-21': { h1: 'h1', h2: 'h2' }, '2026-12-24': { h1: 'h1' } };
+  s.time = Object.fromEntries(['2026-12-21', '2026-12-22', '2026-12-23'].map((k) => [k, { skrol: 0 }]));
+  assert.deepStrictEqual(sad(), [3, 0]); // nijedan dan nije zatvoren: samo kvačice
+  for (const k of ['2026-12-21', '2026-12-22', '2026-12-23']) s.kazne[k] = { ti: 0, pro: 0 };
+  assert.deepStrictEqual(sad(), [1, 8]); // dva prazna dana: ispod nule se ne ide, pa današnji poen ostaje
+  assert.deepStrictEqual(s.kazne['2026-12-22'], { ti: -10, pro: 4 });
+  // dopuna, skidanje i ponovna dopuna, bilo kojim redom, daju isti rezultat
+  s.done['2026-12-23'] = { h1: 'h1' }; const jedan = sad();
+  s.done['2026-12-22'] = { h1: 'h1', h2: 'h2' }; const oba = sad();
+  delete s.done['2026-12-23']; delete s.done['2026-12-22']; assert.deepStrictEqual(sad(), [1, 8]);
+  s.done['2026-12-22'] = { h1: 'h1', h2: 'h2' }; s.done['2026-12-23'] = { h1: 'h1' };
+  assert.deepStrictEqual([jedan, oba, sad()], [[2, 6], [6, 2], [6, 2]]);
+  assert.ok(L.ispravnoStanje(V(s)));
+  // rezultat sabran u staroj verziji ostaje isti u poen, a posle se menja samo za ono što se stvarno promeni
+  s.mec = L.saPomakom(s, { ti: 41, pro: 17, od: '2026-12-21', zatvoren: '2026-12-23' }, s.kazne, '2026-12-24');
+  assert.deepStrictEqual(sad(), [41, 17]);
+  s.done['2026-12-23'].h2 = 'h2';
+  assert.deepStrictEqual(sad(), [42, 15]);
+  // turnir završen istog dana: poeni do tog trenutka pripadaju njemu
+  s.mec = { ...L.noviMec('2026-12-24'), baza: { ti: 1, pro: 0 } }; s.kazne = {};
+  assert.deepStrictEqual(sad(), [0, 0]);
+  s.done['2026-12-24'].h2 = 'h2'; assert.deepStrictEqual(sad(), [1, 0]);
+}
+{
+  const s = V({ ...st, pocetak: '2026-12-14', skrolOd: '2026-12-14', training: [], habits: ['h1', 'h2', 'h3'].map((id) => ({ id, text: id, from: '2026-12-14' })), kazne: {}, done: { '2026-12-25': { h1: 'h1', h2: 'h2' } }, mec: { ...L.noviMec('2026-12-25'), ti: 1, baza: { ti: 1, pro: 0 } },
+    turniri: [{ teren: 'beton', ti: 60, pro: 104, datum: '2026-12-25', pobeda: false, od: '2026-12-24', kazne: { '2026-12-24': { ti: -10, pro: 10 } }, pomak: { ti: 59, pro: 94 } }] });
+  assert.ok(L.ispravnoStanje(V(s)));
+  assert.strictEqual(L.vratiTurnir(V(s), '2026-12-25'), false); // ništa nije dopunjeno: rezultat ostaje
+  const kasno = V(s); kasno.done['2026-12-24'] = { h1: 'h1', h2: 'h2', h3: 'h3' };
+  assert.deepStrictEqual([L.vratiTurnir(kasno, '2027-01-03'), kasno.turniri[0].kazne, kasno.turniri.length], [false, undefined, 1]); // posle nedelju dana se zaboravlja
+  s.done['2026-12-24'] = { h1: 'h1', h2: 'h2', h3: 'h3' };
+  assert.strictEqual(L.vratiTurnir(s, '2026-12-25'), true);
+  const r = L.rezultatMeca(s, s.mec, s.kazne, '2026-12-25');
+  assert.deepStrictEqual([s.turniri.length, s.mec.od, s.kazne, r], [0, '2026-12-24', { '2026-12-24': { ti: 0, pro: 4 } }, { ti: 64, pro: 98 }]);
+  assert.ok(L.ispravnoStanje(V(s)) && L.vratiTurnir(s, '2026-12-25') === false);
+}
 
 // ---------- ormar ----------
 const o = O.novOrmar();

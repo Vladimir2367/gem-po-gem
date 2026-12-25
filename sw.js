@@ -13,7 +13,7 @@ const FAJLOVI = [
 
 // Pokreti i slike vežbi (vezbe.js): pod istim brojem se nikad ne menjaju, pa se posle prvog skidanja ne proveravaju; stari broj ne ide u nov komplet.
 const VEZBE = new URL('lik3d/vezbe/', STRANA).href;
-const VEZBE_SADA = VEZBE + '1/';
+const VEZBE_SADA = VEZBE + '2/';
 
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(proveri()); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

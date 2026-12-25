@@ -112,7 +112,7 @@ function deoSale() {
     <section class="deo"><h2>Ploče za šipku</h2><p class="sivo">Ugasi one kojih nema. Najmanja ploča određuje za koliko šipka može da poraste.</p>${redPloca()}</section>
     <section class="deo"><h2>Sprave ${sprave.length ? `<small>${sprave.length}</small>` : ''}</h2><p class="sivo">Slikaj svoju spravu i upiši tegove na njoj. Slika ti iskoči na treningu, pa ne moraš da znaš kako se sprava zove.</p>
       ${sprave.length ? `<nav class="redovi sprave">${sprave.map((ime) => `<button class="veza" data-akcija="sprava" data-ime="${esc(ime)}"><span class="sprava-slicica">${ik('trening')}<img data-sprava="${esc(ime)}" alt="" hidden></span><span class="raste">${esc(ime)}<small>${esc(S.sala?.sprave?.[ime]?.opis || '') || SALA.opis(ime, S.sala) || 'po 5 kg, nije podešeno'}</small></span>${ik('desno')}</button>`).join('')}</nav>` : '<p class="sivo prazno">Kad učitaš plan ili upišeš prvu vežbu na spravi, pojaviće se ovde.</p>'}
-      ${poziv('katalog', 'info', 'Koja je ovo sprava?', 'slike po mišićima')}</section>`;
+      ${poziv('katalog', 'info', 'Koja je ovo sprava?', 'po mišićima')}</section>`;
 }
 
 // Jedna sprava: slika, kako je zoveš, i tegovi na njoj.
@@ -208,7 +208,7 @@ const ZA_TERETANU = [
 ];
 const VEZBE_KLJUC = 'gem-vezbe-teretana'; // van S: na predlog je odgovoreno
 const zameneZaTeretanu = () => { const danas = danasKljuc(); const uPlanu = new Set(S.training.filter((t) => t.day !== undefined && (!t.to || t.to > danas)).map((t) => nadjiVezbu(t.text))); return ZA_TERETANU.filter(([staro, novo]) => uPlanu.has(staro) && !S.stalne?.[staro] && !uPlanu.has(novo)); };
-const redTeretane = () => { const n = localStorage.getItem(VEZBE_KLJUC) ? 0 : zameneZaTeretanu().length; return n ? poziv('vezbeTeretane', 'trening', 'Vežbe za tvoju teretanu', `${n} ${mnozina(n, 'zamena', 'zamene', 'zamena')}`, 'na-redu') : ''; };
+const redTeretane = () => { const n = localStorage.getItem(VEZBE_KLJUC) ? 0 : zameneZaTeretanu().length; return n ? poziv('vezbeTeretane', 'trening', 'Vežbe za teretanu', `${n} ${mnozina(n, 'zamena', 'zamene', 'zamena')}`, 'na-redu') : ''; };
 function prozorTeretane() {
   prozor(`<h1 tabindex="-1" autofocus>Vežbe za tvoju teretanu</h1><p class="sivo">Pogledao sam sprave koje imaš. Ovo bih zamenio; broj serija ostaje isti. Isključi ono što nećeš.</p>
     <ul class="plan-izmene">${zameneZaTeretanu().map(([staro, novo, zasto]) => `<li><label><img class="vezba-slicica" src="${slikaVezbe(novo)}" alt="" loading="lazy"><span class="raste"><b>${novo}</b><span class="sivo">umesto: ${staro.toLowerCase()}</span><span class="sivo">${zasto}</span></span><input type="checkbox" switch data-zamena="${staro}" checked aria-label="Prihvati: ${novo}"></label></li>`).join('')}</ul>

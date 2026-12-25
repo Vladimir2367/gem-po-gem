@@ -276,7 +276,7 @@ const danaIzmedju = (a, b) => Math.round((uDatum(b) - uDatum(a)) / 864e5);
 const SISANJE_DANA = 12;
 const kosaZa = (s, danas) => (s.sisanje ? Math.min(1, Math.max(0, danaIzmedju(s.sisanje, danas) / 42)) : 0);
 
-const noviMec = (danas) => ({ ti: 0, pro: 0, od: danas, zatvoren: pomeri(danas, -1) });
+const noviMec = (danas) => ({ ti: 0, pro: 0, od: danas, zatvoren: pomeri(danas, -1), pomak: { ti: 0, pro: 0 } });
 const poeniSkrola = (min) => Math.floor((min || 0) / 15); // svakih 15 min skrola = poen za Starog ja
 // Zamka za skrol: iPhone Prečica javlja svako otvaranje Instagrama, TikToka… Prva tri u danu su besplatna (poruke, posao),
 // svako sledeće je poen za Starog ja, najviše 10 dnevno. Isto pravilo piše u api/zamka.mjs (tekst obaveštenja).
@@ -342,33 +342,36 @@ const kaznaDana = ({ stavki, stavkiUradjeno, trening, treningUradjeno, skrolUpis
   pro: 2 * (stavki - stavkiUradjeno) + (trening > 0 && treningUradjeno === 0 ? 10 : 0) + (skrolUpisan ? 0 : BODOVI.bezSkrola),
 });
 
-// Trening pomeren prevlačenjem: S.pomereno[dan iz plana] = dan kad se radi. Dan iz plana je tada slobodan (nema kazne),
-// a vežbe koje su tog dana ipak urađene ostaju na njemu i ne ponavljaju se.
+// Trening pomeren prevlačenjem: S.pomereno[dan iz plana] = dan kad se radi, pre ili posle njega. Dan iz plana je tada slobodan
+// (nema kazne), a urađene vežbe uvek ostaju na danu kad su urađene i ne ponavljaju se.
 const treninziDana = (s, k) => {
   const p = s.pomereno || {};
   const u = s.done[k] || {};
   const iz = (d, uradjeno) => vidljive(s.training.filter((t) => t.day === danUNedelji(d)), d, uradjeno);
-  const svoji = p[k] ? iz(k, u).filter((t) => t.id in u) : iz(k, u);
-  const stigli = Object.keys(p).filter((d) => p[d] === k).sort().flatMap((d) => iz(d, {}).filter((t) => t.id in u || !(t.id in (s.done[d] || {}))));
-  return [...svoji, ...stigli];
+  // već urađeno nekog dana između dana iz plana i ovog (isti dan druge nedelje ima iste oznake, pa se preskače)
+  const drugde = (d, id) => {
+    for (let x = d < k ? d : k; x <= (d < k ? k : d); x = pomeri(x, 1)) if (x !== k && id in (s.done[x] || {}) && (x === d || danUNedelji(x) !== danUNedelji(d))) return true;
+    return false;
+  };
+  const lista = p[k] ? [] : iz(k, u);
+  for (const d of Object.keys(p).filter((x) => p[x] === k).sort()) lista.push(...iz(d, {}).filter((t) => !lista.some((x) => x.id === t.id) && !drugde(d, t.id)));
+  return [...lista, ...s.training.filter((t) => t.id in u && !lista.some((x) => x.id === t.id))];
 };
 const nedeljaKraj = (k) => pomeri(k, 6 - danUNedelji(k));
-// Pomera trening sa dana `od` na `na`. Ako je tamo već trening, on i svi iza njega idu dan kasnije, do nedelje; ako nema mesta, rade se zajedno.
-// Vraća novo S.pomereno (staro ostaje za „Vrati“).
+// Pomera trening sa dana `od` na `na`, bilo gde. Napred: ako je tamo već neurađen trening, on i svi iza njega idu dan kasnije, do kraja te
+// nedelje, a ako nema mesta rade se zajedno. Unazad: zamene mesta. Vraća novo S.pomereno (staro ostaje za „Vrati“).
 const pomeriTrening = (s, od, na) => {
   const p = { ...(s.pomereno || {}) };
-  const planDan = (k) => p[k] ? [] : s.training.some((t) => t.day === danUNedelji(k) && t.from <= k && (!t.to || k < t.to)) ? [k] : [];
-  const naDanu = (k) => [...planDan(k), ...Object.keys(p).filter((d) => p[d] === k)];
-  const kraj = nedeljaKraj(od);
-  let nosim = naDanu(od);
-  let lanac = [];
-  for (let k = na; nosim.length; k = pomeri(k, 1)) {
-    if (k > kraj) { lanac = null; break; }
-    const tu = naDanu(k);
-    lanac.push([nosim, k]);
-    nosim = tu;
+  const plan = (k) => s.training.filter((t) => t.day === danUNedelji(k) && t.from <= k && (!t.to || k < t.to));
+  const naDanu = (k) => [...(p[k] || !plan(k).length ? [] : [k]), ...Object.keys(p).filter((d) => p[d] === k)];
+  const ceka = (k) => naDanu(k).filter((d) => plan(d).some((t) => !(t.id in (s.done[k] || {})) && !(t.id in (s.done[d] || {}))));
+  let lanac = [[naDanu(od), na]];
+  if (na < od) lanac.push([ceka(na), od]);
+  else for (let tu = ceka(na), k = pomeri(na, 1); tu.length; tu = ceka(k), k = pomeri(k, 1)) {
+    if (k > nedeljaKraj(na)) { lanac = lanac.slice(0, 1); break; }
+    lanac.push([tu, k]);
   }
-  for (const [izvori, k] of lanac || [[naDanu(od), na]]) for (const d of izvori) p[d] = k;
+  for (const [izvori, k] of lanac) for (const d of izvori) p[d] = k;
   for (const d of Object.keys(p)) if (p[d] === d) delete p[d];
   return p;
 };
@@ -478,6 +481,46 @@ const kaznaZaDan = (s, k) => {
   });
 };
 
+// Rezultat meča `m` je zbir po danima do `doDana`: poeni dana i kazna ako je dan zatvoren (u `kazne`), nikad ispod nule. Uvek se računa iz
+// podataka, pa naknadni upis, skinuta kvačica i „Vrati“ daju isti rezultat bez obzira na redosled. `baza` su poeni prvog dana koji pripadaju
+// prethodnom turniru, a `pomak` razlika iz vremena kad se rezultat sabirao usput (saPomakom), da se pri prelasku ne promeni ni poen.
+const rezultatMeca = (s, m, kazne, doDana, kazna = (k) => kaznaZaDan(s, k)) => {
+  let ti = 0;
+  let pro = 0;
+  for (let k = m.od; k <= doDana; k = pomeri(k, 1)) {
+    const p = poeniZaDan(s, k);
+    if (kazne[k]) kazne[k] = kazna(k);
+    const b = k === m.od && m.baza;
+    ti = Math.max(0, ti + p.ti + (kazne[k]?.ti || 0) - (b?.ti || 0));
+    pro = Math.max(0, pro + p.pro + (kazne[k]?.pro || 0) - (b?.pro || 0));
+  }
+  return { ti: Math.max(0, ti + (m.pomak?.ti || 0)), pro: Math.max(0, pro + (m.pomak?.pro || 0)) };
+};
+const saPomakom = (s, m, kazne, doDana) => {
+  const r = rezultatMeca(s, { ...m, pomak: null }, kazne, doDana, (k) => kazne[k]);
+  return { ...m, pomak: { ti: m.ti - r.ti, pro: m.pro - r.pro } };
+};
+// Turnir koji je uzeo Stari ja jer dani nisu bili upisani vraća se kad ih naknadno dopuniš, do nedelju dana posle kraja.
+// Zato poslednji izgubljen turnir pamti svoj početak i kazne (od, kazne, baza, pomak). Vraća true ako se igra dalje.
+const DOPUNA_DANA = 7;
+const izgubljenTurnir = (s) => { const t = (s.turniri || []).at(-1); return t && t.kazne && !t.pobeda ? t : null; };
+const zaboraviTurnir = (t) => { if (t) for (const x of ['od', 'kazne', 'baza', 'pomak']) delete t[x]; };
+const vratiTurnir = (s, danas) => {
+  const t = izgubljenTurnir(s);
+  if (!t) return false;
+  if (danaIzmedju(t.datum, danas) > DOPUNA_DANA) { zaboraviTurnir(t); return false; }
+  const r = rezultatMeca(s, t, t.kazne, pomeri(t.datum, -1));
+  t.ti = r.ti + (s.mec.baza?.ti || 0); // poslednji dan do trenutka kraja je baza novog meča
+  t.pro = r.pro + (s.mec.baza?.pro || 0);
+  if (pobednik(t) === 'pro') return false;
+  s.turniri.pop();
+  s.mec = { ti: t.ti, pro: t.pro, od: t.od, zatvoren: s.mec.zatvoren, pomak: t.pomak, ...(t.baza && { baza: t.baza }) };
+  s.kazne = { ...t.kazne, ...s.kazne };
+  return true;
+};
+// Dani (od navedenih) na kojima je gem osvojen, a još nije upisan: i prošli dan koji si naknadno dopunio nosi svoj gem.
+const noviGemovi = (s, dani, danas) => [...new Set(dani)].filter((k) => k <= danas && k >= (s.pocetak || '') && !s.gemovi?.[k] && gemDana(s, k)?.tvoj).sort();
+
 // Niz: dani zaredom sa bar jednom kvačicom. Danas se računa čim ima kvačicu, a dok nema, niz traje od juče; tajm-aut ga ne prekida.
 const nizDana = (s, danas) => {
   let k = Object.keys(s.done[danas] || {}).length ? danas : pomeri(danas, -1);
@@ -559,8 +602,9 @@ const ispravnoStanje = (s) => {
     (s.zamene === undefined || (obj(s.zamene) && Object.values(s.zamene).every(obj))) &&
     (s.stalne === undefined || obj(s.stalne)) &&
     (s.mec === undefined || (obj(s.mec) && brojevi({ a: s.mec.ti, b: s.mec.pro }) && [s.mec.od, s.mec.zatvoren].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) &&
-      (s.mec.baza === undefined || (obj(s.mec.baza) && brojevi({ a: s.mec.baza.ti, b: s.mec.baza.pro }))))) &&
-    (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean'))) &&
+      [s.mec.baza, s.mec.pomak].every((b) => b === undefined || (obj(b) && brojevi({ a: b.ti, b: b.pro }))))) &&
+    (s.turniri === undefined || (Array.isArray(s.turniri) && s.turniri.every((t) => obj(t) && TERENI.includes(t.teren) && brojevi({ a: t.ti, b: t.pro }) && /^\d{4}-\d{2}-\d{2}$/.test(t.datum) && typeof t.pobeda === 'boolean' &&
+      (t.od === undefined || datum(t.od)) && (t.kazne === undefined || (obj(t.kazne) && datum(t.od) && Object.values(t.kazne).every(brojevi))) && [t.baza, t.pomak].every((b) => b === undefined || brojevi(b))))) &&
     (s.kazne === undefined || (obj(s.kazne) && Object.values(s.kazne).every(brojevi))) &&
     [s.skrolOd, s.izvestaj, s.kopija, s.bodovanjeOd, s.sisanje, s.sezonaOd].every((d) => d === undefined || datum(d)) &&
     (s.pomereno === undefined || (obj(s.pomereno) && Object.entries(s.pomereno).every((x) => x.every(datum)))) &&
@@ -624,7 +668,7 @@ if (typeof module !== 'undefined') {
     KATEGORIJE, DODATNE_BOJE, novaAktivnost, NIVOI, PREDLOZI, PORUKE, trajePoruka, izborPredloga, kljuc, pomeri, danUNedelji, vidljive, ukupnoXp, nivoZa, umorLika, dremkaDana, nocDana, obicnaNoc, predlogDremke, raspolozenjeStarog, OCENE, staDize, nizDana, LOS_DAN_MINIMUM, TEZINE, JUTRO, danaIzmedju, kosaZa, SISANJE_DANA,
     dodajMinute, trajanje, novoStanje, ispravnoStanje,
     planStavke, zameniPlan, fazaZa, bezListova, CILJ, TERENI, noviMec, poeniSkrola, dodajPoene, pobednik, terenZa, kreniOd, kaznaDana, daniZaZatvaranje,
-    ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
+    ZAMKA, poeniZamke, SAN_CILJEVI, krevetZa, uMinute, uSat, nizSna, poeniVremena, poeniUspeha, poeniZaDan, kaznaZaDan, rezultatMeca, saPomakom, DOPUNA_DANA, izgubljenTurnir, zaboraviTurnir, vratiTurnir, noviGemovi, skrolFali, tajmautDo, trebaMerenje, stavkeZa, statistikaNedelje,
     treninziDana, pomeriTrening, POENI_GEMA, deloviDana, gemDana, nizGemova, setNedelje, sunceDana, dobaDana, KAPACITET, publikaPuna,
   };
 }

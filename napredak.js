@@ -67,7 +67,7 @@ const SA_TELOM = new Set(['Zgib', 'Zgib sa tegom', 'Zgib širokim hvatom', 'Aust
 const jedanPut = (kg, pon) => (pon <= 1 ? kg : kg * (1 + pon / 30));
 
 // Koliko si blizu rekorda (udeo 0–1) i za koliko dana ga stižeš ovim tempom.
-// Rekord bez tega (zgib 0 × 42) meri se ponavljanjima, ostali procenom za jedno ponavljanje.
+// Rekord bez tega (zgib 0 × 30) meri se ponavljanjima, ostali procenom za jedno ponavljanje.
 // rekord: { ime, kg, pon, sada?: { kg, pon, datum } } — `sada` je ručno upisana brojka dok vežba nema upisa.
 const kaRekordu = (rekord, log, telo, danas) => {
   const naPonavljanja = rekord.kg === 0;
