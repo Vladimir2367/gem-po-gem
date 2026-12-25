@@ -66,11 +66,11 @@ export async function napraviPubliku({ koji, doba, puno = 1, zima = false, mutno
   S.forEach((q, i) => { mesto.set([q.x, q.y, q.z, q.rang], i * 4); let p = Math.floor(s() * 24); if (p === pre) p = (p + 7) % 24; pre = p; ko.set([p, s(), s(), s() < .5 ? -1 : 1], i * 4); const b = boje[Math.floor(s() * boje.length)], k = .86 + s() * .28; maj.set(b.map((v) => v * k), i * 3); });
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
   g.setAttribute('mesto', new THREE.InstancedBufferAttribute(mesto, 4)); g.setAttribute('ko', new THREE.InstancedBufferAttribute(ko, 4)); g.setAttribute('majica', new THREE.InstancedBufferAttribute(maj, 3));
-  const tonZa = (d) => TON_MESTA[`${koji}-${d}`] || TON_MESTA[koji] || TON[d] || TON.dan, mrakZa = (d) => /noc$/.test(d) || koji === 'noc' || koji === 'dvorana', ton = tonZa(doba), mrak = mrakZa(doba), u = { uMapa: { value: mapa }, uT: { value: 0 }, uPuno: { value: 0 }, uTon: { value: new THREE.Vector3(...ton) }, uMutno: { value: mutno }, uSta: { value: 0 }, uOd: { value: 0 }, uJako: { value: 0 }, uBlic: { value: mrak ? 1 : 0 } };
+  const t0 = TRIBINE[koji].tribine[0], tonZa = (d) => TON_MESTA[`${koji}-${d}`] || TON_MESTA[koji] || TON[d] || TON.dan, mrakZa = (d) => /noc$/.test(d) || koji === 'noc' || koji === 'dvorana', ton = tonZa(doba), mrak = mrakZa(doba), u = { uMapa: { value: mapa }, uT: { value: 0 }, uPuno: { value: 0 }, uTon: { value: new THREE.Vector3(...ton) }, uMutno: { value: mutno }, uSta: { value: 0 }, uOd: { value: 0 }, uJako: { value: 0 }, uBlic: { value: mrak ? 1 : 0 }, uRed: { value: new THREE.Vector2(t0.z0 + .35, t0.z0 + .35 + (t0.redova - 1) * t0.vis) } };
   const m = new THREE.ShaderMaterial({
     uniforms: u, depthTest: false, depthWrite: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     // uSta: 0 mirno, 1 aplauz, 2 slavlje (ustaju), 3 talas; uJako je koliko ljudi učestvuje
-    vertexShader: `attribute vec4 mesto; attribute vec4 ko; attribute vec3 majica; uniform float uT, uPuno, uSta, uOd, uJako; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika;
+    vertexShader: `attribute vec4 mesto; attribute vec4 ko; attribute vec3 majica; uniform float uT, uPuno, uSta, uOd, uJako; uniform vec2 uRed; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika, vSvetlo;
       float h(float n){ return fract(sin(n * 78.233 + 4.17) * 43758.5453); }
       void main(){ if (mesto.w > uPuno) { gl_Position = vec4(2., 2., 2., 1.); return; }
         float t = uT + ko.y * 40., per = 7. + 9. * ko.z, red = floor(t / per), poza = h(red + ko.y * 91.) < .52 ? 0. : 1., bila = h(red - 1. + ko.y * 91.) < .52 ? 0. : 1., gore = 0., u = uT - uOd; vPreliv = smoothstep(0., .55 / per, fract(t / per));
@@ -79,16 +79,19 @@ export async function napraviPubliku({ koji, doba, puno = 1, zima = false, mutno
           if (uSta < 1.5) poza = tap;
           else if (uSta < 2.5) { if (h(ko.y * 311.) < .78) { poza = ko.z < .62 ? 4. : 5.; gore = .10 * abs(sin(t * (5.2 + ko.z * 2.))); } else poza = tap; }
           else { float f = fract((mesto.x + 11.) / 22. - u * .42 + 1.); poza = f < .16 ? 4. : f < .34 ? tap : poza; gore = f < .16 ? .10 * sin(f / .16 * 3.1416) : 0.; } }
-        vec2 c = position.xy; vU = c; float k = .97 + .10 * ko.z; vec3 p = mesto.xyz + vec3(c.x * k * 1.0, c.y * 1.875 * k + gore, 0.);
+        vec2 c = position.xy; vU = c; float k = .90 + .17 * fract(ko.z * 7.31); vec3 p = mesto.xyz + vec3(c.x * k, c.y * 1.875 * k + gore + (fract(ko.y * 13.7) - .5) * .08, 0.);
+        vSvetlo = mix(1.06, .64, smoothstep(uRed.x, uRed.y + .01, mesto.y)) * (.84 + .30 * h(ko.y * 57. + ko.z));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); float x = ko.w > 0. ? c.x + .5 : .5 - c.x; vUv = vec2((ko.x + x) / 24., (poza + 1. - c.y) / 12.); vRazlika = (bila - poza) / 12.; vUm = vUv + vec2(0., .5); vM = majica; vVrh = poza < 3.5 ? .80 : .972; vBlic = step(.9972, h(floor(uT * 7.) * .37 + ko.y * 613.)); }`,
-    fragmentShader: `uniform sampler2D uMapa; uniform vec3 uTon; uniform float uMutno, uBlic; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika;
-      void main(){ if (vU.y > vVrh || vU.y < .012 || abs(vU.x) > .488) discard; vec4 a = texture2D(uMapa, vUv, uMutno); float m = texture2D(uMapa, vUm, uMutno).r; if (vPreliv < .999) { vec2 q = vec2(0., vRazlika); a = mix(texture2D(uMapa, vUv + q, uMutno), a, vPreliv); m = mix(texture2D(uMapa, vUm + q, uMutno).r, m, vPreliv); } if (a.a < .02) discard; vec3 b = mix(a.rgb, a.rgb * vM * 1.36, m) * mix(.62, 1.06, smoothstep(.02, .42, vU.y)); b = mix(vec3(dot(b, vec3(.3, .59, .11))), b, .84) * uTon;
+    fragmentShader: `uniform sampler2D uMapa; uniform vec3 uTon; uniform float uMutno, uBlic; varying vec2 vUv, vUm, vU; varying vec3 vM; varying float vBlic, vVrh, vPreliv, vRazlika, vSvetlo;
+      void main(){ if (vU.y > vVrh || vU.y < .012 || abs(vU.x) > .488) discard; vec4 a = texture2D(uMapa, vUv, uMutno); float m = texture2D(uMapa, vUm, uMutno).r; if (vPreliv < .999) { vec2 q = vec2(0., vRazlika); a = mix(texture2D(uMapa, vUv + q, uMutno), a, vPreliv); m = mix(texture2D(uMapa, vUm + q, uMutno).r, m, vPreliv); } if (a.a < .02) discard; vec3 b = mix(a.rgb, a.rgb * vM * 1.18, m) * mix(.56, 1., smoothstep(.02, .46, vU.y)) * vSvetlo; b = mix(vec3(dot(b, vec3(.3, .59, .11))), b, .66) * uTon;
         float bl = uBlic * vBlic * smoothstep(.16, .0, length((vU - vec2(.0, .40)) * vec2(1., 1.8))); gl_FragColor = vec4(b + bl * vec3(.95, .98, 1.), max(a.a, bl)); }`,
   });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -10; o.add(ograda(koji)); let cilj = puno, kraj = 0;
   return {
     o, ima: () => n,
     postavi(p) { cilj = p; },
+    /** Koliko je tribina van fokusa (kao `mutno` pri pravljenju). */
+    mutnoca(v) { u.uMutno.value = v; },
     /** Boja publike za drugo doba dana (snimak nedelje ide od zore do noći). */
     doba(d) { u.uTon.value.set(...tonZa(d)); u.uBlic.value = mrakZa(d) ? 1 : 0; },
     /** Koliko puta u sekundi publiku vredi iznova nacrtati. */

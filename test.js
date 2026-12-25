@@ -14,7 +14,7 @@ for (let n = 0; n < 6; n++) {
   assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
 }
 
-for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-kretanje.js', './test-gem.js', './test-duel.js', './test-prikaz.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-kretanje.js', './test-gem.js', './test-duel.js', './test-prikaz.js', './test-fokus.js', './test-godina.js', './test-pare.js', './test-ljudi.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');

@@ -248,11 +248,17 @@ const plocice = (stavke, u, buducnost) => `<div class="plocice">${stavke.map((s)
 }).join('')}</div>`;
 
 // Kartica jednog dela dana: prsten postane loptica kad je poen osvojen, a cela kartica dobije boju terena.
-const karta = (d, telo, { podnaslov = '', kljuc = '', dugme = 'uredi', klasa = '' } = {}) => `<section class="karta ${klasa}${d.ima ? ' osvojena' : ''}" data-deo="${d.id}">
+// Završena kartica se skupi u jedan red (ostane ono iz „ostaje“); „Prikaži“ ili kvačica u njoj je drži otvorenom.
+const drzane = new Set();
+let premesta = false; // otvorena traka za premeštanje treninga na drugi dan
+const karta = (d, telo, { podnaslov = '', kljuc = '', dugme = 'uredi', klasa = '', gotova = false, ostaje = '' } = {}) => {
+  const skupljena = gotova && !drzane.has(d.id) && !(kljuc && (uredjuje === kljuc || dodaje === kljuc));
+  return `<section class="karta ${klasa}${d.ima ? ' osvojena' : ''}" data-deo="${d.id}">
   <header><i class="poen-znak" role="img" aria-label="${d.ima ? 'Poen je osvojen' : 'Poen čeka'}"></i><h2>${d.ime}${podnaslov ? `<small>${podnaslov}</small>` : ''}</h2>
     ${d.od && d.id !== 'oporavak' && d.id !== 'san' ? `<span class="karta-mera"><b>${d.ura}</b><small>/${d.od}</small></span>` : ''}
-    ${!kljuc || !dugme ? '' : dugme === 'uredi' ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>`
-    : d.ura < d.od ? `<button class="akcija slaba" data-akcija="${dugme}" data-v="${kljuc}" aria-label="${d.ime}: sve je urađeno">Sve</button>` : ''}</header>${telo}</section>`;
+    ${skupljena ? `<button class="akcija slaba" data-akcija="rasiri" data-v="${d.id}" aria-expanded="false" aria-label="${d.ime}: prikaži">Prikaži</button>` : !kljuc || !dugme ? '' : dugme === 'uredi' ? `<button class="akcija slaba" data-akcija="uredi" data-v="${kljuc}" aria-pressed="${uredjuje === kljuc}">${uredjuje === kljuc ? 'Gotovo' : 'Uredi'}</button>`
+    : d.ura < d.od ? `<button class="akcija slaba" data-akcija="${dugme}" data-v="${kljuc}" aria-label="${d.ime}: sve je urađeno">Sve</button>` : ''}</header>${skupljena ? ostaje : telo}</section>`;
+};
 
 // ---------- trening dana i prevlačenje na drugi dan ----------
 const GRUPE_TRENINGA = { Grudi: 'Grudi', Leđa: 'Leđa', 'Prednje rame': 'Ramena', 'Bočno rame': 'Ramena', 'Zadnje rame': 'Ramena', Biceps: 'Ruke', Triceps: 'Ruke', Podlaktice: 'Ruke', 'Prednja loža': 'Noge', 'Zadnja loža': 'Noge', Zadnjica: 'Noge', Listovi: 'Noge', 'Donja leđa': 'Leđa', Stomak: 'Stomak' };
@@ -364,7 +370,7 @@ function kartaTreninga(d, s, u) {
   return karta({ ...d, ime: imeTreninga(k) }, `
     ${gotovo ? '<p class="karta-red">Odrađeno. Mišići rastu dok spavaš.</p>' : k === danas ? `<button class="glavno siroko kreni" data-akcija="teretana">${ik('start')}${ucitajT() ? 'Nastavi trening' : 'Kreni trening'}</button>${spremnost()}`
       : k < danas ? `<div class="red karta-red"><button class="glavno raste" data-akcija="sve" data-v="training">${d.ura ? 'Sve je urađeno' : 'Odradio sam ga'}</button><button class="raste" data-akcija="uTrening">Upiši serije</button></div>` : ''}
-    ${gotovo || (k < danas && d.ura) ? '' : `<p class="sivo karta-savet">${k < danas ? 'Ili ga radiš nekog drugog dana? Prevuci ga tamo.' : 'Radiš ga drugog dana, ili si ga već odradio? Prevuci ga tamo.'}</p>${trakaDana(k)}`}`, { podnaslov: `${vezbi} ${mnozina(vezbi, 'vežba', 'vežbe', 'vežbi')}`, klasa: 'karta-trening' });
+    ${gotovo || (k < danas && d.ura) ? '' : `${premesta ? `<p class="sivo karta-savet">Prevuci ga na dan kad ga radiš (ili si ga već odradio).</p>${trakaDana(k)}` : ''}<button class="akcija slaba karta-premesti" data-akcija="premesti" aria-expanded="${premesta}">${premesta ? 'Zatvori' : 'Premesti na drugi dan'}</button>`}`, { podnaslov: `${vezbi} ${mnozina(vezbi, 'vežba', 'vežbe', 'vežbi')}`, klasa: 'karta-trening', gotova: gotovo });
 }
 
 // ---------- ormar ----------

@@ -5,6 +5,10 @@ const ORM = typeof module !== 'undefined' ? require('./ormar.js') : ORMAR;
 const SAL = typeof module !== 'undefined' ? require('./sala.js') : SALA;
 const OBI = typeof module !== 'undefined' ? require('./obim.js') : OBIM;
 const SEZ = typeof module !== 'undefined' ? require('./sezona.js') : SEZONA;
+const FOK = typeof module !== 'undefined' ? require('./fokus.js') : FOKUS;
+const GOD = typeof module !== 'undefined' ? require('./godina.js') : GODINA;
+const PAR = typeof module !== 'undefined' ? require('./pare.js') : PARE;
+const LJU = typeof module !== 'undefined' ? require('./ljudi.js') : LJUDI;
 // Čista logika (datumi, XP, nivoi, vreme) – koristi je aplikacija i test.js.
 
 const XP_STAVKA = 10;
@@ -311,7 +315,8 @@ const poeniZaDan = (s, k) => {
   const kvacice = Object.keys(u).reduce((n, id) => n + (s.tez?.[k]?.[id] ?? BODOVI.tik), 0);
   const ceo = s.tez?.[k]?._trening ? BODOVI.ceoTrening : 0;
   const duel = s.dueli?.[k]?.pobeda ? BODOVI.duel : 0;
-  return { ti: kvacice + duel + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti, pro: v.pro + (pauza ? 0 : poeniZamke(s.zamka?.[k])) };
+  const fokus = FOK.poeni(s.fokus?.dani?.[k]);
+  return { ti: kvacice + duel + poeniUspeha(s.wins, k) + BODOVI.rekord * rekorda + ceo + v.ti + fokus.ti, pro: v.pro + (pauza ? 0 : poeniZamke(s.zamka?.[k]) + fokus.pro) };
 };
 const dodajPoene = (m, ti, pro) => ({ ...m, ti: Math.max(0, m.ti + ti), pro: Math.max(0, m.pro + pro) });
 const pobednik = (m) => (m.ti >= CILJ && m.ti >= m.pro ? 'ti' : m.pro >= CILJ ? 'pro' : null);
@@ -623,6 +628,10 @@ const ispravnoStanje = (s) => {
     (s.losDani === undefined || (Array.isArray(s.losDani) && s.losDani.every(datum))) &&
     (s.zamka === undefined || (obj(s.zamka) && Object.entries(s.zamka).every(([k, n]) => datum(k) && Number.isInteger(n) && n >= 0 && n < 1000))) &&
     (s.zamkaDo === undefined || Number.isFinite(s.zamkaDo)) &&
+    (s.fokus === undefined || FOK.ispravan(s.fokus)) &&
+    (s.ciljevi === undefined || GOD.ispravni(s.ciljevi)) &&
+    (s.pare === undefined || PAR.ispravne(s.pare)) &&
+    (s.ljudi === undefined || LJU.ispravni(s.ljudi)) &&
     (s.san === undefined || (obj(s.san) && SAN_CILJEVI.includes(s.san.cilj) && /^(0[4-9]|1[01]):(00|15|30|45)$/.test(s.san.ustajanje))) &&
     (s.spava === undefined || Number.isFinite(s.spava)) &&
     (s.drema === undefined || Number.isFinite(s.drema)) &&

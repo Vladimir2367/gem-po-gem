@@ -8,9 +8,16 @@ const D = Math.PI / 180, frakc = (x) => x - Math.floor(x);
 let tkanina = false; // dok se tkanina za korak ne učita, hoda se u naborima mirnog stajanja
 export const spremiHod = async (pun = false) => { const d = await ucitajHod(pun); tkanina = 'h0' in (d.geo.majica.userData.poze || {}); return d; };
 const CIKLUS = { hod: ['h', HOD], trk: ['t', TRK] };
-/** Poza u trenutku `f` (0–1) dvokoraka; `nacin` je 'hod' ili 'trk'. */
-export function korak(nacin, f) {
-  const [slovo, C] = CIKLUS[nacin], x = frakc(f) * 16, i = Math.floor(x), p = izmedju(poza(izKoraka(C, i)), poza(izKoraka(C, (i + 1) % 16)), x - i), y = frakc(f) * 8, j = Math.floor(y); p.t = tkanina ? { [slovo + j]: 1 - (y - j), [slovo + (j + 1) % 8]: y - j } : { stoji: 1 }; return p;
+const SREDINA = {}; // srednje mesto šaka u ciklusu, da se u kraćem koraku mahanje smanji oko njega
+/** Poza u trenutku `f` (0–1) dvokoraka; `nacin` je 'hod' ili 'trk'; `d` je dužina koraka (1 = ceo). */
+export function korak(nacin, f, d = 1) {
+  const [slovo, C] = CIKLUS[nacin], x = frakc(f) * 16, i = Math.floor(x), p = izmedju(poza(izKoraka(C, i)), poza(izKoraka(C, (i + 1) % 16)), x - i), y = frakc(f) * 8, j = Math.floor(y); if (d !== 1) skrati(p, nacin, d); p.t = tkanina ? { [slovo + j]: 1 - (y - j), [slovo + (j + 1) % 8]: y - j } : { stoji: 1 }; return p;
+}
+/** Kraći korak: noge manje napred i nazad (tačno koliko i telo pređe, pa stopalo ne klizi), peta i ruke manje mašu. */
+function skrati(p, nacin, d) {
+  const C = CIKLUS[nacin][1], s = SREDINA[nacin] ||= ['dR', 'dL'].map((k) => [0, 1, 2].map((a) => C.p.reduce((z, _, i) => z + izKoraka(C, i)[k][a], 0) / C.p.length)), h = .35 + .65 * Math.min(1, d);
+  for (const n of ['nR', 'nL']) { p[n][2] *= d; if (p[n][1] > .17) p[n][1] = .17 + (p[n][1] - .17) * h; }
+  ['dR', 'dL'].forEach((k, i) => { p[k] = p[k].map((v, a) => s[i][a] + (v - s[i][a]) * h); });
 }
 const PUT = { hod: HOD.put, trk: TRK.put, bok: .62 };
 /** Korak u stranu, licem ka mreži: vodeća noga iskorači, druga je sustigne. `smer` 1 = na njegovu levu stranu. */
@@ -57,8 +64,8 @@ export class Igrac {
   /** Idi do (x, z) od trenutka `od` do `dok`. Način se bira po putu i brzini ('bok', 'trk', 'hod'); `ka` = kojom fazom koraka stiže; `ubrza` i `uspori` su delovi puta. */
   idi(x, { od, dok, z = this.z, nacin = null, ka = 0, ubrza = .30, uspori = .36 }) {
     this.putevi = this.putevi.filter((p) => p.od < od); const g = this.gde(od), dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz); this.x = x; this.z = z; dok = Math.max(dok, od + .12);
-    const v = d / (dok - od); nacin ??= v > 1.7 || d > 1.7 ? 'trk' : 'bok'; const put = PUT[nacin] * (nacin === 'trk' ? Math.min(1, Math.max(.50, v / 4.1)) : nacin === 'hod' ? Math.min(1.12, Math.max(.8, v)) : 1), n = d / put; // u sporijem trku korak je kraći, a ne samo ređi
-    this.putevi.push({ od, dok, x0: g.x, z0: g.z, dx, dz, d, nacin, n, f0: ka - n, a: g.v > .6 ? .05 : ubrza, b: uspori, smer: Math.atan2(dx, dz) }); if (this.putevi.length > 8) this.putevi.shift(); return this;
+    const v = d / (dok - od); nacin ??= v > 1.7 || d > 1.7 ? 'trk' : 'bok'; const vis = this.vis, k = nacin === 'trk' ? Math.min(1.05, Math.max(.5, v / (4.1 * vis))) : nacin === 'hod' ? Math.min(1.12, Math.max(.8, v / vis)) : 1, n = d / (PUT[nacin] * vis * k); // u sporijem trku korak je kraći, a ne samo ređi; uvećan lik ima i veći korak
+    this.putevi.push({ od, dok, x0: g.x, z0: g.z, dx, dz, d, k, nacin, n, f0: ka - n, a: g.v > .6 ? .05 : ubrza, b: uspori, smer: Math.atan2(dx, dz) }); if (this.putevi.length > 8) this.putevi.shift(); return this;
   }
   gde(t) {
     const p = this.putevi.findLast((q) => q.od <= t); if (!p) { const q = this.putevi[0]; return { x: q ? q.x0 : this.x0, z: q ? q.z0 : this.z0, v: 0, s: 1, p: null }; }
@@ -78,7 +85,7 @@ export class Igrac {
     if (put && t < put.dok) {
       const f = put.f0 + put.n * g.s, lok = Math.atan2(Math.sin(put.smer - this.lice), Math.cos(put.smer - this.lice)), w = Math.min(1, g.v / (put.nacin === 'hod' ? .45 : 1.1));
       if (put.nacin === 'bok') p = izmedju(p, bok(f, Math.sin(lok) >= 0 ? 1 : -1, this.osnova === 'spreman' ? 'spreman' : this.osnova), w);
-      else { p = izmedju(p, korak(put.nacin, f), w); skret = lok * mek(put.od - .02, put.od + .24, t) * (1 - mek(put.dok - .30, put.dok - .02, t)); const gl = Math.max(-75, Math.min(75, -skret / D)) * (this.gleda ?? 1); p.gl[1] += gl * .46; p.vr[1] += gl * .20; p.gr[1] += gl * .13; } // telo gleda kuda trči, a glava prati lopticu
+      else { p = izmedju(p, korak(put.nacin, f, put.k), w); skret = lok * mek(put.od - .02, put.od + .24, t) * (1 - mek(put.dok - .30, put.dok - .02, t)); const gl = Math.max(-75, Math.min(75, -skret / D)) * (this.gleda ?? 1); p.gl[1] += gl * .46; p.vr[1] += gl * .20; p.gr[1] += gl * .13; } // telo gleda kuda trči, a glava prati lopticu
     }
     for (const u of this.udarci) {
       const r = t - u.kad, T = UDARAC[u.vrsta], a = T[0][0], w = mek(a - .06, T[1][0] - .04, r) * (1 - mek(.44, .88, r)); if (r > 1 || w < .001) continue;

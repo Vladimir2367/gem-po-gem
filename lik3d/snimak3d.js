@@ -90,7 +90,7 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
       ti.grupa.rotation.y = Math.PI; ti.grupa.position.set(0, 0, .55); kadar(.95, 3.4); odbija(ti, .55 + u * .93); const e = mek(.2, T, u); gledaj('uvod', 1.62 - .60 * e, .5, .70 - .22 * e); return { vidi: [ti], preko: (x) => { if (u > T - .32) naKameru(x, (u - T + .32) / .32, [W * .5, H * .62], 4); } };
     },
     tunel(u, T) { // sa leđa kroz tunel, ka svetlu; na kraju slika pobeli, pa sledeći kadar kreće na terenu
-      const ig = trci(ti, 'tunel', (q) => { q.postavi0(0, 1.2); q.lice = Math.PI; q.idi(0, { od: 0, dok: 3.1, z: -8.4, nacin: 'hod', ubrza: .01, uspori: .01 }); q.putevi[0].nacin = 'trk'; q.putevi[0].n = 9.6 / 3.2; q.putevi[0].f0 = 0; }); ig.postavi(ig.kadar(u + .1)); kadar(.95, 1.8, 0, ig.gde(u + .1).z); gledaj('tunel', 1.02 + .16 * mek(0, T, u), .5, .5, 0); const b = mek(T - .5, T, u);
+      const ig = trci(ti, 'tunel', (q) => { q.postavi0(0, 1.2); q.lice = Math.PI; q.idi(0, { od: 0, dok: 3.1, z: -8.4, nacin: 'trk', ubrza: .01, uspori: .01 }); q.putevi[0].f0 = 0; }); ig.postavi(ig.kadar(u + .1)); kadar(.95, 1.8, 0, ig.gde(u + .1).z); gledaj('tunel', 1.02 + .16 * mek(0, T, u), .5, .5, 0); const b = mek(T - .5, T, u);
       return { publika: null, tamnije: .55 * (1 - mek(.6, T - .3, u)), vidi: [ti], preko: (x) => { if (b > 0) { x.fillStyle = `rgba(255,250,240,${b})`; x.fillRect(0, 0, W, H); } } };
     },
     naslov(u, T) { ti.grupa.rotation.y = .10; ti.postavi(zivi(traka([[0, 'stoji'], [.35, 'stoji'], [1.0, 'ponos'], [T + 1, 'ponos']], u), u)); gledaj('odozdo', 1.10 - .08 * mek(0, T, u), .5, .5, .5); return { publika: [1, 0, .7], vidi: [ti] }; },

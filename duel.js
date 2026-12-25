@@ -160,8 +160,9 @@ function kartaDuela() {
   const rv = protivnik();
   const cepa = pocepanaDanas(rv);
   return `<section class="karta karta-duela${d?.pobeda ? ' osvojena' : ''}" data-deo="duel"><header><i class="poen-znak" role="img" aria-label="${d ? (d.pobeda ? 'Duel je dobijen' : 'Duel je izgubljen') : 'Duel čeka'}"></i><h2>Duel dana<small>${d ? `${d.pobeda ? 'pobeda' : 'poraz'} ${DUEL.POENI[Math.min(4, d.ti)]} : ${DUEL.POENI[Math.min(4, d.pro)]}` : `${n} od ${posebne.length} karata`}</small></h2></header>
+    <details class="duel-sklop"><summary><span class="male-karte" aria-hidden="true">${posebne.map((x) => `<i${r.ima[x.id] && !(x.id === 'bomba' && r.odmor) ? ' class="ima"' : ''}>${znakKarte(x.id)}</i>`).join('')}</span><span class="vh">Karte i protivnik ${rv.ime}</span></summary>
     <div class="rival">${kartaRivala(rv, cepa)}<p><b>Ove nedelje igraš protiv ${rv.protiv}.</b> <span class="sivo">${cepa ? 'Njegova karta je pocepana, pa danas igra nivo slabije.' : `${rv.karta.opis} Pocepaj mu kartu: ${esc(rv.cepa)}.`}</span></p></div>
-    <div class="ruka-dana">${posebne.map((x) => `<div class="mala-karta${r.ima[x.id] && !(x.id === 'bomba' && r.odmor) ? ' ima' : ''}">${znakKarte(x.id)}<b>${x.ime}</b>${r.ima[x.id] ? '' : `<small>${x.id === 'bomba' && r.odmor ? 'danas je odmor' : x.uslov}</small>`}</div>`).join('')}</div>
+    <div class="ruka-dana">${posebne.map((x) => `<div class="mala-karta${r.ima[x.id] && !(x.id === 'bomba' && r.odmor) ? ' ima' : ''}">${znakKarte(x.id)}<b>${x.ime}</b>${r.ima[x.id] ? '' : `<small>${x.id === 'bomba' && r.odmor ? 'danas je odmor' : x.uslov}</small>`}</div>`).join('')}</div></details>
     <button class="${d ? '' : 'glavno '}siroko" data-akcija="duel">${ik('karte')}${d ? 'Igraj ponovo, za vežbu' : n ? 'Izađi na teren' : 'Igraj, ali bez karata je teško'}</button></section>`;
 }
 

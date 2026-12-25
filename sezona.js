@@ -41,7 +41,8 @@ const SEZONA = (() => {
     const izgubljeno = broj('izgubljeno');
     const gotov = kola.length > 0 && kola.every((k) => !['ceka', 'traje'].includes(k.stanje));
     const m = +mesec.slice(5);
-    return { mesec, m, ime: `${IMENA[m - 1]} kup`, kola, izgubljeno, dobijeno: broj('dobijeno'), gotov, borba: MEDALJE[izgubljeno] || null,
+    const veliki = (typeof module !== 'undefined' ? require('./godina.js') : GODINA).veliki(mesec);
+    return { mesec, m, ime: veliki?.ime || `${IMENA[m - 1]} kup`, kola, izgubljeno, dobijeno: broj('dobijeno'), gotov, borba: MEDALJE[izgubljeno] || null,
       medalja: gotov ? (broj('dobijeno') && MEDALJE[izgubljeno]) || 'nista' : null, sad: kola.findIndex((k) => k.pon <= danas && k.kraj >= danas) };
   }
   // Upiše u S.sezone sve što je u međuvremenu odlučeno i vrati šta treba javiti, redom: { vrsta: 'kolo' | 'medalja', kup, kolo }.

@@ -15,7 +15,8 @@ async function osveziVreme() {
     osveziScenu();
   } catch { /* bez interneta važi doba dana bez vremena */ }
 }
-const kojiStadion = () => (S.ormar.stadion === 'noc' ? 'noc' : teren);
+// u mesecu velikog turnira (godina.js) igra se na njegovom terenu
+const kojiStadion = () => GODINA.veliki(SEZONA.mesecZa(danasKljuc()))?.stadion || (S.ormar.stadion === 'noc' ? 'noc' : teren);
 const dobaStadiona = () => {
   const koji = kojiStadion();
   if (koji === 'dvorana') return 'dan';

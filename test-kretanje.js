@@ -31,6 +31,18 @@ const assert = require('node:assert');
   }
   const ig = new M.Igrac(lik, { lice: Math.PI });
   assert.ok(Math.abs(ig.mesto('forhend', ig.stani('forhend', 1.7))[0] - 1.7) < 1e-9, 'reket je tačno na loptici');
+  // stopalo koje stoji na zemlji ne klizi: ni u sporom trku, ni kad je igrač uvećan (protivnik na terenu je 1,35 puta)
+  for (const [vis, brzina] of [[1, 3.8], [1, 2.2], [1.35, 3], [1.35, 5]]) {
+    const r = new M.Igrac(lik, { lice: 0, vis });
+    r.idi(0, { od: 0, dok: 4, z: brzina * 4, nacin: 'trk', ubrza: .05, uspori: .05 });
+    let pre = null, klizanje = 0, telo = 0;
+    for (let t = 1; t < 3; t += 1 / 240) {
+      const k = r.kadar(t), noge = ['nL', 'nR'].map((n) => ({ z: k.z + k.p[n][2] * vis, y: k.p[n][1] }));
+      if (pre) noge.forEach((s, i) => { if (s.y < .11 && pre.noge[i].y < .11) { klizanje += Math.abs(s.z - pre.noge[i].z); telo += Math.abs(k.z - pre.z); } });
+      pre = { noge, z: k.z };
+    }
+    assert.ok(telo > 0 && klizanje / telo < .2, `stopalo klizi ${(klizanje / telo).toFixed(2)} puta koliko telo ide (veličina ${vis}, ${brzina} m/s)`);
+  }
   console.log('Kretanje: sve provere prolaze.');
 })().catch((g) => { console.error(g); process.exitCode = 1; });
 import('./lik3d/kretanje.js').then((M) => { // grublji nabori: udeli i dalje daju ceo zbir
