@@ -23,7 +23,7 @@ const zatvori = () => { S?.posmatrac?.disconnect(); S?.publika?.otpusti(); S?.pl
 
 function mera() {
   const w = S.domacin.clientWidth, h = S.domacin.clientHeight; if (!w || !h) return false; if (S.w === w && S.h === h) return true;
-  S.w = w; S.h = h; S.r.setSize(w, h, false); postaviKameru(S.kamera, w, h); return true;
+  S.w = w; S.h = h; S.r.setSize(w, h, false); postaviKameru(S.kamera, w, h, S.ulazak?.ig && !S.ulazak.vani ? KAMERE.tunel : undefined); return true;
 }
 const talas = (t, f, z) => Math.sin(t * f + z) * .62 + Math.sin(t * f * 1.73 + z * 2.1) * .38, meko = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (6 * u - 15) + 10); }; // dva talasa čiji se odnos ne ponavlja, da ljuljanje ne liči na klatno
 // Živost dok stoji: diše, prebacuje težinu, ruke kasne za telom, a pogled povremeno ode u stranu (prvo oči, pa glava).
@@ -71,7 +71,7 @@ function zavrsiUlazak(t) { // stao je: dalje živi kao i uvek, a torba koja ga j
 function naTeren(U) { U.vani = true; U.el?.classList.add('vani'); setTimeout(() => U.el?.remove(), 700); postaviKameru(S.kamera, S.w, S.h); S.r.toneMappingExposure = U.svetlo; if (S.publika) { S.publika.o.visible = true; S.publika.reaguj('aplauz', 3, .8); } U.ostalo.visible = true; U.ig = new KR.Igrac(S.lik, { x: U.x + 2.7, z: -3.1, lice: S.polazni, osnova: S.stav }); U.ig.idi(U.x, { z: 0, od: 0, dok: DOTRCI, nacin: 'trk', ka: .12, ubrza: .04, uspori: .55 }); }
 function ulazi(t, dt) {
   const U = S.ulazak, { lik } = S; if (!U.ig) { // tek sad, kad se stvarno crta: torba i rezervna loptica ga čekaju na mestu
-    U.u = 0; U.svetlo = S.r.toneMappingExposure; U.ostalo = new THREE.Group(); U.ostalo.position.x = U.x; U.ostalo.rotation.y = S.polazni; U.ostalo.visible = false; U.stvari = lik.grupa.children.filter((o) => o !== lik.lopta && !o.isBone && !o.isSkinnedMesh); U.stvari.forEach((o) => U.ostalo.add(o)); S.s.add(U.ostalo); S.krug.visible = false; S.sto.position.x = 0; S.sto.rotation.y = 0; postaviKameru(S.kamera, S.w, S.h, KAMERE.tunel);
+    U.el.dispatchEvent(new Event('krenuo')); U.u = 0; U.svetlo = S.r.toneMappingExposure; U.ostalo = new THREE.Group(); U.ostalo.position.x = U.x; U.ostalo.rotation.y = S.polazni; U.ostalo.visible = false; U.stvari = lik.grupa.children.filter((o) => o !== lik.lopta && !o.isBone && !o.isSkinnedMesh); U.stvari.forEach((o) => U.ostalo.add(o)); S.s.add(U.ostalo); S.krug.visible = false; S.sto.position.x = 0; S.sto.rotation.y = 0; postaviKameru(S.kamera, S.w, S.h, KAMERE.tunel);
     U.ig = new KR.Igrac(lik, { z: 1.0, lice: Math.PI }); U.ig.idi(0, { z: -8.6, od: 0, dok: TUNEL, nacin: 'trk', ubrza: .02, uspori: .02 }); if (S.publika) S.publika.o.visible = false;
   }
   let u = U.u += dt; if (!U.vani && u >= TUNEL) naTeren(U); if (U.vani) u -= TUNEL; else { if (S.publika) S.publika.o.visible = false; S.r.toneMappingExposure = U.svetlo * (.42 + .58 * KR.mek(.8, TUNEL, u)); U.el?.style.setProperty('--izlaz-u', KR.mek(TUNEL - .42, TUNEL, u).toFixed(3)); }
@@ -137,7 +137,7 @@ export async function ozivi(el, st, novo = null, naPrvi = null) {
   if (!await jos()) return;
   if (!S.s.environment) { S.st.dodajNebo(); if (!await jos()) return; }
   const { stav = 'stoji', potez = 'slavlje', aura = '#d9f04a', sija = false, x = 0, ugao = UGAO, slobodno = false, stadion = null, ulazak = null, ...izgled } = st, kljuc = JSON.stringify(izgled), presvucen = S.kljuc !== kljuc, prvi = !S.lik;
-  Object.assign(S, { stav, potez, boja: aura, sija, polazni: ugao, slobodno, naPrvi }); S.krug.material.uniforms.uB.value.set(aura); S.krug.material.uniforms.uJ.value = sija ? .5 : 0; S.krug.position.x = x; if (S.ulazak) S.ulazak.x = x; else S.sto.position.x = x; if (ulazak && prvi && !mirno) { KR ??= await import('./kretanje.js').then(async (m) => { await m.spremiHod(); return m; }).catch(() => null); if (!await jos()) return; if (KR) S.ulazak = { el: ulazak, x }; else ulazak.remove(); }
+  Object.assign(S, { stav, potez, boja: aura, sija, polazni: ugao, slobodno, naPrvi }); S.krug.material.uniforms.uB.value.set(aura); S.krug.material.uniforms.uJ.value = sija ? .5 : 0; S.krug.position.x = x; if (S.ulazak?.ig && (presvucen || x !== S.ulazak.x)) zavrsiUlazak(performance.now() / 1000); /* usred ulaska je otišao u ormar ili se presvukao */ if (S.ulazak) S.ulazak.x = x; else S.sto.position.x = x; if (ulazak && S.crtan) ulazak.remove(); else if (ulazak && !S.ulazak && !mirno) { KR ??= await import('./kretanje.js').then(async (m) => { await m.spremiHod(); return m; }).catch(() => null); if (!await jos()) return; if (KR && ulazak.isConnected) S.ulazak ??= { el: ulazak, x }; else ulazak.remove(); }
   if (presvucen && S.prevod) { await S.prevod; if (!await jos()) return; } // dok se šejderi prevode, stari lik mora da ostane: čekanje bi inače visilo zauvek
   if (presvucen) { const l = napravi(d, izgled); if (S.lik) { S.sto.remove(S.lik.grupa); S.stari?.otpusti(); S.stari = S.lik; } S.lik = l; S.sto.add(l.grupa); S.kljuc = kljuc; S.pokret = null; S.lopta = false; S.r.shadowMap.needsUpdate = true; } // isti materijali imaju isti program, pa presvlačenje ne prevodi šejdere
   if (svetlo && S.kSvetla !== kSvetla) { S.kSvetla = kSvetla; osvetli(S.st, svetlo, [S.lik]); }

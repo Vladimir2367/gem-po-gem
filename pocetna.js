@@ -18,7 +18,7 @@ const kljucIzgleda = (i) => JSON.stringify(['stav-3', i.odelo, Object.values(i.m
 
 // Prvo otvaranje u danu: na teren izlazi kroz tunel (scena.js). Dok se 3D sprema vidi se tunel, a ne on; ako 3D ne može, ostaje mirna slika.
 const ULAZ = 'gem-ulaz'; // van S: dan kad je poslednji put izašao kroz tunel
-let tunel = null; // element dok traje; false kad je danas već prošlo
+let tunel = null; // element dok čeka da krene; false kad je danas već prošlo. Početna ume da se nacrta više puta pre toga (zatvoren prozor, novo vreme), pa ga svako oživljavanje nosi sa sobom
 function spremiTunel() {
   if (tunel !== null) return;
   tunel = false;
@@ -28,6 +28,7 @@ function spremiTunel() {
   tunel = document.createElement('div');
   tunel.className = 'tunel';
   tunel.innerHTML = `<div class="tunel-okvir"><img class="tunel-teren" src="lik3d/stadioni/${stadionSada()}-kartica.webp" alt=""><img src="lik3d/stadioni/tunel.webp" alt=""></div>`;
+  tunel.addEventListener('krenuo', () => { tunel = false; try { localStorage.setItem(ULAZ, danasKljuc()); } catch { /* sutra opet */ } }); // odavde ga sklanja scena.js
   $('scena-lik').querySelector('.lik').after(tunel);
   const ovaj = tunel;
   setTimeout(() => { if (tunel === ovaj) skloniTunel(); }, 12000); // spor ili nedostupan 3D: ne čeka se u praznom tunelu
@@ -68,9 +69,8 @@ async function oziviScenu() {
     const m = await import('./lik3d/scena.js');
     while (igraSe && el.isConnected) await new Promise((r) => { setTimeout(r, 200); });
     if (kljucScene !== kljuc || el.closest('[hidden]') || likUProzoru()) return; // prozor se mogao otvoriti dok se ovo spremalo; kad se zatvori, početna kreće iznova
-    if (ulazak && tunel === ulazak) { tunel = false; try { localStorage.setItem(ULAZ, danasKljuc()); } catch { /* sutra opet */ } } // odavde ga sklanja scena.js
     await m.ozivi(el, ulazak?.isConnected ? { ...st, ulazak } : st, novo, () => { if (tab === 'danas') setTimeout(() => zapamtiLika(m, izgled), 3200); });
-  } catch (g) { console.warn('3D lik nije učitan', g); ulazak?.remove(); }
+  } catch (g) { console.warn('3D lik nije učitan', g); skloniTunel(); }
 }
 // Mirne slike za sledeće otvaranje: dok se 3D učitava, vidi se lik u odeći koju stvarno nosi i publika kakva je bila.
 const kljucPublike = () => { const { koji, doba, puno, zima } = stadionZaScenu(); return JSON.stringify([koji, doba, zima, Math.round(puno * 20)]); };
