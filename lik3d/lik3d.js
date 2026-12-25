@@ -1,6 +1,7 @@
 // 3D lik: ti (i „stari ja“) kao prava figura sa kostima, mišićima, tkaninom i dlakama. Modeli nastaju u alati/lik-3d.
 import * as THREE from './three/three.module.js';
 import { HVAT, napraviPehar } from './pehar.js';
+import { HOD, KLJUCEVI, TRK } from './koraci.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, v3 = (a) => new V3(a[0], a[1], a[2]), st = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 // Šta lik nosi: { majica: { kroj: 'rukav' | 'bez', tip, boja, b1, b2, rukav, okov }, sorc: { boja, pruga }, patike: { osn, boja, pertle }, carape: { boja, pruga }, reket: { ram, zice, drska },
@@ -45,7 +46,7 @@ export const uzmi = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f +
 const _pod = {}, _dop = {}, mapa = (f, boja) => new THREE.TextureLoader().loadAsync(f).then(async (t) => { await t.image.decode?.().catch(() => {}); /* raspakovana slika ne zadržava prvo crtanje */ t.flipY = true; if (boja) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
 /** Tkanina za dodatne poze: poseban fajl, učita se tek kad zatreba. Udarci su za duel (forhend, bekhend, stav pred lopticu), pehar za dodelu kupa. */
 const dopuna = (f, pun) => _dop[f + pun] ||= Promise.all([ucitaj(null, pun), uzmi(PUT + (pun || f.startsWith('vezbe/') ? '' : 'mali/') + f)]).then(([d, b]) => raspakuj(b, d)).catch((e) => { _dop[f + pun] = null; throw e; });
-export const ucitajUdarce = (pun = false) => dopuna('udarci.gz', pun), ucitajPehar = (pun = false) => dopuna('pehar.gz', pun);
+export const ucitajUdarce = (pun = false) => dopuna('udarci.gz', pun), ucitajPehar = (pun = false) => dopuna('pehar.gz', pun), ucitajHod = (pun = false) => dopuna('hod.gz', pun).catch(() => ucitaj(null, pun)); // bez tkanine za korak hoda se u mirnoj odeći
 /** Tkanina i koža za jednu vežbu (pet trenutaka ponavljanja, vidi trenuci()); učita se kad se vežba otvori. */
 export const VEZBE_PUT = 'vezbe/2/'; // broj raste kad se promeni lik.gz ili pokret: ti fajlovi se posle prvog skidanja ne proveravaju (sw.js, vezbe.js)
 export const ucitajVezbu = (fajl) => dopuna(VEZBE_PUT + fajl + '.gz', false), zaboraviVezbu = (fajl) => { delete _dop[VEZBE_PUT + fajl + '.gz' + false]; };
@@ -280,7 +281,7 @@ export function studio(platno, { dpr = Math.min(2, globalThis.devicePixelRatio |
   const r = new THREE.WebGLRenderer({ canvas: platno, antialias: true, alpha: true, preserveDrawingBuffer: cuvaj }); r.setPixelRatio(dpr); r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.2; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   const s = new THREE.Scene(); if (nebo) s.environment = okolina(r, svetlo?.nebo); s.environmentIntensity = .55;
   const sv = SVETLA.map((o) => { const l = new THREE.DirectionalLight(o.c, o.i); l.position.set(...o.p); s.add(l, l.target); return l; }), k = sv[0]; k.castShadow = true; k.shadow.mapSize.set(senke, senke); k.shadow.radius = 4; k.shadow.bias = -.0005; k.shadow.normalBias = .004;
-  const kadar = (cy, polu) => { k.target.position.set(0, cy, 0); k.position.set(...moja.svetla[0].p).multiplyScalar(1.6).add(k.target.position); Object.assign(k.shadow.camera, { left: -polu, right: polu, top: polu, bottom: -polu, near: .3, far: 12 }); k.shadow.camera.updateProjectionMatrix(); }; kadar(.95, 1.35);
+  const kadar = (cy, polu, cx = 0, cz = 0) => { k.target.position.set(cx, cy, cz); k.position.set(...moja.svetla[0].p).multiplyScalar(1.6).add(k.target.position); Object.assign(k.shadow.camera, { left: -polu, right: polu, top: polu, bottom: -polu, near: .3, far: 12 }); k.shadow.camera.updateProjectionMatrix(); }; kadar(.95, 1.35);
   const pod = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: .32 })); pod.rotation.x = -Math.PI / 2; pod.receiveShadow = true; s.add(pod);
   const st = { r, s, pod, kadar, sv, moja, nebo: svetlo?.nebo, dodajNebo() { s.environment = okolina(r, st.nebo); } }; /* bez neba platno nastane brže, a odsjaj se doda u sledećem predahu */ if (svetlo) osvetli(st, svetlo); return st;
 }
@@ -293,9 +294,9 @@ export function osvetli(st, L, likovi = [], kes = null) { // kes: odsjaji koji o
 
 // Kartica: niska kamera sa širim uglom, ista kojom su slikani stadioni (alati/stadioni), pa lik stoji na njihovoj podlozi.
 export const UGAO = .30;
-export function kamera(k, w, h) { // slika stadiona je 5:6 i drži se dna; kad je kartica šira od toga, gornji deo se seče i na slici i u kameri
-  const A = 5 / 6, puno = w / h > A ? w / A : h; Object.assign(k, { fov: 30, aspect: w / puno, near: .1, far: 40 }); if (puno > h) k.setViewOffset(w, puno, 0, puno - h, w, h); else k.clearViewOffset();
-  k.position.set(0, .55, 5.13); k.lookAt(0, 1.25, 0); k.updateProjectionMatrix(); return k; }
+export function kamera(k, w, h, { fov = 30, p = [0, .55, 5.13], m = [0, 1.25, 0] } = {}) { // slika stadiona je 5:6 i drži se dna; kad je kartica šira od toga, gornji deo se seče i na slici i u kameri
+  const A = 5 / 6, puno = w / h > A ? w / A : h; Object.assign(k, { fov, aspect: w / puno, near: .1, far: 40 }); if (puno > h) k.setViewOffset(w, puno, 0, puno - h, w, h); else k.clearViewOffset();
+  k.position.set(...p); k.lookAt(...m); k.updateProjectionMatrix(); return k; }
 
 /* ---------- poze: šaka i stopalo imaju cilj, lakat i koleno se savijaju sami (IK) ---------- */
 // mere u metrima, x = njegova leva strana, y gore, z napred; uglovi u stepenima
@@ -349,6 +350,8 @@ const TELEFON = [0.0341, 0.0691, 0.0434, 0.340, 0.869]; // sredina telefona kao 
 // pokreti: [sekunda, poza, kako se stiže]
 Object.assign(POZE, { cucni: { ...POZE.spreman, k: [0, -.160, .025], kR: [20, 0, 0], l1: [9, 0, 0], gl: [-15, 0, 0], iz: [0, .1, .3] }, doskok: { ...POZE.spreman, k: [0, -.175, .03], kR: [19, -4, 0], l1: [9, 0, 0], gl: [-13, 0, 0], iz: [0, .1, .8] }, zgrci: { ...POZE.stisni, k: [-.01, -.080, .03], kR: [11, -14, 0], l1: [7, 0, 0], gr: [12, -10, 0] } }); // odraz, doskok i stegnuta pesnica: izvedene iz postojećih, sa svojom tkaninom
 const odPoze = (ime, o) => ({ ...POZE[ime], ...o, t: { [ime]: 1 } }); // ista tkanina, malo drugačije telo
+// hod i trčanje: h0–h7 i t0–t7 su trenuci dvokoraka za koje je izračunata tkanina (hod.gz); ceo ciklus ima 16 (kretanje.js)
+export const izKoraka = (C, i) => ({ ...Object.fromEntries(KLJUCEVI.map((k, j) => [k, C.p[i][j]])), pL: C.pL, iz: [0, 0, .15] }); for (const [s, C] of [['h', HOD], ['t', TRK]]) for (let i = 0; i < 8; i++) POZE[s + i] = izKoraka(C, i * 2);
 const PUSTI = odPoze('ceka', { k: [0, -.030, .02], gl: [13, 14, 0], vr: [8, 10, 0], dL: [.092, 1.035, .505], pL: [.16, 2, 0] }), HVATA = odPoze('ceka', { gl: [9, 14, 0], vr: [6, 10, 0], dL: [.092, 1.085, .500], pL: [.2, 1, 0] });
 export const ODBIJANJE = [[.98, 1.60], [1.84, 2.46]]; // kad loptica napusti ruku i kad se vrati u nju
 /** Gde je loptica dok se odbija o teren: q 0–1 od ruke (iz) do ruke (c). Naniže ubrzava, naviše usporava. */

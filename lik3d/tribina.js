@@ -48,6 +48,17 @@ export function sedista(koji, sirina = 1e3) {
 const slike = {}; // jedna slika publike za celu aplikaciju
 const ucitajSliku = (zima) => (slike[zima] ??= new THREE.TextureLoader().loadAsync(new URL(`./stadioni/publika-${zima ? 'zima' : 'leto'}.webp`, import.meta.url).href).then(async (t) => { await t.image.decode?.().catch(() => {}); t.flipY = false; t.premultiplyAlpha = true; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 2; return t; }, (g) => { slike[zima] = null; throw g; }));
 
+/** Kamere kojima su slikani stadioni (alati/stadioni/stadion2.py); a = odnos strana te slike. „duel“ i „kartica“ postoje i po snegu i kiši, ostale samo za zoru, dan, zalazak i noć. */
+export const KAMERE = {
+  uvod: { slika: 'duel', a: .6, fov: 44, p: [0, 6.4, 12.5], m: [0, .25, -7], sva: 1, dz: 0 },
+  kartica: { slika: 'kartica', a: 5 / 6, fov: 30, p: [0, .55, 5.13], m: [0, 1.25, 0], sva: 1 },
+  odozdo: { slika: 'odozdo', a: 9 / 16, fov: 47, p: [-1.05, .20, 3.05], m: [.06, 1.42, 0] },
+  bok: { slika: 'bok', a: 9 / 16, fov: 32, p: [-1.75, 1.22, 4.3], m: [.16, 1.22, 0] },
+  preko: { slika: 'preko', a: 9 / 16, fov: 9.5, p: [1.5, 1.75, 3.4], m: [.12, 1.42, -23.9] },
+  tunel: { slika: 'tunel', a: 5 / 6, fov: 44, p: [0, 1.45, 3.2], m: [0, 1.5, -8], sva: 1 }, // stadioni/tunel.webp je providan na izlazu, iza njega ide slika „kartica“ (alati/stadioni/tunel.py)
+};
+export const imaKadrove = (koji, doba) => koji === 'dvorana' || koji === 'noc' || ['jutro', 'dan', 'zalazak', 'noc'].includes(doba);
+
 /** Publika za stadion. `puno` 0–1 je koliko je sedišta popunjeno; `mutno` je za karticu, gde je tribina van fokusa. */
 export async function napraviPubliku({ koji, doba, puno = 1, zima = false, mutno = 1.6, sirina = 9.5 }) {
   const mapa = await ucitajSliku(zima && koji !== 'dvorana'), S = sedista(koji, sirina), n = S.length, s = slucaj(97), boje = (zima && koji !== 'dvorana' ? ZIMSKE : MAJICE[koji]).map((b) => [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16) / 255));
@@ -102,9 +113,10 @@ function ograda(koji) {
 export function slikaPublike(p, razmera = .62) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }), sc = new THREE.Scene(), v = new THREE.Vector2(); sc.add(p.o); let pre = -1, w = 0, h = 0;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-  const m = new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture } }, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 u; void main(){ gl_FragColor = texture2D(t, u); }' });
+  const m = new THREE.ShaderMaterial({ uniforms: { t: { value: rt.texture }, is: { value: new THREE.Vector4(0, 0, 1, 1) } }, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec2 u; void main(){ u = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D t; uniform vec4 is; varying vec2 u; void main(){ gl_FragColor = texture2D(t, is.xy + u * is.zw); }' });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -10;
-  return { ...p, o, osvezi(r, k, t) { r.getDrawingBufferSize(v); const a = Math.round(v.x * razmera), b = Math.round(v.y * razmera), nova = a !== w || b !== h; if (!nova && t - pre < 1 / p.slika() - .004) return; if (nova) { rt.setSize(a, b); w = a; h = b; } pre = t; const s = r.getRenderTarget(), x = r.shadowMap.enabled; r.shadowMap.enabled = false; r.setRenderTarget(rt); r.clear(); r.render(sc, k); r.setRenderTarget(s); r.shadowMap.enabled = x; },
+  /* `isecak` [x, y, širina, visina] u udelima cele slike: kad se kamera pomera, `k` je cela slika, pa se tribine ne crtaju iznova zbog svakog pomeraja */
+  return { ...p, o, iznova() { pre = -1; }, osvezi(r, k, t, isecak = null) { if (isecak) m.uniforms.is.value.set(...isecak); r.getDrawingBufferSize(v); const a = Math.round(v.x * razmera), b = Math.round(v.y * razmera), nova = a !== w || b !== h; if (!nova && t - pre < 1 / p.slika() - .004) return; if (nova) { rt.setSize(a, b); w = a; h = b; } pre = t; const s = r.getRenderTarget(), x = r.shadowMap.enabled; r.shadowMap.enabled = false; r.setRenderTarget(rt); r.clear(); r.render(sc, k); r.setRenderTarget(s); r.shadowMap.enabled = x; },
     otpusti() { p.otpusti(); rt.dispose(); g.dispose(); m.dispose(); } };
 }
 

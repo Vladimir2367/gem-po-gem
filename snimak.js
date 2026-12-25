@@ -79,18 +79,28 @@ const SNIMAK = (() => {
       kup: o && o.stanje !== 'preskoceno' ? { ime: kup.ime, m: kup.m, mesec: kup.mesec, kolo: o, sledece: kup.kola[kup.kola.indexOf(o) + 1] || null, borba: kup.borba, medalja: kup.medalja && kup.medalja !== 'nista' && kup.kola.at(-1) === o ? kup.medalja : null } : null };
   }
   // Kadrovi redom; sva trajanja su na pola sekunde, jer je ritam 120 otkucaja. Puna nedelja je oko minut, prazna kraće.
-  const TRENING_POKRETI = ['forhend', 'servis', 'bekhend', 'sirom'];
+  const TRENING_POKRETI = ['trk', 'servis', 'bekhend', 'forhend', 'trkbek', 'sirom'];
   const MIRNI_POKRETI = ['odbija', 'ponos'];
   const DOBA_DANA = ['dan', 'zalazak', 'jutro', 'noc'];
+  // Četiri filma koji se smenjuju iz nedelje u nedelju: isti red kadrova, a drugo svetlo i drugi udarci.
+  const VARIJANTE = [
+    { naslov: 'zalazak', kilaze: 'zalazak', forhend: 'dan', rekordi: 'noc', navike: 'dan', rival: 'zalazak', kup: 'noc', servis: 'zalazak', spisak: 'noc', kraj: 'noc' },
+    { naslov: 'jutro', kilaze: 'dan', forhend: 'zalazak', rekordi: 'zalazak', navike: 'jutro', rival: 'dan', kup: 'zalazak', servis: 'noc', spisak: 'noc', kraj: 'noc' },
+    { naslov: 'noc', kilaze: 'noc', forhend: 'jutro', rekordi: 'dan', navike: 'zalazak', rival: 'noc', kup: 'noc', servis: 'dan', spisak: 'noc', kraj: 'zalazak' },
+    { naslov: 'dan', kilaze: 'jutro', forhend: 'noc', rekordi: 'jutro', navike: 'dan', rival: 'jutro', kup: 'zalazak', servis: 'zalazak', spisak: 'noc', kraj: 'dan' },
+  ];
+  const varijanta = (pon) => Math.floor(Date.parse(pon) / 6048e5) % VARIJANTE.length;
   function raspored(p, bez = []) {
     const r = [];
     let od = 0;
-    const k = (id, traje, o = {}) => { r.push({ id, traje, od, ulaz: 'lopta', izlaz: 'lopta', ...o }); od += traje; };
-    k('zora', 5, { ulaz: 'rez' });
-    k('naslov', 2.5, { izlaz: 'zamah' });
-    let t = 0;
+    const v = varijanta(p.pon);
+    const k = (id, traje, o = {}) => { r.push({ id, traje, od, ulaz: 'lopta', izlaz: 'lopta', ...(VARIJANTE[v][id] && { doba: VARIJANTE[v][id] }), ...o }); od += traje; };
+    k('zora', 5, { ulaz: 'rez', izlaz: 'rez' });
+    k('tunel', 2.5, { ulaz: 'rez', izlaz: 'rez', doba: VARIJANTE[v].naslov });
+    k('naslov', 2.5, { ulaz: 'rez', izlaz: 'zamah' });
+    let t = v;
     let m = 0;
-    p.dani.forEach((d, i) => k('dan', 2, { i, odelo: i % 4, doba: DOBA_DANA[i % 4], pokret: d.trening ? TRENING_POKRETI[t++ % 4] : d.gem ? 'slavi' : MIRNI_POKRETI[m++ % 2], ulaz: 'zamah', izlaz: i < p.dani.length - 1 ? 'zamah' : 'rez' }));
+    p.dani.forEach((d, i) => k('dan', 2, { i, odelo: i % 4, doba: DOBA_DANA[(i + v) % 4], pokret: d.trening ? TRENING_POKRETI[t++ % TRENING_POKRETI.length] : d.gem ? 'slavi' : MIRNI_POKRETI[m++ % 2], ulaz: 'zamah', izlaz: i < p.dani.length - 1 ? 'zamah' : 'rez' }));
     if (p.tona && !bez.includes('kilaze')) k('kilaze', 4.5, { ulaz: 'rez' });
     if (p.vezba && !bez.includes('kilaze')) k('forhend', 4);
     if (p.rekordi.length && !bez.includes('kilaze')) k('rekordi', 3, { izlaz: 'rez' });
@@ -255,7 +265,7 @@ async function zvukSnimka(kadrovi) {
   const bezRitma = []; // delovi gde ritam ćuti
   { const k = kod('zora'); bezRitma.push([0, k.traje]); [[0.43 / 0.93, 1.05 / 0.93], [1.29 / 0.93, 1.91 / 0.93]].forEach(([a, b]) => { uzorak(odskok, k.od + a + (b - a) * 0.45 - 0.01, 1.7, 0.9, 0.96); }); akord(0.1, k.traje - 0.3, [110, 164.8], 0.05, 420); for (let i = 0; i < 4; i++) zica(1 + i, [659.3, 523.3, 587.3, 493.9][i], 0.05); sumak(k.traje - 1.6, 1.6, 0.2, 260, 4200, 0.9, 0.3, 1.5); tup(k.traje, 1, 84, 1); navijaju(k.traje, 0.2, 1.6); }
   { const k = kod('servis'); bezRitma.push([k.od, k.od + 3]); zamor.gain.setTargetAtTime(0.012, k.od, 0.2); for (const t of [0.2, 0.42, 1.1, 1.32, 1.9, 2.1, 2.5, 2.66]) tup(k.od + t, 0.42 + t * 0.12, 62, 0.2); sumak(k.od + 1.2, 1.78, 0.16, 300, 5200, 1, 0.3, 1.7); uzorak(udarac, k.od + 2.99, 2.4, 0.9); tup(k.od + 3, 1, 78, 1.1); sumak(k.od + 3, 0.9, 0.3, 3200, 300, 0.7, 0.8); navijaju(k.od + 3.03, 0.3, 1.6); }
-  for (const k of kadrovi.filter((q) => q.id === 'dan')) { sumak(k.od - 0.16, 0.3, 0.2, 700, 2600, 1, 0.2, 0.14); const u = { forhend: 0.75, bekhend: 0.75, servis: 1 }[k.pokret]; if (u) uzorak(udarac, k.od + u - 0.01, 1.7, 0.5, 0.97 + Math.random() * 0.06); if (k.pokret === 'odbija') uzorak(odskok, k.od + 0.45, 1.3, 0.3); if (k.gem) { tup(k.od + 1.08, 0.5, 150, 0.16); pljes(k.od + 1.08, 1.6); navijaju(k.od + 1.1, 0.13, 0.5); } }
+  for (const k of kadrovi.filter((q) => q.id === 'dan')) { sumak(k.od - 0.16, 0.3, 0.2, 700, 2600, 1, 0.2, 0.14); const u = { forhend: 0.75, bekhend: 0.75, trk: 0.88, trkbek: 0.88, servis: 1 }[k.pokret]; if (u) uzorak(udarac, k.od + u - 0.01, 1.7, 0.5, 0.97 + Math.random() * 0.06); if (k.pokret === 'odbija') uzorak(odskok, k.od + 0.45, 1.3, 0.3); if (k.gem) { tup(k.od + 1.08, 0.5, 150, 0.16); pljes(k.od + 1.08, 1.6); navijaju(k.od + 1.1, 0.13, 0.5); } }
   if (kod('kilaze')) { const k = kod('kilaze'); for (let i = 0; i < 16; i++) sumak(k.od + 0.2 + i * 0.15, 0.04, 0.05 + i * 0.008, 1800 + i * 120, 1900 + i * 120, 6, 0.2); tup(k.od + 2.6, 0.9, 82, 0.8); navijaju(k.od + 2.6, 0.16, 0.9); }
   if (kod('forhend')) { const k = kod('forhend'); uzorak(odskok, k.od + 1.2, 0.9, 0.3); uzorak(udarac, k.od + 1.99, 2.1, 0.6); tup(k.od + 2, 0.8, 96, 0.5); navijaju(k.od + 2.05, 0.17, 0.9); }
   if (kod('rekordi')) { const k = kod('rekordi'); (k.koliko ? [...Array(k.koliko).keys()] : [0]).forEach((i) => { tup(k.od + 0.5 + i * 0.5, 0.6, 140, 0.2); uzorak(odskok, k.od + 0.5 + i * 0.5, 1.4, 0.3, 1 + i * 0.05); }); navijaju(k.od + 0.4, 0.2, 1.8); }
@@ -374,7 +384,7 @@ function osveziNatpise(radi) {
   radi.sn?.postavi(radi.kadrovi, radi.n.teren);
 }
 // Pregled pre snimanja: najlepši trenuci se smenjuju, a kad se nešto promeni, odmah se vidi taj kadar.
-const TRENUCI = { naslov: 1.6, dan: 1.35, kilaze: 3.4, forhend: 2.6, rekordi: 2.2, navike: 2.3, lice: 0.9, saka: 0.9, okret: 1.3, rival: 2.6, kup: 2.2, servis: 3.05, spisak: 4.6, kraj: 2.3, zora: 3.6 };
+const TRENUCI = { tunel: 0.9, naslov: 1.6, dan: 1.35, kilaze: 3.4, forhend: 2.6, rekordi: 2.2, navike: 2.3, lice: 0.9, saka: 0.9, okret: 1.3, rival: 2.6, kup: 2.2, servis: 3.05, spisak: 4.6, kraj: 2.3, zora: 3.6 };
 function pregledSnimka(id = 'servis') {
   const r = radiSnimak;
   if (!r?.sn || r.pravi) return;
@@ -396,6 +406,7 @@ async function praviSnimak() {
   navigator.wakeLock?.request('screen').then((b) => { budno = b; }, () => {});
   const t0 = performance.now();
   try {
+    await r.sn.spremno; // slike stadiona za sve kadrove
     const f = await napraviMp4(r.sn, $('snimak-platno'), r.kadrovi, { prekid: () => r.prekid, napredak: (u) => {
       traka.style.setProperty('--p', `${u * 100}%`);
       traka.setAttribute('aria-valuenow', Math.round(u * 100));

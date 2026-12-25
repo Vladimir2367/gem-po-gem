@@ -2,17 +2,10 @@
 // Šta piše u kadru i koliko traje zna snimak.js; ovde je samo šta se vidi. Natpise crta snimak.js, iza lika i ispred njega.
 import * as THREE from './three/three.module.js';
 import { ODBIJANJE, POKRETI, napravi, odbijena, osvetli, poza, studio, traka, ucitajOdelo, ucitajPehar, ucitajUdarce } from './lik3d.js';
-import { napraviPubliku, svetloZa } from './tribina.js';
+import { KAMERE as KAM, napraviPubliku, svetloZa } from './tribina.js';
+import { Igrac, spremiHod } from './kretanje.js';
 
 export const W = 1080, H = 1920;
-// Iste kamere kojima su slikani stadioni (alati/stadioni/stadion2.py); a = odnos strana te slike. „duel“ i „kartica“ postoje za svako doba dana, ostale samo za zalazak.
-const KAM = {
-  uvod: { slika: 'duel', a: .6, fov: 44, p: [0, 6.4, 12.5], m: [0, .25, -7], sva: 1 },
-  kartica: { slika: 'kartica', a: 5 / 6, fov: 30, p: [0, .55, 5.13], m: [0, 1.25, 0], sva: 1 },
-  odozdo: { slika: 'odozdo', a: 9 / 16, fov: 47, p: [-1.05, .20, 3.05], m: [.06, 1.42, 0] },
-  bok: { slika: 'bok', a: 9 / 16, fov: 32, p: [-1.75, 1.22, 4.3], m: [.16, 1.22, 0] },
-  preko: { slika: 'preko', a: 9 / 16, fov: 9.5, p: [1.5, 1.75, 3.4], m: [.12, 1.42, -23.9] },
-};
 const SIVI = { majica: { kroj: 'rukav', tip: 0, boja: '#7d838d', okov: '#6b717b' }, sorc: { boja: '#2b3142', pruga: '#2b3142' }, patike: { osn: '#c9c6bd', boja: '#8f8d86' }, carape: { boja: '#b9b7b0' }, reket: { ram: '#9aa1ad' }, sat: null };
 const izm = (a, b, x) => Math.min(b, Math.max(a, x)), mek = (a, b, x) => { const u = izm(0, 1, (x - a) / (b - a)); return u * u * (3 - 2 * u); }, mix = (a, b, u) => a + (b - a) * u;
 // Vreme pokreta po delovima: [[vreme kadra, vreme pokreta], …]; tako nastaje usporenje oko pogotka
@@ -21,11 +14,16 @@ export const POGODAK = 3; // sekunda velikog servisa u kojoj reket pogodi loptic
 const VELIKI = [[0, .0], [1.0, .40], [2.1, .60], [POGODAK, .72], [3.7, .755], [5, 1.12]], KRATKI = [[0, .17], [.55, .56], [1.0, .72], [2.5, 1.2]];
 const ucitajSliku = (src) => new Promise((da, ne) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => da(i), () => da(i)) : da(i)); i.onerror = () => ne(new Error('nema slike ' + src)); i.src = src; });
 
+// iz koje kamere je koji kadar i u koje doba dana, ako raspored (snimak.js) ne kaže drugačije
+const DOBA = { zora: 'jutro', naslov: 'zalazak', kilaze: 'zalazak', navike: 'dan', lice: 'jutro', saka: 'dan', okret: 'zalazak', kup: 'noc', spisak: 'noc' };
+const KAMERA = (kd) => (kd.id === 'dan' ? { forhend: 'bok', bekhend: 'bok', trk: 'bok', trkbek: 'bok', servis: 'odozdo', sirom: 'odozdo' }[kd.pokret] || 'kartica' : { zora: 'uvod', tunel: 'tunel', spisak: 'uvod', naslov: 'odozdo', rekordi: 'odozdo', servis: 'odozdo', kraj: 'odozdo', forhend: 'bok', rival: 'preko' }[kd.id] || 'kartica');
 /** `kadrovi`: [{ id, od, traje, … }] iz snimak.js; `natpis(sloj, x, kadar, u)` crta tekst ('iza' lika ili 'ispred'); `odece` je do četiri odela za dane u nedelji. Vraća { crtaj(x, t), otpusti }. */
 export async function napraviSnimak({ izgled, odece = [], stadion, rival = null, pehar = null, kadrovi, natpis, teren = null }) {
-  await ucitajOdelo([izgled.odelo, ...odece, { majica: rival }]); const d = await ucitajUdarce(); if (pehar) await ucitajPehar();
-  const { koji } = stadion, dobaZa = (id, doba) => (koji === 'dvorana' ? 'dan' : koji === 'noc' ? 'noc' : KAM[id].sva ? doba : 'zalazak'), slike = {}, slikaZa = async (id, doba) => { const k = `${dobaZa(id, doba)}-${KAM[id].slika}`; slike[k] ??= await ucitajSliku(`${new URL('.', import.meta.url).href}stadioni/${koji}-${k}.webp`); };
-  await Promise.all([...['jutro', 'dan', 'zalazak', 'noc'].flatMap((q) => [slikaZa('kartica', q), slikaZa('uvod', q)]), ...['odozdo', 'bok', 'preko'].map((id) => slikaZa(id, 'zalazak'))]);
+  await ucitajOdelo([izgled.odelo, ...odece, { majica: rival }]); const d = await ucitajUdarce(); await spremiHod(); if (pehar) await ucitajPehar();
+  const { koji } = stadion, dobaZa = (id, doba) => (koji === 'dvorana' ? 'dan' : koji === 'noc' ? 'noc' : doba), slike = {}, put = `${new URL('.', import.meta.url).href}stadioni/`, uzimaju = {};
+  const slikaZa = (id, doba) => { const ds = dobaZa(id, doba), k = `${ds}-${KAM[id].slika}`; return uzimaju[k] ??= (id === 'tunel' ? Promise.all([ucitajSliku(`${put}${koji}-${ds}-kartica.webp`), ucitajSliku(`${put}tunel.webp`)]).then(([a, b]) => { const c = document.createElement('canvas'); c.width = 900; c.height = 1080; const x = c.getContext('2d'); x.drawImage(a, 117, -65, 666, 799); x.drawImage(b, 0, 0, 900, 1080); return c; }) : ucitajSliku(`${put}${koji}-${k}.webp`)).then((s) => { slike[k] = s; }, (g) => { uzimaju[k] = null; throw g; }); }; // svaka slika se uzme kad je traži neki kadar
+  const spremiSlike = (kadrovi) => Promise.all(kadrovi.map((kd) => slikaZa(KAMERA(kd), kd.doba || DOBA[kd.id] || 'zalazak')));
+  await spremiSlike(kadrovi);
   const platno = document.createElement('canvas'), prvo = dobaZa('kartica', 'zalazak'), st = studio(platno, { dpr: 1, senke: 2048, svetlo: svetloZa(koji, prvo) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(30, 1, .05, 120); r.setSize(W, H, false);
   const { odelo, misici, kosa } = izgled, nula = { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 }, moji = [odelo, ...odece].map((o) => napravi(d, { odelo: { ...o, torba: null }, misici, kosa }));
   const on = napravi(d, { odelo: rival === 'isto' ? { ...odelo, torba: null } : { ...SIVI, majica: { ...SIVI.majica, ...rival } }, misici: nula, kosa: .85, nered: 1 }), sa = pehar ? napravi(d, { odelo: { ...odelo, torba: null, pehar }, misici, kosa }) : null, svi = [...moji, on, sa].filter(Boolean); let ti = moji[0];
@@ -67,8 +65,17 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
     const [a, c] = baci.get(l); l.postavi(traka(POKRETI.servis, q)); b.userData.slobodna = q > .36; if (q > .36) { const u = Math.min(1, (q - .36) / .36); b.position.lerpVectors(a, c, u); b.position.y += 1.15 * 4 * u * (1 - u) * .32; } b.visible = q < .722; return c;
   }
 
+  // Trk do loptice: potrči, prokliza i udari u sekundi `kad`; plan se napravi jednom po odelu, pa je i dalje sve funkcija vremena.
+  const igraci = new Map(), trci = (l, kl, napravi_) => { const k = l.grupa.uuid + kl; if (!igraci.has(k)) { const ig = new Igrac(l, { lice: .25 }); napravi_(ig); igraci.set(k, ig); } return igraci.get(k); };
+  const uTrku = (l, vrsta, kad, odakle, dubina = 0) => trci(l, `${vrsta}${kad}`, (ig) => { ig.postavi0(odakle, dubina); ig.lice = vrsta === 'forhend' ? .30 : -.30; ig.idi(0, { od: 0, dok: kad + .16, z: dubina, nacin: 'trk', ka: vrsta === 'forhend' ? .62 : .12, ubrza: .02, uspori: .46 }); ig.udari(vrsta, kad, { klizi: 1 }); });
+  const pogoci = new Map(), pogodi = (ig, kad) => { if (!pogoci.has(ig)) { ig.postavi(ig.kadar(kad)); const g = ig.lik.grupa; g.updateMatrixWorld(true); pogoci.set(ig, g.localToWorld(ig.lik.vrhReketa(.44))); } return pogoci.get(ig); }; // gde je reket u trenutku pogotka, dok još klizi
+  // loptica preko slike: doleti do mesta pogotka `c` u trenutku `kad`, pa ode nazad preko mreže
+  const kroz = (x, u, kad, c, s) => { const w = u < kad ? (kad - u) / .62 : (u - kad) / .42; if (w > 1) return; const ide = u < kad ? 1 : 1.25; lopta(x, c[0] - s * 330 * w * ide, mix(c[1], H * (u < kad ? .30 : .12), w), mix(22, 210, w ** 2.1), u * 9); }; // protivnik je iza kamere: loptica dođe iz nje i vrati se pored nje, ne preko tela
+
   // ---------- kratki kadrovi za dane u nedelji; svaki dan dobije drugi pokret ----------
   const DAN = {
+    trk(u, T) { const ig = uTrku(ti, 'forhend', 1.0, 2.5), w = pogodi(ig, 1.0); ig.postavi(ig.kadar(u + .12)); gledaj('bok', 1.0 + .06 * mek(0, T, u), .5, .5, .4); const c = ekran(w); return { brzo: u > .1 && u < 1.25 ? 10 : 0, udar: .88, preko: (x) => kroz(x, u, .88, c, 1) }; },
+    trkbek(u, T) { const ig = uTrku(ti, 'bekhend', 1.0, -2.5), w = pogodi(ig, 1.0); ig.postavi(ig.kadar(u + .12)); gledaj('bok', 1.0 + .06 * mek(0, T, u), .5, .5, .4); const c = ekran(w); return { brzo: u > .1 && u < 1.25 ? 10 : 0, udar: .88, preko: (x) => kroz(x, u, .88, c, -1) }; },
     forhend(u, T) { ti.grupa.rotation.y = .32; ti.postavi(traka([[0, 'spreman'], [.32, 'fpri'], [.50, 'fpri'], [.75, 'fudar'], [1.05, 'fkraj'], [1.35, 'fkraj'], [T + .4, 'spreman']], u)); gledaj('bok', 1.02 + .08 * mek(0, T, u), .5, .5, .4); return { brzo: u > .45 && u < 1.05, udar: .75 }; },
     bekhend(u, T) { ti.grupa.rotation.y = -.35; ti.postavi(traka([[0, 'spreman'], [.32, 'bpri'], [.50, 'bpri'], [.75, 'budar'], [1.05, 'bkraj'], [1.35, 'bkraj'], [T + .4, 'spreman']], u)); gledaj('bok', 1.10 - .06 * mek(0, T, u), .5, .5, .4); return { brzo: u > .45 && u < 1.05, udar: .75 }; },
     servis(u, T) { ti.grupa.rotation.y = -.10; servira(ti, vreme(u, KRATKI)); gledaj('odozdo', 1.02 + .07 * mek(0, T, u), .5, .47, .4); return { brzo: u > .55 && u < 1.35, udar: 1 }; },
@@ -82,11 +89,15 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
     zora(u, T) { // prazan teren u zoru, sam odbija lopticu; kamera se polako diže sa njega na ceo teren
       ti.grupa.rotation.y = Math.PI; ti.grupa.position.set(0, 0, .55); kadar(.95, 3.4); odbija(ti, .55 + u * .93); const e = mek(.2, T, u); gledaj('uvod', 1.62 - .60 * e, .5, .70 - .22 * e); return { vidi: [ti], preko: (x) => { if (u > T - .32) naKameru(x, (u - T + .32) / .32, [W * .5, H * .62], 4); } };
     },
+    tunel(u, T) { // sa leđa kroz tunel, ka svetlu; na kraju slika pobeli, pa sledeći kadar kreće na terenu
+      const ig = trci(ti, 'tunel', (q) => { q.postavi0(0, 1.2); q.lice = Math.PI; q.idi(0, { od: 0, dok: 3.1, z: -8.4, nacin: 'hod', ubrza: .01, uspori: .01 }); q.putevi[0].nacin = 'trk'; q.putevi[0].n = 9.6 / 3.2; q.putevi[0].f0 = 0; }); ig.postavi(ig.kadar(u + .1)); kadar(.95, 1.8, 0, ig.gde(u + .1).z); gledaj('tunel', 1.02 + .16 * mek(0, T, u), .5, .5, 0); const b = mek(T - .5, T, u);
+      return { publika: null, tamnije: .55 * (1 - mek(.6, T - .3, u)), vidi: [ti], preko: (x) => { if (b > 0) { x.fillStyle = `rgba(255,250,240,${b})`; x.fillRect(0, 0, W, H); } } };
+    },
     naslov(u, T) { ti.grupa.rotation.y = .10; ti.postavi(zivi(traka([[0, 'stoji'], [.35, 'stoji'], [1.0, 'ponos'], [T + 1, 'ponos']], u), u)); gledaj('odozdo', 1.10 - .08 * mek(0, T, u), .5, .5, .5); return { publika: [1, 0, .7], vidi: [ti] }; },
     dan(u, T, kd) { ti = moji[kd.odelo % moji.length]; const o = DAN[kd.pokret](u, T); return { publika: [0, 0, 0], vidi: [ti], ...o }; },
     kilaze(u, T) { ti.grupa.rotation.y = -.18 + .3 * mek(0, T, u); ti.postavi(zivi(traka([[0, 'stisni'], [.5, 'stisni'], [1.1, 'ponos'], [T - 1.2, 'ponos'], [T - .6, 'stisni'], [T, 'stisni']], u), u)); gledaj('kartica', 1.26 - .12 * mek(0, T, u), .5, .30, .55); return { publika: [0, 0, 0], vidi: [ti], preko: (x) => { if (u > T - .28) naKameru(x, (u - T + .28) / .28, [W * .5, H * .7], 6); } }; },
-    forhend(u, T) { // sa strane, usporeno: pogodak u 2.0
-      const q = vreme(u, [[0, 0], [.9, .5], [1.4, .62], [2.0, .82], [2.55, .92], [3.1, 1.25], [T, 1.6]]); ti.grupa.rotation.y = .32; ti.postavi(traka([[0, 'spreman'], [.45, 'fpri'], [.60, 'fpri'], [.82, 'fudar'], [1.12, 'fkraj'], [1.7, 'fkraj']], q)); const v = ti.vrhReketa(); v.applyMatrix4(ti.grupa.matrixWorld); const e = mek(0, T, u); gledaj('bok', 1.02 + .14 * e, .5 + .03 * e, .5, .45);
+    forhend(u, T) { // dotrči i prokliza, sa strane, usporeno: pogodak u 2.0
+      const q = vreme(u, [[0, .12], [.8, .72], [1.4, .90], [2.0, 1.0], [2.55, 1.09], [3.1, 1.36], [T, 1.7]]), ig = uTrku(ti, 'forhend', 1.0, 2.6); ig.postavi(ig.kadar(q)); ti.grupa.updateMatrixWorld(true); const v = ti.vrhReketa(); v.applyMatrix4(ti.grupa.matrixWorld); const e = mek(0, T, u); gledaj('bok', 1.02 + .14 * e, .5 + .03 * e, .5, .45);
       return { publika: [0, 0, 0], brzo: u > 1.3 && u < 2.1, udar: 2, vidi: [ti], preko: (x) => { const c = ekran(v); if (u < 2 && u > 1.2) { const w = (u - 1.2) / .8; lopta(x, mix(-80, KONTAKT_C[0], w), mix(H * .30, KONTAKT_C[1], w) - 170 * Math.sin(Math.PI * w), mix(46, 24, w), u * 9); } else if (u >= 2 && u < 2.5) { const w = (u - 2) / .5; lopta(x, mix(KONTAKT_C[0], W + 200, w), mix(KONTAKT_C[1], H * .22, w), mix(24, 120, w * w), u * 9); } if (u < 2) KONTAKT_C = u > 1.93 ? c : KONTAKT_C; if (u > T - .28) naKameru(x, (u - T + .28) / .28, [W + 60, H * .3], 30); } };
     },
     rekordi(u, T) { ti.grupa.rotation.y = .1; ti.postavi(traka([[0, 'stoji'], [.2, 'stisni'], [.5, 'slavi'], [.9, 'stisni'], [1.25, 'slavi'], [T + .5, 'slavi']], u)); gledaj('odozdo', 1.18 - .10 * mek(0, T, u), .5, .44, .5); return { publika: [2, 0, .8], brzo: u > .2 && u < 1.25, vidi: [ti] }; },
@@ -99,7 +110,7 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
     },
     okret(u, T) { ti.grupa.rotation.y = .3 + Math.PI * 2 * (1 - (1 - Math.min(1, u / T * 1.05)) ** 3); ti.postavi(poza('ponos')); gledaj('kartica', 1.26, .5, .56); return { publika: [0, 0, 0], brzo: u < T * .5, vidi: [ti] }; },
     rival(u, T, { gubi }) { // teleobjektiv preko mreže: Stari ja kasni ili slavi
-      on.grupa.position.set(0, 0, -23.9); on.postavi(gubi ? traka([[0, 'spreman'], [.35, 'spreman'], [.8, 'zakasni'], [1.35, 'zakasni'], [2.1, 'nervozan'], [T + .2, 'nervozan']], u) : traka([[0, 'spreman'], [.4, 'fpri'], [.7, 'fudar'], [1.0, 'fkraj'], [1.6, 'stisni'], [2.1, 'sirom'], [T + .2, 'sirom']], u));
+      on.grupa.position.set(0, 0, -23.9); const bezi = gubi && u < 1.75 ? trci(on, 'gubi', (q) => { q.lice = .05; q.postavi0(1.25, -23.9); q.idi(.05, { od: .1, dok: .98, z: -23.9, nacin: 'trk' }); q.udari('promasaj', .95, { klizi: .7 }); }) : null; if (bezi) bezi.postavi(bezi.kadar(u)); else on.postavi(gubi ? traka([[0, 'spreman'], [.5, 'nervozan'], [T, 'nervozan']], u - 1.6) : traka([[0, 'spreman'], [.4, 'fpri'], [.7, 'fudar'], [1.0, 'fkraj'], [1.6, 'stisni'], [2.1, 'sirom'], [T + .2, 'sirom']], u));
       gledaj('preko', 1.30 + .12 * mek(0, T, u), .5, .60); return { publika: gubi ? [2, .7, .9] : [0, 0, 0], brzo: u > .3 && u < .85, vidi: [on], preko: (x) => { if (gubi && u > .2 && u < .85) { const w = (u - .2) / .65; lopta(x, mix(W * .72, W * -.1, w), mix(H * .72, H * .47, w) - 220 * Math.sin(Math.PI * Math.min(1, w * 1.1)), mix(30, 13, w), u * 12); } if (u > T - .26) naKameru(x, (u - T + .26) / .26, [W * .5, H * .4], 8); } };
     },
     kup(u, T, { slavi }) { // licem ka kameri, tribine iza njega prave talas
@@ -117,20 +128,20 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
       ti.grupa.rotation.y = -.05; ti.postavi(traka(POKRETI.skok, vreme(u, [[0, .05], [.55, .60], [1.0, .74], [1.45, 1.14], [2.1, 1.62], [T, 1.62]]))); gledaj('odozdo', 1.0 + .06 * mek(0, T, u), .5, .5, .4); return { publika: [2, 0, .95], brzo: u > .15 && u < 1.2, vidi: [ti], preko: (x) => { if (u > T - .34) naKameru(x, (u - T + .34) / .34, [W * .5, H * .2], 12); } };
     },
   };
-  const DOBA = { zora: 'jutro', naslov: 'zalazak', kilaze: 'zalazak', navike: 'dan', lice: 'jutro', saka: 'dan', okret: 'zalazak', kup: 'noc', spisak: 'noc' };
   function namesti(kd, u) { ti = moji[0]; for (const l of svi) { l.grupa.position.set(0, 0, 0); l.grupa.scale.setScalar(1); l.lopta.visible = false; l.lopta.userData.slobodna = false; } krd.visible = kd.id === 'zora' && Boolean(krd.material.map); krd.material.opacity = kd.id === 'zora' ? mek(kd.traje - 2.0, kd.traje - 1.3, u) : 0; kadar(.95, 1.35); const o = KADAR[kd.id](u, kd.traje, kd); for (const l of svi) l.grupa.visible = o.vidi.includes(l); return o; }
 
   /** Nacrtaj trenutak t (sekunde) na 2D platno 1080×1920. */
   function crtaj(x, t) {
-    const i = Math.max(0, kadrovi.findIndex((q) => t < q.od + q.traje)), kd = kadrovi[i], u = t - kd.od, T = kd.traje; osvetljenje(dobaZa(KAMERA(kd), kd.doba || DOBA[kd.id] || 'zalazak')); const o = namesti(kd, u), f = `${dobaZa(pr.id, sad)}-${KAM[pr.id].slika}`, im = slike[f];
+    const i = Math.max(0, kadrovi.findIndex((q) => t < q.od + q.traje)), kd = kadrovi[i], u = t - kd.od, T = kd.traje; osvetljenje(dobaZa(KAMERA(kd), kd.doba || DOBA[kd.id] || 'zalazak')); const o = namesti(kd, u), f = `${dobaZa(pr.id, sad)}-${KAM[pr.id].slika}`, im = slike[f] || Object.entries(slike).find(([k]) => k.endsWith(KAM[pr.id].slika))?.[1] || Object.values(slike)[0]; // pregled ne čeka sliku koja se još skida; snimanje čeka (spremno)
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.imageSmoothingQuality = 'high'; x.drawImage(im, pr.x * im.width, pr.y * im.height, pr.w * im.width, pr.h * im.height, 0, 0, W, H);
     if (o.mutno) { const m = mutna(f); x.drawImage(m, pr.x * m.width, pr.y * m.height, pr.w * m.width, pr.h * m.height, 0, 0, W, H); }
     if (o.publika) { uP.uT.value = 60 + t; uP.uSta.value = o.publika[0]; uP.uOd.value = 60 + kd.od + o.publika[1]; uP.uJako.value = o.publika[2]; uP.uMutno.value = kd.id === 'rival' ? 1.2 : pr.id === 'uvod' ? .2 : 1.6; k.layers.set(1); r.render(s, k); x.drawImage(platno, 0, 0); } else if (krd.visible) { pub.o.visible = false; k.layers.set(1); r.render(s, k); pub.o.visible = true; x.drawImage(platno, 0, 0); }
     if (o.tamno) { x.fillStyle = `rgba(5,8,18,${o.tamno})`; x.fillRect(0, 0, W, H); }
     natpis('iza', x, kd, u);
     k.layers.set(0);
-    if (o.brzo) { const n = 5; xz.globalCompositeOperation = 'source-over'; xz.clearRect(0, 0, W, H); xz.globalCompositeOperation = 'lighter'; xz.globalAlpha = 1 / n; for (let j = 0; j < n; j++) { namesti(kd, Math.max(0, u - (j / n) * .022)); r.render(s, k); xz.drawImage(platno, 0, 0); } x.drawImage(zbir, 0, 0); namesti(kd, u); } else { r.render(s, k); x.drawImage(platno, 0, 0); } // zamućenje brzih pokreta
+    if (o.brzo) { const n = o.brzo === true ? 5 : o.brzo; xz.globalCompositeOperation = 'source-over'; xz.clearRect(0, 0, W, H); xz.globalCompositeOperation = 'lighter'; xz.globalAlpha = 1 / n; for (let j = 0; j < n; j++) { namesti(kd, Math.max(0, u - (j / n) * .022)); r.render(s, k); xz.drawImage(platno, 0, 0); } x.drawImage(zbir, 0, 0); namesti(kd, u); } else { r.render(s, k); x.drawImage(platno, 0, 0); } // zamućenje brzih pokreta
     if (o.tamno) { x.fillStyle = `rgba(5,8,18,${o.tamno * .5})`; x.fillRect(0, 0, W, H); }
+    if (o.tamnije) { x.fillStyle = `rgba(6,8,14,${o.tamnije})`; x.fillRect(0, 0, W, H); } // u tunelu je mrak, na izlazu svetlo
     x.drawImage(vinjeta, 0, 0);
     if (o.udar && u >= o.udar && u < o.udar + .22) { x.fillStyle = `rgba(255,252,236,${.34 * (1 - (u - o.udar) / .22) ** 2})`; x.fillRect(0, 0, W, H); } // blic u trenutku pogotka
     natpis('ispred', x, kd, u);
@@ -139,7 +150,7 @@ export async function napraviSnimak({ izgled, odece = [], stadion, rival = null,
     const van = kd.izlaz === 'zamah' && u > T - .14 ? ((u - T + .14) / .14) ** 2 : 0, un = kd.ulaz === 'zamah' && u < .20 ? (1 - u / .20) ** 2.4 : 0;
     if (van || un) { xk.globalCompositeOperation = 'copy'; xk.drawImage(x.canvas, 0, 0); const dx = van ? -W * .62 * van : W * .62 * un, br = (van ? 190 : 230) * (van || un); for (let j = 0; j < 5; j++) { const p = dx + (j - 2) / 2 * br; x.globalAlpha = 1 / (j + 1); x.drawImage(kopija, p, 0); x.save(); x.translate(p + (p < 0 ? 2 * W : 0), 0); x.scale(-1, 1); x.drawImage(kopija, 0, 0); x.restore(); } x.globalAlpha = 1; }
   }
-  const KAMERA = (kd) => (kd.id === 'dan' ? { forhend: 'bok', bekhend: 'bok', servis: 'odozdo', sirom: 'odozdo' }[kd.pokret] || 'kartica' : { zora: 'uvod', spisak: 'uvod', naslov: 'odozdo', rekordi: 'odozdo', servis: 'odozdo', kraj: 'odozdo', forhend: 'bok', rival: 'preko' }[kd.id] || 'kartica');
   await r.compileAsync(s, k);
-  return { crtaj, postavi(kd, t) { kadrovi = kd; postaviTeren(t); }, otpusti() { krd.material.map?.dispose(); neba.forEach((n) => n.dispose()); svi.forEach((l) => l.otpusti()); pub.otpusti(); r.dispose(); r.forceContextLoss(); } };
+  let spremno = Promise.resolve();
+  return { crtaj, get spremno() { return spremno; }, postavi(kd, t) { kadrovi = kd; postaviTeren(t); spremno = spremiSlike(kd); spremno.catch(() => {}); }, otpusti() { krd.material.map?.dispose(); neba.forEach((n) => n.dispose()); svi.forEach((l) => l.otpusti()); pub.otpusti(); r.dispose(); r.forceContextLoss(); } };
 }

@@ -199,6 +199,26 @@
   #teren .kreda { fill: none; stroke: var(--kreda); stroke-opacity: .88; stroke-width: 1.8; stroke-linejoin: round; }
   #lopta { fill: var(--loptica); }
   .kratka #teren { display: none; }
+  /* živ teren (mec.js): slika stadiona od ivice do ivice, rezultat preko tribina, trka do 100 na ivici terena */
+  #teren3d { display: none; }
+  #tabla.puna[data-zivo] #teren { display: none; }
+  #tabla.puna[data-zivo] #teren3d { grid-area: 1 / 1; display: block; position: relative; height: calc(min(124vw, 540px) + env(safe-area-inset-top)); margin: calc(-22px - env(safe-area-inset-top)) calc(-1 * var(--bok)) 0; overflow: hidden; background: var(--okolina); touch-action: pan-y; }
+  #tabla.puna[data-zivo] { background: color-mix(in oklab, var(--teren) 26%, var(--okolina)); }
+  #tabla.puna[data-zivo]::after { content: none; }
+  #teren3d > :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #teren3d > img { object-fit: cover; object-position: 50% 0; }
+  #teren3d > canvas { opacity: 0; transition: opacity .5s; }
+  #teren3d.gotov > canvas { opacity: 1; }
+  #teren3d::after { content: ""; position: absolute; inset: 0; background: linear-gradient(color-mix(in oklab, var(--okolina) 82%, transparent), color-mix(in oklab, var(--okolina) 62%, transparent) 20%, transparent 31%), linear-gradient(0deg, color-mix(in oklab, var(--teren) 26%, var(--okolina)), transparent 13%); transition: opacity .35s; }
+  #teren3d[data-snimak]::after { opacity: 0; }
+  .mec-dugme { display: none; }
+  #tabla.puna[data-zivo] .mec-dugme:not([hidden]) { grid-area: 1 / 1; display: block; z-index: 1; align-self: end; justify-self: end; margin: 0 calc(14px - var(--bok)) 12px 0; min-height: 44px; padding: 0 15px; border-radius: 12px; background: rgb(10 16 30 / .72); font: 700 .98rem/1 var(--naslovi); transition: opacity .3s; }
+  #tabla:has(#teren3d[data-snimak]) .mec-dugme, #tabla[data-oko] .mec-dugme { opacity: 0; }
+  #tabla[data-zivo]:has(#teren3d[data-snimak]) .rezultat { opacity: 0; }
+  #teren3d[data-snimak]::before { content: "Snimak"; position: absolute; z-index: 1; left: 20px; bottom: 20px; padding: 8px 12px 7px; border-radius: 6px; background: var(--kreda); color: var(--okolina); font: 800 1rem/1 var(--naslovi); }
+  #tabla[data-zivo] .rezultat { z-index: 1; pointer-events: none; text-shadow: 0 2px 14px rgb(0 0 0 / .5); }
+  #tabla[data-zivo] .mreza { visibility: visible; opacity: .8; height: 88px; }
+  #tabla[data-zivo] .staze { margin-top: 0; }
   /* igrači ne dišu dok se teren ne vidi ili ga pokriva prozor: svaki udah iznova crta ceo teren */
   #teren.van *, :root:has(dialog[open]) #teren * { animation-play-state: paused !important; }
   #tabla.skriven { display: none; }
@@ -750,6 +770,18 @@
   #scena[data-gde=nivo] { height: 420px; margin-top: 22px; }
   #scena-lik, .paket .avatar { position: absolute; inset: 0; height: auto; margin: 0; border-radius: 0; background: none; touch-action: pan-y; cursor: grab; outline-offset: -4px; }
   .stadion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; -webkit-user-drag: none; }
+  /* tunel (pocetna.js, scena.js): slika sa providnim izlazom, iza nje stadion, a lik trči na platnu ispred */
+  .tunel { position: absolute; inset: 0; overflow: hidden; container-type: size; background: #0b0f18; }
+  .tunel-okvir { position: absolute; left: 50%; bottom: 0; width: max(100cqw, 100cqh * 5 / 6); aspect-ratio: 5 / 6; translate: -50% 0; transform-origin: 50% 50%; scale: calc(1 + .05 * var(--izlaz-u, 0)); }
+  .tunel-okvir img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tunel-okvir .tunel-teren { inset: auto; left: 13%; top: -6%; width: 74%; height: 74%; }
+  .tunel::after { content: ""; position: absolute; inset: 0; background: radial-gradient(90% 70% at 50% 50%, #fffaf0 30%, rgb(255 250 240 / .55)); opacity: var(--izlaz-u, 0); }
+  .tunel.vani { background: none; }
+  .tunel.vani .tunel-okvir { display: none; }
+  .tunel.vani::after { opacity: 0; transition: opacity .6s ease-out; }
+  .avatar:has(> .tunel) > :is(.lik, .publika) { visibility: hidden; }
+  #scena-dno { transition: opacity .5s ease-out .5s, translate .6s var(--izlaz) .5s; }
+  #scena:has(.tunel:not(.vani)) #scena-dno { opacity: 0; translate: 0 14px; transition: none; }
   #scena-lik .lik { position: absolute; inset: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; transform: none; }
   #scena::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgb(6 10 20 / .5), transparent 30%), linear-gradient(0deg, var(--okolina) 2%, transparent 11%); }
   .sc-sloj { position: absolute; z-index: 2; left: 0; right: 0; max-width: 480px; margin: 0 auto; padding: 0 16px; display: flex; justify-content: space-between; pointer-events: none; }
@@ -1001,6 +1033,10 @@
   dialog#duel { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #070b14; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; text-align: left; }
   .duel-teren, .duel-platno { position: absolute; inset: 0; width: 100%; height: 100%; }
   .duel-teren { object-fit: cover; }
+  /* usporeni snimak: rezultat i dugmad se sklone, ostaje slika i oznaka u uglu, kao u prenosu */
+  #duel[data-snimak] :is(.duel-tv, .duel-nivo, .duel-zone, .duel-dole) { opacity: 0; pointer-events: none; }
+  #duel[data-snimak]::before { content: "Snimak"; position: absolute; z-index: 3; left: 20px; bottom: calc(26px + env(safe-area-inset-bottom)); padding: 9px 13px 8px; border-radius: 6px; background: var(--kreda); color: #0d1b33; font: 800 1.05rem/1 var(--naslovi); }
+  .duel-tv, .duel-nivo { transition: opacity .3s; }
   dialog#duel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgb(6 10 20 / .5), transparent 18%), linear-gradient(0deg, rgb(6 10 20 / .88), rgb(6 10 20 / .5) 20%, transparent 36%); }
   .duel-vrh, .duel-dole, .duel-vest, .duel-zone { z-index: 2; }
   .duel-vrh { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 14px; right: 14px; display: flex; align-items: flex-start; justify-content: space-between; }
@@ -1360,6 +1396,8 @@
 <script src="san.js"></script>
 <script src="pokreti.js"></script>
 <script src="duel.js"></script>
+<script src="mec.js"></script>
+<script src="lik3d/koraci.js" type="module"></script><!-- treba svakom 3D prikazu: ovde stoji da i stari sw.js skine taj fajl uz novu stranu, pa vežbe rade i ako se prvi put otvori bez interneta -->
 <script>
 'use strict';
 const SKLADISTE = 'nivo-v1';
@@ -1784,7 +1822,7 @@ const kljucLika = (st) => JSON.stringify(st);
 // Sličice za teren u sadašnjoj odeći: prave se jednom po presvlačenju, u pozadini dok je otvoren Meč, i pamte se na telefonu.
 let praviSlicice = false;
 async function sliciceLika() {
-  if (praviSlicice || tab !== 'nivo' || mirno || !('DecompressionStream' in window) || navigator.connection?.saveData) return;
+  if (praviSlicice || tab !== 'nivo' || zivMec() || mirno || !('DecompressionStream' in window) || navigator.connection?.saveData) return;
   const izgled = izgledLika();
   const kljuc = kljucIzgleda(izgled);
   praviSlicice = true;
@@ -1861,8 +1899,11 @@ let igraSe = false;
 let naCekanju = null;
 let vidiTeren = false;
 const gledaTeren = new IntersectionObserver((e) => {
-  vidiTeren = e.at(-1).intersectionRatio > 0.5;
-  $('teren').classList.toggle('van', !e.at(-1).isIntersecting);
+  const z = e.findLast((x) => x.target === $(zivMec() ? 'teren3d' : 'teren'));
+  if (!z) return;
+  vidiTeren = z.intersectionRatio > 0.5;
+  $('teren').classList.toggle('van', !z.isIntersecting);
+  mec3?.prikaz?.vidi(tab === 'nivo' && z.isIntersecting);
   igrajPoen();
 }, { threshold: [0, 0.5, 1] });
 
@@ -1873,12 +1914,13 @@ function poen(ko) {
 }
 
 function igrajPoen() {
-  if (!naCekanju || igraSe || !vidiTeren) return;
+  if (!naCekanju || igraSe || !vidiTeren || (zivMec() && (!mec3?.prikaz || mec3.prikaz.igra))) return;
   const ko = naCekanju;
   const trazi = izazov && ko === 'ti'; // tvoj as te je izveo u vođstvo: Stari ja traži izazov
   naCekanju = null;
   izazov = false;
   igraSe = true;
+  if (zivMec()) { slavi = false; return poenMeca(ko, trazi).catch(() => {}).finally(() => { igraSe = false; igrajPoen(); }); }
   odskok?.cancel();
   const pocetak = performance.now();
   if (!mirno) setTimeout(() => natpisPoena(ko), TOK.odskok * TOK.traje + 150);
@@ -2012,6 +2054,7 @@ function jastrebovoOko(povod, gotovo) {
 }
 $('tabla').addEventListener('click', (e) => {
   if (oko) return oko.stani();
+  if (zivMec() && e.target.closest('#teren3d, #mec-dugme')) return dodirMeca();
   if (tab !== 'nivo' || igraSe || naCekanju || !e.target.closest('#teren, .rezultat')) return;
   igraSe = true; // ni odskok ni poen dok traje snimak
   jastrebovoOko('snimak', () => { igraSe = false; igrajPoen(); });
@@ -2021,7 +2064,7 @@ $('tabla').addEventListener('click', (e) => {
 let odskok = null;
 function odbijLopticu() {
   setTimeout(odbijLopticu, 6500 + Math.random() * 5000);
-  if (mirno || igraSe || naCekanju || !vidiTeren || tab !== 'nivo' || document.hidden) return;
+  if (mirno || zivMec() || igraSe || naCekanju || !vidiTeren || tab !== 'nivo' || document.hidden) return;
   const [rx, rd, rz] = uSvet('ti', LOPTA_TI);
   const ruka = pomak(tacka(rx, rd, rz));
   const pod = pomak(tacka(rx, rd + 0.15, 0.03));
@@ -2049,6 +2092,7 @@ function pesnica() {
 
 // Nova oprema, jači mišići, san ili rezultat i na terenu; nikad usred poena, da se servis ne prekine (stiže čim se poen odigra).
 function osveziLikNaTerenu(zaIgru = false) {
+  if (zivMec()) return;
   const st = stanjeLika(zaIgru);
   const k = kljucLika(st);
   if ((igraSe && !zaIgru) || k === likNaTerenu) return;
@@ -2794,6 +2838,7 @@ function crtaj() {
   if (tab === 'nivo') delete $('tabla').dataset.akcija; else Object.assign($('tabla').dataset, { akcija: 'tab', v: 'nivo' });
   const sat = new Date().getHours();
   document.documentElement.dataset.doba = sat >= 5 && sat < 11 ? 'jutro' : sat >= 18 && sat < 21 ? 'vece' : sat >= 21 || sat < 5 ? 'noc' : 'dan';
+  osveziMec();
   $('semafor').innerHTML = tabla();
   osveziLikNaTerenu();
   const gem = tab === 'danas' && izabran === danasKljuc() ? gemDana(S, izabran) : null; // na početnoj se prati gem dana, drugde trka do 100
@@ -3349,7 +3394,7 @@ $('prozor').addEventListener('close', () => {
   if (T && $('teretana').open) crtajTeretanu();
   if (!$('prozor').open) zaustaviGem(); // signal zatvaranja stiže kasnije; nova igra ga ne sme da ugasi
   if (!$('prozor').open && igraSaha) { igraSaha.zaustavi(); igraSaha = null; if (tab === 'nivo') crtaj(); }
-  if (danKraja) { danKraja = null; osvezi(); } // „Kraj dana“ prikazuje poene tek sada
+  if (danKraja && !$('prozor').open) { danKraja = null; osvezi(); } // „Kraj dana“ prikazuje poene tek sada
   if (!posleCeremonije) return;
   posleCeremonije = false;
   $('prozor').classList.remove('ceremonija');
@@ -3958,7 +4003,7 @@ function crtajTeretanu() {
       <div class="t-brojevi">${m.sek ? '' : polje('kg', saTelom ? 'kg dodatno' : 'kg')}${polje('pon', m.sek ? 'sekundi' : 'ponavljanja')}</div>
       <p class="t-kako">${kako}</p>
       <p class="sivo" id="t-sipka">${tekstSipke(ime)}</p>
-      ${m.sek ? '' : `<button class="akcija slaba t-nema" data-akcija="nemaTega">${SIPKA.has(ime) || SA_TELOM.has(ime) || SALA.vrsta(ime) === 'mala' ? 'Nema tih ploča' : 'Nema ovog tega'}</button>`}
+      ${m.sek || !(T.kg > 0) ? '' : `<button class="akcija slaba t-nema" data-akcija="nemaTega">${SIPKA.has(ime) || SA_TELOM.has(ime) || SALA.vrsta(ime) === 'mala' ? 'Nema tih ploča' : 'Nema ovog tega'}</button>`}
       ${T.sets.length || !T.razlog ? '' : `<p class="sivo">${esc(T.razlog)}</p>`}
       ${prosli ? `<p class="sivo">Prošli put (${kratko(prosli.datum)}): ${opisSerija(prosli.sets, m.sek)}</p>` : ''}
       ${T.sets.length ? `<ol class="t-serije">${T.sets.map(([kg, pon, o]) => `<li>${opisSerija([[kg, pon]], m.sek)}${o == null ? '' : ` <span class="sivo">${imeRezerve(o)}</span>`}</li>`).join('')}</ol>` : ''}
@@ -5224,8 +5269,9 @@ if (window.visualViewport) {
 }
 
 // ---------- početak ----------
-$('tabla').insertAdjacentHTML('afterbegin', terenSvg());
+$('tabla').insertAdjacentHTML('afterbegin', `${terenSvg()}<div id="teren3d" role="img" aria-label="Teren: ti i Stari ja igrate poen. Dodir pušta snimak."><img alt="" decoding="async" draggable="false"><img class="mec-drugi" alt="" draggable="false" hidden></div><button type="button" class="mec-dugme" id="mec-dugme" hidden>Snimak poena</button>`);
 gledaTeren.observe($('teren'));
+gledaTeren.observe($('teren3d'));
 postaviTeren();
 crtajMeni();
 $('dok').addEventListener('touchstart', () => {}, { passive: true }); // iPhone prikaže pritisnuto dugme (:active) odmah samo tamo gde neko sluša dodir

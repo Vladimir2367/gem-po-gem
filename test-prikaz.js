@@ -24,7 +24,7 @@ assert.equal(fs.readdirSync(path.join(__dirname, VEZBE_PUT)).length, imena.lengt
 // Odeća vežbe važi samo za temena lakog modela; ako se model promeni a vežbe ne, lik bi tiho ostao bez nabora.
 const zaglavlje = (f) => { const b = zlib.gunzipSync(fs.readFileSync(path.join(__dirname, f))); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()); };
 const temena = Object.fromEntries(zaglavlje('lik3d/mali/lik.gz').delovi.map((d) => [d.ime, d.n]));
-for (const m of ['lik3d/', 'lik3d/mali/']) { const t = Object.fromEntries(zaglavlje(`${m}lik.gz`).delovi.map((d) => [d.ime, d.n])); for (const f of ['udarci', 'pehar', 'bez']) for (const d of zaglavlje(`${m}${f}.gz`).poze) assert.equal(d.n, t[d.ime], `${m}${f}.gz: ${d.ime}`); }
+for (const m of ['lik3d/', 'lik3d/mali/']) { const t = Object.fromEntries(zaglavlje(`${m}lik.gz`).delovi.map((d) => [d.ime, d.n])); for (const f of ['udarci', 'pehar', 'bez', 'hod']) for (const d of zaglavlje(`${m}${f}.gz`).poze) assert.equal(d.n, t[d.ime], `${m}${f}.gz: ${d.ime}`); }
 // Objavljen fajl vežbe ne sme da se promeni pod istim brojem: telefon ga više ne proverava, pa bi zauvek ostao stari.
 const git = (...a) => { try { return require('node:child_process').execFileSync('git', a, { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } }; // bez gita nema s čim da se poredi
 if (git('ls-tree', '--name-only', 'origin/main', `lik3d/vezbe/${broj}/`)) assert.equal(git('diff', '--name-only', '--diff-filter=MD', 'origin/main', '--', `lik3d/vezbe/${broj}`, 'lik3d/mali/lik.gz'), '', 'promenjeno pod istim brojem: povećaj broj foldera');

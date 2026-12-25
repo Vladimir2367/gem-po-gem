@@ -208,7 +208,7 @@ async function spremiVezbe() {
   if (!imena.length) return;
   const ima = (f) => caches.match(f, { ignoreVary: true });
   spremam = true;
-  for (const f of ['lik3d/vezbe3d.js', 'lik3d/vezbe-opis.js', 'lik3d/sprave.js', 'lik3d/mali/bez.gz', `${VEZBE_PUT}misici.gz`, ...imena.flatMap((ime) => [slikaVezbe(ime), `${VEZBE_PUT}${slugVezbe(ime)}.gz`])]) {
+  for (const f of ['lik3d/vezbe3d.js', 'lik3d/vezbe-opis.js', 'lik3d/sprave.js', 'lik3d/mali/bez.gz', `${VEZBE_PUT}misici.gz`, 'lik3d/kretanje.js', 'lik3d/teren3d.js', 'lik3d/mec3d.js', 'lik3d/duel3d.js', 'lik3d/mali/udarci.gz', 'lik3d/mali/hod.gz', ...imena.flatMap((ime) => [slikaVezbe(ime), `${VEZBE_PUT}${slugVezbe(ime)}.gz`])]) {
     if (await ima(f)) continue;
     if (!document.hidden) try { await (await fetch(f)).arrayBuffer(); await new Promise((r) => { setTimeout(r, 300); }); } catch { /* nema mreže */ }
     if (!(await ima(f))) { spremam = false; return; } // aplikacija je sklonjena, nema mreže ili nema mesta: ne skidaj ostalo, nastavi kad se vrati

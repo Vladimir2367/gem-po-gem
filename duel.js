@@ -169,6 +169,7 @@ let duelRadi = null; // { prikaz, prekid } dok je duel otvoren
 async function pokreniDuel() {
   const el = $('duel');
   if (el.open) return;
+  ugasiMec(); // jedan po jedan 3D teren
   const k = danasKljuc();
   const r = rukaDanas();
   const niv = DUEL.nivo(S, k);
@@ -177,18 +178,19 @@ async function pokreniDuel() {
   const cepa = pocepanaDanas(rv);
   const m = DUEL.novi(r, k, niv, sn, { ...rv.karta, pocepana: cepa });
   const zaRezultat = !S.dueli?.[k];
-  el.innerHTML = `<img class="duel-teren" src="lik3d/stadioni/${stadionSada()}-duel.webp" alt=""><canvas class="duel-platno"></canvas>
+  el.innerHTML = `<img class="duel-teren" src="lik3d/stadioni/${stadionSada()}-duel.webp" alt=""><img class="duel-teren duel-drugi" alt="" hidden><canvas class="duel-platno"></canvas>
     <div class="duel-vrh"><button class="okruglo" data-akcija="duelIzadji" aria-label="Izađi iz duela">${ik('x')}</button><div class="tv duel-tv" id="duel-tv"></div><span class="duel-nivo">nivo ${m.nivo}</span></div>
     <div class="duel-zone" id="duel-zone"></div><p class="duel-vest" id="duel-vest" role="status"></p>
     <div class="duel-dole" id="duel-dole"><p class="duel-ucitava">Izlazite na teren…</p></div>`;
   el.showModal();
   el.focus(); // inače fokus ode na dugme za izlaz i ono zasvetli
   const radi = duelRadi = { prikaz: null, prekid: false };
+  const slikaZa = async (kamera) => { const i = el.querySelector('.duel-drugi'); i.src = `lik3d/stadioni/${stadionSada()}-${kamera}.webp`; await i.decode(); return i; }; // druga kamera, samo za usporeni snimak
   try {
     const { duel3d } = await import('./lik3d/duel3d.js');
     if (radi.prekid) return;
-    radi.prikaz = await duel3d(el.querySelector('canvas'), { ...izgledLika(), aura: auraSada(), stadion: { ...stadionZaScenu(), puno: Math.max(0.12, publikaPuna(S, danasKljuc())) }, protiv: rv.odelo });
-    if (radi.prekid) return radi.prikaz.ugasi();
+    radi.prikaz = await duel3d(el.querySelector('canvas'), { slika: el.querySelector('.duel-teren'), slikaZa, zvuk: (sta) => { if (sta === 'udarac') { pusti('pok'); haptika(); } }, ...izgledLika(), aura: auraSada(), stadion: { ...stadionZaScenu(), puno: Math.max(0.12, publikaPuna(S, danasKljuc())) }, protiv: rv.odelo });
+    if (radi.prekid) return radi.prikaz?.ugasi();
   } catch (g) {
     console.warn('duel nije učitan', g);
     el.close();
@@ -198,6 +200,8 @@ async function pokreniDuel() {
   const vest_ = (t, kl = '') => { const v = $('duel-vest'); if (!v) return; v.textContent = t; v.className = `duel-vest ${kl}`; if (!mirno && t) v.animate([{ opacity: 0, transform: 'translateY(10px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34, 1.4, .64, 1)' }); };
   const cekaj = (ms) => new Promise((g) => { setTimeout(g, ms); });
   const dah = () => `<div class="duel-dah" role="img" aria-label="Dah: ${Math.round(m.dah)} od ${m.najvise}">${Array.from({ length: m.najvise }, (_, i) => `<i class="${i < Math.round(m.dah) ? 'ima' : ''}"></i>`).join('')}<span>dah</span></div>`;
+  // dok se razigravaju ne odlučuješ ništa, pa dodir ubrza razmenu
+  const uzRazmenu = async (posao) => { const brze = (e) => { if (!e.target.closest('button')) radi.prikaz.zurba(2.4); }; el.addEventListener('pointerdown', brze); try { await posao; } finally { el.removeEventListener('pointerdown', brze); } };
   const dodir = (koren, izbor, ms) => new Promise((gotovo) => { // čeka dodir na [data-izbor] ili istek vremena
     let t = null;
     const kraj = (v) => { clearTimeout(t); koren.removeEventListener('click', naKlik); radi.otkazi = null; gotovo(v); };
@@ -233,12 +237,14 @@ async function pokreniDuel() {
       if (radi.prekid) break;
     }
     const pocinjem = m.razmena === 0 && m.servira === 'ti';
-    if (pocinjem) { m.spreman = true; vest_('Tvoj početni udarac.'); radi.prikaz.vrati(); await cekaj(350); }
+    if (pocinjem) { m.spreman = true; vest_('Tvoj servis.'); radi.prikaz.vrati('ti'); await cekaj(700); }
     else {
       const cilj = DUEL.njegovCilj(m, Math.random);
       const iskreno = Math.random() < 0.78;
       const forhend = cilj === 0 ? Math.random() < 0.5 : (cilj > 0) === iskreno;
-      await radi.prikaz.sprema(forhend);
+      if (!m.razmena) { vest_(`Servira ${rv.ime}.`); $('duel-dole').innerHTML = dah(); }
+      await uzRazmenu(radi.prikaz.sprema(forhend, Math.random() < (m.razmena ? 0.4 : 0.55) ? 1 : 0));
+      if (radi.prekid) break;
       const vreme = Math.max(950, 1700 - niv * 55) * (m.brzo ? 0.5 : 1);
       vest_(m.vidim ? `Čitaš ga: ide ${cilj < 0 ? 'levo' : cilj > 0 ? 'desno' : 'u sredinu'}.` : `Sprema ${forhend ? 'forhend' : 'bekhend'}. Kuda ide?`);
       $('duel-dole').innerHTML = `${dah()}<div class="duel-nagib">${STRANE.map(([s, ikona, ime]) => `<button data-izbor="${s}" class="${m.vidim && s === cilj ? 'pravi' : ''}">${s ? ik(ikona) : ik('minus')}<span>${ime}</span></button>`).join('')}</div><div class="duel-vreme"><i style="animation-duration:${vreme}ms"></i></div>`;
@@ -248,8 +254,7 @@ async function pokreniDuel() {
       const nagib = b ? +b.dataset.izbor : null;
       if (b) { b.classList.add('izabran'); haptika(); radi.prikaz.pomeri('ti', nagib * 0.55); await cekaj(Math.max(0, Math.min(350, vreme - (performance.now() - pocetak)))); }
       const ishod = DUEL.primi(m, cilj, nagib, Math.random);
-      pusti('pok');
-      await radi.prikaz.njegov(cilj, ishod === 'prosao', forhend);
+      await radi.prikaz.njegov(cilj, ishod === 'prosao');
       if (radi.prekid) break;
       if (ishod === 'prosao') { ko = 'pro'; vest_(m.kasni ? 'Pogrešna strana. Prošao te je.' : 'Prebrzo. Poen za njega.', 'lose'); }
       else vest_(m.spreman ? 'Pročitan! Udaraš na vreme.' : m.kasni ? 'Kasniš, ali stižeš.' : 'Stigao si.', m.spreman ? 'dobro' : '');
@@ -261,7 +266,6 @@ async function pokreniDuel() {
       haptika();
       $('duel-zone').innerHTML = '';
       $('duel-dole').innerHTML = dah();
-      setTimeout(() => pusti('pok'), 330);
       await radi.prikaz.moj(kol, karta_, ishod);
       if (radi.prekid) break;
       if (ishod === 'poen') { ko = 'ti'; vest_(karta_ === 'skracena' ? 'Skraćena! Nije ni krenuo.' : karta_ === 'bomba' ? 'BOMBA!' : m.o === kol ? 'Iznudio si grešku!' : 'Poen! Nije stigao.', 'dobro'); }
@@ -275,9 +279,20 @@ async function pokreniDuel() {
       pusti(ko === 'ti' ? 'poen' : 'pok');
       haptika();
       radi.prikaz.kraj(ko, Boolean(pobednik));
-      await cekaj(pobednik ? 1700 : 1500);
+      await cekaj(pobednik ? 1900 : 1500);
       if (radi.prekid) break;
-      radi.prikaz.vrati();
+      if (pobednik && !mirno) { // poslednji poen još jednom, usporeno i iz druge kamere; dodir ga preskoči
+        vest_('');
+        $('duel-dole').innerHTML = '';
+        el.dataset.snimak = '';
+        const preskoci = () => radi.prikaz.prekiniSnimak();
+        el.addEventListener('pointerdown', preskoci);
+        await radi.prikaz.snimak(ko);
+        el.removeEventListener('pointerdown', preskoci);
+        delete el.dataset.snimak;
+        if (radi.prekid) break;
+      }
+      radi.prikaz.vrati(m.servira);
       if (!pobednik && !oba40 && m.ti === 3 && m.pro === 3) { vest_('40 : 40. Sledeći poen odlučuje.'); await cekaj(1100); }
     }
   } } catch (g) { // prikaz je stao (npr. telefon je oduzeo grafiku aplikaciji u pozadini): izađi, dan ostaje neodigran

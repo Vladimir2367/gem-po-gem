@@ -5,7 +5,7 @@ const KES = 'gem-po-gem-';
 const STRANA = new URL('./', location).href;
 // Bez ovoga aplikacija ne radi. Ostalo (3D lik, sličice sa terena) ulazi u komplet kad prvi put zatreba.
 const FAJLOVI = [
-  './', 'ishrana.js', 'ormar.js', 'sala.js', 'obim.js', 'rival.js', 'sezona.js', 'logika.js', 'plan.js', 'vezbe.js', 'napredak.js', 'trener.js', 'zzfx.js', 'izvestaj.js', 'tenis.js', 'lik.js', 'vidzet.js', 'stadion.js', 'pocetna.js', 'san.js', 'pokreti.js', 'duel.js',
+  './', 'ishrana.js', 'ormar.js', 'sala.js', 'obim.js', 'rival.js', 'sezona.js', 'logika.js', 'plan.js', 'vezbe.js', 'napredak.js', 'trener.js', 'zzfx.js', 'izvestaj.js', 'tenis.js', 'lik.js', 'vidzet.js', 'stadion.js', 'pocetna.js', 'san.js', 'pokreti.js', 'duel.js', 'mec.js', 'lik3d/koraci.js',
   'sah.js', 'sah-radnik.js', 'barkod.js', 'snimak.js', 'manifest.webmanifest', 'ikone/ikona-180.png', 'ikone/ikona-192.png',
   'fonts/sofia-sans-condensed-latin.woff2', 'fonts/sofia-sans-condensed-latin-ext.woff2',
   'zvuci/udarac.mp3', 'zvuci/odskok.mp3', 'zvuci/povik.mp3',
@@ -81,7 +81,12 @@ async function proveri() {
   await upisi(nov, STRANA, strana);
   if (stari) for (const p of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) p.postMessage('nova-objava');
   // promenjeni veliki fajlovi stižu na kraju; ako ne stignu, strana ih potraži na mreži
-  await Promise.allSettled(veliki.filter((u) => !isti.has(u) && sada[sve.indexOf(u)]).map(prenesi));
+  const promenjeni = veliki.filter((u) => !isti.has(u) && sada[sve.indexOf(u)]);
+  await Promise.allSettled(promenjeni.map(prenesi));
+  // promenjen 3D modul ume da uvozi fajl kog dosad nije bilo
+  const uvezeni = new Set();
+  for (const u of promenjeni.filter((x) => x.endsWith('.js'))) for (const m of ((await (await nov.match(u))?.text()) || '').matchAll(/from '(\.\/[^']+\.js)'/g)) uvezeni.add(new URL(m[1], u).href);
+  await Promise.allSettled([...uvezeni].filter((u) => !sve.includes(u) && !nove.includes(u)).map(prenesi));
 }
 
 let komplet; // iz kog je otvorena strana; kad se SW u međuvremenu ugasi, to je najstariji ceo (noviji čeka sledeće otvaranje)

@@ -14,7 +14,7 @@ for (let n = 0; n < 6; n++) {
   assert.strictEqual(dataset.teren, n < 5 ? L.terenZa(turniri) : undefined);
 }
 
-for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-gem.js', './test-duel.js', './test-prikaz.js']) if (require('node:fs').existsSync(f)) require(f);
+for (const f of ['./test-ishrana.js', './test-sah.js', './test-vidzet.js', './test-zamka-san.js', './test-bosovi.js', './test-barkod.js', './test-trener.js', './test-sala.js', './test-obim.js', './test-sezona.js', './test-snimak.js', './test-kretanje.js', './test-gem.js', './test-duel.js', './test-prikaz.js']) if (require('node:fs').existsSync(f)) require(f);
 
 // datumi: prelaz meseca i godine
 assert.strictEqual(L.pomeri('2026-12-31', 1), '2027-01-01');
@@ -502,7 +502,7 @@ for (const umor of [0, 1]) {
 }
 for (const st of ['miran', 'nervozan', 'zavaljen']) assert.ok(LK.stariJaBocno(st).includes(LK.kadarTransform('pro', st)) && LK.stariJaBocno(st).includes('stari.webp'));
 assert.strictEqual(new Set(['miran', 'nervozan', 'zavaljen'].map(LK.stariJaBocno)).size, 3);
-for (const f of ['lik.gz', 'dlake.gz', 'udarci.gz', 'scena.js', 'lik3d.js', 'duel3d.js', 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
+for (const f of ['lik.gz', 'dlake.gz', 'udarci.gz', 'hod.gz', 'mali/hod.gz', 'scena.js', 'lik3d.js', 'duel3d.js', 'teren3d.js', 'mec3d.js', 'kretanje.js', 'koraci.js', 'stadioni/tunel.webp', ...['beton', 'trava', 'sljaka'].flatMap((t) => ['jutro', 'dan', 'zalazak', 'noc'].flatMap((d) => ['bok', 'odozdo', 'preko'].map((k) => `stadioni/${t}-${d}-${k}.webp`))), 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
 // servis: svaki kadar postoji na oba lista, udarac je iznad glave i ispred tela, trenuci idu redom
 for (const ko of ['ti', 'pro']) {
   for (const t of LK.SERVIS_KADROVI) assert.ok(LK.LIST[ko].red.includes(`s${t}`) && LK.rukaU(ko, `s${t}`).every(Number.isFinite), `${ko} s${t}`);

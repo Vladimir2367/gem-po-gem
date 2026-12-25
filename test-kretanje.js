@@ -1,0 +1,38 @@
+// Kretanje (lik3d/kretanje.js): koraci se ponavljaju bez skoka, stopalo ne propada, igrač stiže tačno tamo gde i kad treba, a poza nikad ne preskoči.
+const assert = require('node:assert');
+(async () => {
+  const K = await import('./lik3d/koraci.js');
+  for (const [ime, C, brz] of [['hod', K.HOD, [0.7, 1.6]], ['trk', K.TRK, [3, 5.2]]]) {
+    assert.strictEqual(C.p.length, 16, ime);
+    assert.ok(C.p.every((q) => q.length === K.KLJUCEVI.length && q.flat().every(Number.isFinite)), `${ime}: brojevi`);
+    const v = C.put / C.traje;
+    assert.ok(v > brz[0] && v < brz[1], `${ime}: brzina ${v}`);
+    for (const n of ['nR', 'nL', 'k']) { const j = K.KLJUCEVI.indexOf(n); C.p.forEach((q, i) => { const s = C.p[(i + 1) % 16][j]; const d = Math.hypot(...q[j].map((x, a) => x - s[a])); assert.ok(d < 0.42, `${ime} ${n} ${i}: skok ${d}`); }); }
+    for (const n of ['nR', 'nL']) { const j = K.KLJUCEVI.indexOf(n); assert.ok(Math.min(...C.p.map((q) => q[j][1])) > 0.05, `${ime}: članak ispod poda`); }
+  }
+  let M;
+  try { M = await import('./lik3d/kretanje.js'); } catch (g) { if (!/three|document|window|self/.test(String(g))) throw g; console.log('Kretanje: koraci prolaze (3D deo traži pregledač).'); return; }
+  const V = (x, y, z) => ({ x, y, z, multiplyScalar(s) { return V(this.x * s, this.y * s, this.z * s); } });
+  const lik = { grupa: { scale: { setScalar() {} }, updateMatrixWorld() {}, position: { set() {} }, rotation: {} }, postavi() {}, vrhReketa: () => V(-0.9, 1.05, 0.7) };
+  const mera = (a, b) => Math.max(...['k', 'nR', 'nL', 'dR', 'dL'].map((k) => Math.hypot(...a[k].map((x, i) => x - b[k][i]))));
+  for (const [od, x, vrsta, klizi] of [[0, 2.2, 'forhend', 1], [0.5, -2, 'bekhend', 0.6], [0, 0.6, 'forhend', 0], [-1, 3, 'forhend', 1]]) {
+    const ig = new M.Igrac(lik, { x: od, z: 0.5, lice: Math.PI });
+    ig.doskoci(0.1);
+    ig.idi(x, { od: 0.15, dok: 1.3 }).udari(vrsta, 1.35, { klizi });
+    ig.idi(0, { od: 1.85, dok: 2.7 });
+    let pre = ig.kadar(0);
+    for (let t = 1 / 120; t < 3.4; t += 1 / 120) {
+      const k = ig.kadar(t);
+      assert.ok(Math.abs(k.x - pre.x) < 0.09, `skok mesta u ${t.toFixed(2)}`);
+      assert.ok(mera(k.p, pre.p) < 0.16, `skok poze ${mera(k.p, pre.p).toFixed(3)} u ${t.toFixed(2)} (${vrsta} do ${x})`);
+      pre = k;
+    }
+    assert.ok(Math.abs(ig.gde(1.5).x - x) < 1e-6 && Math.abs(ig.gde(3).x) < 1e-6, 'stigao je na svoje mesto');
+  }
+  const ig = new M.Igrac(lik, { lice: Math.PI });
+  assert.ok(Math.abs(ig.mesto('forhend', ig.stani('forhend', 1.7))[0] - 1.7) < 1e-9, 'reket je tačno na loptici');
+  console.log('Kretanje: sve provere prolaze.');
+})().catch((g) => { console.error(g); process.exitCode = 1; });
+import('./lik3d/kretanje.js').then((M) => { // grublji nabori: udeli i dalje daju ceo zbir
+  for (const t of [{ a: 1 }, { a: 0.5, b: 0.5 }, { a: 0.1, b: 0.12, c: 0.78 }, { a: 0.33, b: 0.33, c: 0.34 }]) for (const n of [3, 4, 12]) assert.ok(Math.abs(Object.values(M.grublje(t, n)).reduce((x, y) => x + y, 0) - 1) < 1e-9);
+}, () => {});

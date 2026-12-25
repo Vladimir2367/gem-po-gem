@@ -1,84 +1,55 @@
-// Duel dana u 3D-u: ti sa leđa, Stari ja preko mreže, teren je slika iz iste kamere (alati/stadioni, kamera „duel“).
-// Pravila su u duel.js; ovde se samo pokazuje ko gde stoji, ko udara i kuda lopta leti.
-import * as THREE from './three/three.module.js';
-import { napravi, poza, studio, traka, ucitajOdelo, ucitajUdarce } from './lik3d.js';
-import { napraviPadavine, napraviPubliku, slikaPublike, svetloZa } from './tribina.js';
+// Duel dana u 3D-u, kao prenos uživo: ti sa leđa, Stari ja preko mreže, kamera prati lopticu, a dok biraš vreme skoro stane.
+// Pravila su u duel.js; ovde se samo pokazuje ko gde stoji, ko udara i kuda lopta leti. Teren, igrači i loptica su u teren3d.js.
+import { ON_Z, TI_Z, V3, slucajno, teren3d } from './teren3d.js';
 
-const A = 0.6, FOV = 44, KOL = 3, KOL_TI = 1.42, TI_Z = 0.55, ON_Z = -24.2; // odnos strana slike, ugao kamere, razmak kolona u metrima
-const SIVI = { majica: { kroj: 'rukav', tip: 0, boja: '#7d838d', okov: '#6b717b' }, sorc: { boja: '#2b3142', pruga: '#2b3142' }, patike: { osn: '#c9c6bd', boja: '#8f8d86' }, carape: { boja: '#b9b7b0' }, reket: { ram: '#9aa1ad' }, sat: null };
-const lagano = (u) => u * u * (3 - 2 * u), pre = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const KOL = 3, KOL_TI = 2.15; // razmak delova terena u metrima, na njegovoj i na tvojoj strani
+/** `protiv`: boje majice Starog ja, ili 'isto' kad nosi tvoju odeću. `slikaZa(kamera)` vraća <img> za usporeni snimak. */
+export async function duel3d(platno, { slika, slikaZa, zvuk, ...izgled }) {
+  const T = await teren3d(platno, slika, { ...izgled, zvuk }); if (!T) return null; const { ti, on } = T;
+  let dolazi = null, kodMene = null, ziva = false, pocetakUdarca = 0; // dolazi = loptica ka njemu, kodMene = loptica ka tebi: { t, vrsta, a, lx }
+  const x3 = (kol) => kol * KOL, xTi = (kol) => kol * KOL_TI, brzo = (T_) => T_ * .94;
+  T.kreni(); ti.x0 = -3.2; on.x0 = 4.2; ti.idi(0, { od: .15, dok: 1.6 }); on.idi(0, { od: .3, dok: 2.1 }); // izlaze na teren trčeći
 
-export async function duel3d(platno, { odelo, misici, kosa, aura = '#d9f04a', stadion = null, protiv = null }) { // protiv: boje majice Starog ja, ili 'isto' kad nosi tvoju odeću
-  await ucitajOdelo([odelo, { majica: protiv }]); const d = await ucitajUdarce(), st = studio(platno, { senke: 1024, svetlo: stadion && svetloZa(stadion.koji, stadion.doba) }), { r, s, pod, kadar } = st, k = new THREE.PerspectiveCamera(FOV, A, .1, 90);
-  pod.scale.setScalar(4); kadar(.95, 3.4);
-  const ti = napravi(d, { odelo: { ...odelo, torba: null }, misici, kosa }), on = napravi(d, { odelo: protiv === 'isto' ? { ...odelo, torba: null } : { ...SIVI, majica: { ...SIVI.majica, ...protiv } }, misici: { grudi: 0, ledja: 0, ramena: 0, ruke: 0, noge: 0 }, kosa: .85, nered: 1 }); s.add(ti.grupa, on.grupa);
-  // oba gledaju jedan u drugog; na daljini je Stari ja malo veći nego u stvarnosti, da se vidi šta radi
-  ti.grupa.rotation.y = Math.PI; on.grupa.scale.setScalar(1.35); ti.grupa.position.set(0, 0, TI_Z); on.grupa.position.set(0, 0, ON_Z);
-  const lopta = new THREE.Mesh(new THREE.SphereGeometry(.085, 20, 14), new THREE.MeshBasicMaterial({ color: '#e4fb55', toneMapped: false })), senka = new THREE.Mesh(new THREE.CircleGeometry(.12, 20), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35, depthWrite: false })); senka.rotation.x = -Math.PI / 2; s.add(lopta, senka); lopta.visible = senka.visible = false;
-  const N = 26, tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3)); tg.setAttribute('a', new THREE.BufferAttribute(Float32Array.from({ length: N * 2 }, (_, i) => 1 - (i >> 1) / (N - 1)), 1)); tg.setIndex(Array.from({ length: N - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
-  const trag = new THREE.Mesh(tg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { b: { value: new THREE.Color(aura) } }, vertexShader: 'attribute float a; varying float v; void main(){ v = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 b; varying float v; void main(){ gl_FragColor = vec4(b, v * v * .75); }' })); trag.frustumCulled = false; s.add(trag); const istorija = [];
-  const meta = new THREE.Mesh(new THREE.RingGeometry(.5, .62, 40), new THREE.MeshBasicMaterial({ color: '#f4f6f2', transparent: true, opacity: 0, depthWrite: false })); meta.rotation.x = -Math.PI / 2; meta.position.y = .01; s.add(meta);
-  let publika = null, padavine = null; if (stadion) { napraviPubliku({ ...stadion, mutno: -.3, sirina: 12.5 }).then((q) => { const p = slikaPublike(q, .85); if (!ziv) return p.otpusti(); publika = p; p.odmah(); s.add(p.o); p.reaguj('aplauz', 2.4, .7); }, () => {}); if (stadion.pada) { padavine = napraviPadavine(stadion.pada, { dubina: 22, mrak: /noc$/.test(stadion.doba) }); s.add(padavine.o); } }
-  const stanje = { ti: { l: ti, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' }, on: { l: on, x: 0, cx: 0, traka: null, od: 0, osnova: 'spreman' } }; let let_ = null, trese = 0, radi = 0, ziv = true, w = 0, h = 0, spor = 1, sat = 0, pret = 0;
-
-  function mera() { const b = platno.parentElement.clientWidth, c = platno.parentElement.clientHeight; if (b === w && c === h) return; w = b; h = c; r.setSize(w, h, false); const a = w / h, puno = a > A ? w / A : h; k.aspect = w / puno; if (puno > h) k.setViewOffset(w, puno, 0, (puno - h) / 2, w, h); else k.clearViewOffset(); k.position.set(0, 6.4, 12.5); k.lookAt(0, .25, -7); k.updateProjectionMatrix(); k.updateMatrixWorld(); }
-  function igrac(o, dt) {
-    const dx = o.cx - o.x, brz = 5.4 * dt; let p;
-    if (Math.abs(dx) > .02) o.x += Math.sign(dx) * Math.min(Math.abs(dx), brz * (.45 + Math.min(1, Math.abs(dx)))); else o.x = o.cx;
-    if (o.traka) { const u = sat - o.od; if (u >= o.traka.at(-1)[0]) { o.traka = null; p = poza(o.osnova); } else p = traka(o.traka, u); } else p = poza(o.osnova);
-    // sitan korak u stranu dok se pomera, i živost dok stoji
-    const kor = Math.abs(dx) > .06 && !o.traka ? 1 : 0, f = sat * 15; p.k[1] += kor * .045 * Math.abs(Math.sin(f)) - (kor ? .02 : 0) + (kor ? 0 : .012 * Math.sin(sat * 5.2 + (o === stanje.on ? 1 : 0))); p.nR[0] += kor * .10 * Math.sin(f); p.nL[0] += kor * .10 * Math.sin(f); p.nR[1] += kor * .07 * Math.max(0, Math.sin(f)); p.nL[1] += kor * .07 * Math.max(0, -Math.sin(f)); p.kR[2] += (o === stanje.ti ? 1 : -1) * Math.max(-9, Math.min(9, dx * 7)) * kor;
-    o.l.postavi(p); o.l.grupa.position.x = o.x;
-  }
-  function petlja(ms) {
-    radi = 0; if (!ziv) return; const dt = Math.min(.05, (ms - (pret || ms)) / 1000) * spor; pret = ms; sat += dt; publika?.korak(dt); padavine?.korak(dt); mera(); igrac(stanje.ti, dt); igrac(stanje.on, dt);
-    if (let_) {
-      const u = Math.min(1, (sat - let_.od) / let_.traje); let_.put(u, lopta.position); senka.position.set(lopta.position.x, .006, lopta.position.z); senka.material.opacity = .38 * Math.max(.15, 1 - lopta.position.y / 4); istorija.unshift(lopta.position.clone()); if (istorija.length > N) istorija.pop();
-      if (u >= 1) { const g = let_.gotovo; let_ = null; g(); }
-    } else if (istorija.length) istorija.pop();
-    { const P = tg.attributes.position.array, v = new THREE.Vector3(), c = k.position; for (let i = 0; i < N; i++) { const q = istorija[Math.min(i, istorija.length - 1)] || lopta.position, n = istorija[Math.min(i + 1, istorija.length - 1)] || q; v.subVectors(q, n).cross(new THREE.Vector3().subVectors(c, q)).normalize().multiplyScalar(.075 * (1 - i / N)); P.set([q.x + v.x, q.y + v.y, q.z + v.z, q.x - v.x, q.y - v.y, q.z - v.z], i * 6); } tg.attributes.position.needsUpdate = true; trag.visible = istorija.length > 1; }
-    if (trese > .001) { k.position.x = Math.sin(sat * 90) * trese; trese *= Math.exp(-dt * 9); } else k.position.x = 0;
-    meta.material.opacity *= Math.exp(-dt * 1.6); publika?.osvezi(r, k, sat); r.render(s, k); radi = requestAnimationFrame(petlja);
-  }
-  /** Lopta od a do b za `traje` sekundi, sa odskokom na delu `odskok` puta (0–1) ili bez njega. */
-  function leti(a, b, traje, { odskok = 0, vrh = 1.2, kraj = b.y } = {}) {
-    return new Promise((gotovo) => { lopta.visible = senka.visible = true; const g1 = vrh, put = (u, p) => { p.lerpVectors(a, b, u); if (!odskok) { p.y = a.y + (b.y - a.y) * u + 4 * g1 * u * (1 - u); return; } if (u < odskok) { const v = u / odskok; p.y = a.y * (1 - v) + .08 * v + 4 * g1 * v * (1 - v); } else { const v = (u - odskok) / (1 - odskok); p.y = .08 + (kraj - .08) * v + 4 * .55 * v * (1 - v); } }; let_ = { od: sat, traje, put, gotovo }; });
-  }
-  const svet = (l, v) => l.grupa.localToWorld(v), reket = (o) => svet(o.l, o.l.vrhReketa()), ruka = (o, kolLopte) => (kolLopte >= o.x - .05 ? 1 : -1);
-  // udarac: zamah, pa u trenutku pogotka vrati mesto reketa; forhend je na strani desne ruke
-  async function udarac(o, forhend, brzina = 1) {
-    const [a, b, c] = forhend ? ['fpri', 'fudar', 'fkraj'] : ['bpri', 'budar', 'bkraj'], t = .34 / brzina; o.traka = [[0, o.osnova], [t, a], [t + .13, b], [t + .36, c], [t + .60, c], [t + 1.05, o.osnova]]; o.od = sat; const kad = (t + .13) / spor * 1000; await pre(kad); return reket(o);
-  }
-  const x3 = (kol) => kol * KOL, xTi = (kol) => kol * KOL_TI; // blizu kamere se vidi uži deo terena, pa su tvoji koraci kraći
-  mera(); await r.compileAsync(s, k); for (const n of ['spreman', 'fpri', 'fudar', 'fkraj', 'bpri', 'budar', 'bkraj', 'ceka', 'stisni', 'slavi']) { ti.pripremi(n); } ti.postavi(poza('spreman')); on.postavi(poza('spreman')); radi = requestAnimationFrame(petlja);
-
+  /** Kratka razmena bez odluke: `n` udaraca naizmenično, počinje onaj ko je na redu. */
+  function razmena(o, u, n) { for (let i = 0; i < n; i++) { const sl = o === ti ? on : ti, lx = (o === ti ? x3 : xTi)((i % 2 ? -1 : 1) * slucajno(.35, .95) * (u.lx > 0 ? -1 : 1)); u = T.ka(o, u.t, u.a, { lx, T: brzo(slucajno(1.05, 1.18)), vrh: slucajno(1.0, 1.5) }); o = sl; } return u; }
   return {
     /** Gde su na ekranu (px) tri dela protivničkog terena, za dugmad. */
-    mesta: (kratko) => [-1, 0, 1].map((c) => { const v = new THREE.Vector3(x3(c), 0, kratko ? -14.6 : -20.4).project(k); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }),
-    pomeri(ko, kol) { stanje[ko].cx = ko === 'ti' ? xTi(kol) : x3(kol); },
-    /** Stari ja zamahne (vidi se forhend ili bekhend); `forhend` je strana na kojoj mu je lopta. */
-    async sprema(forhend) { const o = stanje.on; o.traka = [[0, 'spreman'], [.5, forhend ? 'fpri' : 'bpri'], [9, forhend ? 'fpri' : 'bpri']]; o.od = sat; if (!lopta.visible) { lopta.visible = true; } const b = reket(o); lopta.position.set(o.x, 1.1, ON_Z + 1.5); b.z += .4; },
+    mesta: (kratko) => [-1, 0, 1].map((c) => T.naEkranu(x3(c), 0, kratko ? -14.6 : -20.4)),
+    /** Nagneš se na stranu za koju misliš da udara. */
+    pomeri(ko, kol) { const o = ko === 'ti' ? ti : on; T.tempo = .5; o.idi(ko === 'ti' ? kol * 1.1 : x3(kol), { od: T.sat, dok: T.sat + .35, nacin: 'bok' }); },
+    /** Loptica stiže kod njega i on zamahne (vidi se forhend ili bekhend); posle servisa ili uz `jos` prvo se razigraju. */
+    async sprema(forhend, jos = 0) {
+      const vrsta = forhend ? 'forhend' : 'bekhend'; T.kamera('lopta', 1.10); T.tempo = 1; T.kapija = Infinity; let u = dolazi;
+      if (!ziva) { ziva = true; const [t, a] = T.servis(on, T.sat + .1); u = T.ka(on, t, a, { lx: xTi(slucajno(-.8, .8)), T: .92, prvi: true }); u = T.ka(ti, u.t, u.a, { lx: x3(slucajno(-.8, .8)), T: brzo(1.12) }); u = razmena(on, u, jos * 2); } else if (jos) u = razmena(on, u, jos * 2);
+      T.zurba = u.t - T.sat > 2.4 ? 1.12 : 1; await T.doTrena(u.t - 1.0); T.zurba = 1; const od = T.sat + .02, a = T.primi(on, { lx: u.lx, t: u.t, vrsta, od }); // tek sad se vidi čime udara
+      u = dolazi = { ...u, a, vrsta }; T.naCilj?.(a); T.kapija = u.t - .20; await T.doTrena(u.t - .46);
+    },
     /** Njegov udarac ka tvojoj koloni; vrati se kad je lopta kod tebe. `prosao`: stigneš prekasno. */
-    async njegov(kol, prosao, forhend) {
-      const o = stanje.on, a = await (async () => { const [z, u, q] = forhend ? ['fpri', 'fudar', 'fkraj'] : ['bpri', 'budar', 'bkraj']; o.traka = [[0, z], [.12, u], [.36, q], [.6, q], [1.05, o.osnova]]; o.od = sat; await pre(120); return reket(o); })();
-      stanje.ti.cx = xTi(kol) * (prosao ? .35 : 1); const strana = kol >= 0 ? .55 : -.55; const b = new THREE.Vector3(xTi(kol) + (prosao ? strana * 1.6 : strana), prosao ? .9 : .95, prosao ? 4.5 : TI_Z - .5);
-      await leti(a, b, prosao ? 1.02 : .98, { odskok: .78, vrh: 1.1, kraj: b.y }); if (prosao) { lopta.visible = senka.visible = false; istorija.length = 0; }
+    async njegov(kol, prosao) {
+      T.tempo = 1; T.kapija = Infinity; const { t, a } = dolazi, lx = xTi(kol) + slucajno(-.2, .2); T.kamera('lopta', 1.12); T.poslednjiPogodak = t; pocetakUdarca = t - .85;
+      if (prosao) { const kr = T.kraj(on, t, a, { lx: xTi(kol || (Math.random() < .5 ? -.9 : .9)) * 1.12, T: .98 }); ziva = false; await T.doTrena(kr); return; }
+      kodMene = T.ka(on, t, a, { lx, T: 1.12 }); T.kapija = kodMene.t - .20; await T.doTrena(kodMene.t - .62);
     },
-    /** Tvoj udarac: ishod 'poen', 'greska', 'vratio'; vrsta karte menja let. */
+    /** Tvoj udarac: ishod 'poen', 'greska', 'vratio'; vrsta karte menja let. Prvi u poenu je servis. */
     async moj(kol, karta, ishod) {
-      const o = stanje.ti, desno = lopta.position.x >= o.x; spor = 1; const a = await udarac(o, desno, karta === 'bomba' ? 1.15 : 1); lopta.position.copy(a);
-      const jako = karta === 'bomba', kratko = karta === 'skracena'; if (jako) trese = .16; const z = kratko ? -14.6 : -21.4; meta.position.set(x3(kol), .01, z); meta.material.opacity = ishod === 'greska' ? 0 : .9; const brz = jako ? .62 : kratko ? 1.25 : karta === 'spin' ? 1.12 : .88;
-      o.cx = 0;
-      if (ishod === 'greska') { const umrezu = karta !== 'bomba'; const b = umrezu ? new THREE.Vector3(x3(kol) * .5, .5, -11.3) : new THREE.Vector3(x3(kol) * 1.7, .08, -26.5); await leti(a, b, brz * (umrezu ? .6 : 1), { vrh: umrezu ? .5 : 1.1 }); await leti(b, new THREE.Vector3(b.x, .08, b.z + (umrezu ? .5 : -2)), .3, { vrh: .1 }); lopta.visible = senka.visible = false; istorija.length = 0; return; }
-      const on_ = stanje.on; if (ishod === 'vratio') on_.cx = x3(kol); else on_.cx = on_.x + (x3(kol) - on_.x) * .35;
-      const b = ishod === 'vratio' ? new THREE.Vector3(x3(kol) - .5, 1.05, ON_Z + 1) : new THREE.Vector3(x3(kol) * (kratko ? 1 : 1.12), kratko ? .1 : .8, kratko ? -16 : -30);
-      await leti(a, b, brz, { odskok: kratko ? .82 : ishod === 'vratio' ? .84 : .7, vrh: kratko ? 1.9 : jako ? .45 : karta === 'spin' ? 2 : 1.2, kraj: b.y }); if (ishod !== 'vratio') { lopta.visible = senka.visible = false; istorija.length = 0; }
+      T.tempo = 1; T.kapija = Infinity; let t, a; const prvi = !ziva; if (prvi) { ziva = true; ti.stoj('spreman'); [t, a] = T.servis(ti, T.sat + .05); } else ({ t, a } = kodMene); T.poslednjiPogodak = t; pocetakUdarca = t - .72;
+      const jako = karta === 'bomba', kratko = karta === 'skracena', L = { lx: x3(kol), T: jako ? .62 : kratko ? 1.25 : karta === 'spin' ? 1.14 : prvi ? .86 : .96, vrh: kratko ? 1.9 : jako ? .45 : karta === 'spin' ? 2 : prvi ? .12 : 1.1 }; T.kamera('lopta', jako ? 1.16 : 1.10);
+      T.kad(t, () => { if (jako) T.trese(.013); T.meta.position.set(x3(kol), .01, kratko ? -14.6 : -21.4); T.meta.material.opacity = ishod === 'greska' ? 0 : .9; });
+      if (ishod === 'vratio') { dolazi = T.ka(ti, t, a, { ...L, T: Math.max(.86, L.T), prvi, odskok: kratko ? .82 : prvi ? .60 : .80 }); await T.doTrena(t + .12); return; }
+      ziva = false; await T.doTrena(T.kraj(ti, t, a, { ...L, kratko, napolje: ishod === 'greska' ? (jako ? 'aut' : 'mreza') : null }) - .25);
     },
-    kraj(ko, poslednji) { publika?.reaguj(ko === 'ti' ? (poslednji ? 'talas' : 'slavlje') : 'aplauz', ko === 'ti' ? (poslednji ? 9 : 2.6) : 1.6, ko === 'ti' ? .92 : .35); const o = ko === 'ti' ? stanje.ti : stanje.on; o.osnova = 'spreman'; o.traka = ko === 'ti' ? [[0, 'spreman'], [.24, 'stisni'], [.5, 'slavi'], [.75, 'stisni'], [1, 'slavi'], [poslednji ? 3 : 1.3, 'slavi'], [poslednji ? 3.4 : 1.7, 'spreman']] : [[0, 'spreman'], [.3, 'stisni'], [1.1, 'stisni'], [1.5, 'spreman']]; o.od = sat; },
+    kraj(ko, poslednji) {
+      const o = ko === 'ti' ? ti : on, dr = ko === 'ti' ? on : ti, t = T.sat + .1; T.publika?.reaguj(ko === 'ti' ? (poslednji ? 'talas' : 'slavlje') : 'aplauz', ko === 'ti' ? (poslednji ? 9 : 2.6) : 1.6, ko === 'ti' ? .92 : .35); T.krajPoena = T.sat;
+      o.odigraj([[0, 'spreman'], [.28, 'stisni'], [.55, 'slavi'], [.82, 'stisni'], [1.08, 'slavi'], [poslednji ? 3 : 1.35, 'slavi'], [poslednji ? 3.4 : 1.8, 'spreman']], t); if (dr === on) dr.odigraj([[0, 'spreman'], [.5, 'nervozan'], [1.3, 'nervozan'], [1.8, 'spreman']], t + .2);
+      T.kamera('tacka', ko === 'ti' ? 1.34 : 1.9, new V3(o.gde(t).x, 1.1, ko === 'ti' ? TI_Z : ON_Z), 2.0);
+    },
+    /** Usporeni snimak poslednjeg poena, iz druge kamere. */
+    snimak: (ko) => T.snimak(pocetakUdarca, (T.krajPoena || T.sat) + (ko === 'ti' ? .1 : .3), ko, slikaZa),
+    prekiniSnimak() { T.prekiniSnimak?.(); }, zurba(k) { T.zurba = k; },
     /** Izvlači svoju kartu: raširi ruke ka tribinama, a publika negoduje talasom. */
-    njegovaKarta() { const o = stanje.on; o.traka = [[0, 'spreman'], [.45, 'sirom'], [2.2, 'sirom'], [2.8, 'spreman']]; o.od = sat; trese = .10; publika?.reaguj('aplauz', 2.2, .5); },
-    vrati() { stanje.ti.cx = stanje.on.cx = 0; lopta.visible = senka.visible = false; istorija.length = 0; },
-    slikaLika() { return [stanje.ti.x, stanje.on.x]; },
-    ugasi() { ziv = false; cancelAnimationFrame(radi); ti.otpusti(); on.otpusti(); publika?.otpusti(); r.dispose(); r.forceContextLoss(); },
+    njegovaKarta() { T.kapija = Infinity; on.odigraj([[0, 'spreman'], [.45, 'sirom'], [2.2, 'sirom'], [2.8, 'spreman']], T.sat); T.trese(.008); T.kamera('tacka', 1.7, new V3(on.gde(T.sat).x, 1.4, ON_Z), 2.2); T.publika?.reaguj('aplauz', 2.2, .5); },
+    /** Novi poen: obojica trče na svoja mesta. */
+    vrati(servira = null) { ziva = false; dolazi = kodMene = null; T.kapija = Infinity; T.skloniLoptu(); T.kamera('mirno', 1); T.tempo = 1; const t = T.sat; ti.idi(servira === 'ti' ? .7 : 0, { od: t, dok: t + .8 }); on.idi(servira === 'ti' ? -.9 : servira === 'pro' ? -.7 : 0, { od: t, dok: t + .9 }); ti.stoj(servira === 'ti' ? 'ceka' : 'spreman'); if (servira === 'ti') T.kad(t + .75, () => T.uRuci(ti)); },
+    slikaLika: () => [ti.gde(T.sat).x, on.gde(T.sat).x], ugasi: T.ugasi, T,
   };
 }

@@ -52,6 +52,7 @@ const SALA = (() => {
   const ispod = (L, kg) => { for (let i = L.length - 1; i >= 0; i--) if (L[i] < kg - 1e-6) return L[i]; return L[0] ?? 0; };
   // „Nema ovog tega“: pamti se za sve bučice, odnosno za tu spravu. Šipka se slaže od ploča, pa se tamo menjaju ploče (null).
   function bezTega(sala, ime, kg) {
+    if (!(kg > 0)) return null; // vežba bez tega: nema šta da se zapamti
     const v = vrsta(ime, sala);
     if (v === 'bucica') return { ...sala, bucice: { ...sala?.bucice, nema: [...new Set([...(sala?.bucice?.nema || []), kg])].sort((a, b) => a - b) } };
     if (v !== 'klin' && v !== 'ploce') return null;
@@ -60,7 +61,7 @@ const SALA = (() => {
   }
   const obj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   const teg = (x) => Number.isFinite(x) && x > 0 && x < 500;
-  const tegovi_ = (a) => a === undefined || (Array.isArray(a) && a.length <= 200 && a.every(teg));
+  const tegovi_ = (a) => a === undefined || (Array.isArray(a) && a.length <= 200 && a.every((x) => x === 0 || teg(x))); // nula: starije verzije su je upisivale za vežbu bez tega, i takvi podaci moraju da se otvore
   const ispravna = (s) => obj(s) && (s.bucice === undefined || (obj(s.bucice) && (s.bucice.do === undefined || teg(s.bucice.do)) && tegovi_(s.bucice.nema))) &&
     tegovi_(s.ploce) && (s.sprave === undefined || (obj(s.sprave) && Object.values(s.sprave).every((o) => obj(o) && (o.vrsta === undefined || ['klin', 'ploce'].includes(o.vrsta)) &&
       [o.od, o.do, o.korak, o.mali].every((x) => x === undefined || teg(x)) && tegovi_(o.nema) && (o.opis === undefined || (typeof o.opis === 'string' && o.opis.length <= 60)))));

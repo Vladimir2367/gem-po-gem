@@ -46,3 +46,6 @@ assert.ok(!S.ispravna({ ploce: ['5'] }) && !S.ispravna({ bucice: { nema: [-1] } 
   }
 }
 console.log('Teretana: sve provere prolaze.');
+// „Nema ovog tega“ na vežbi bez tega ne sme da upiše nulu, a podaci iz starije verzije koji je imaju moraju da se otvore
+assert.strictEqual(S.bezTega({}, 'Podizanje nogu u visu', 0), null);
+assert.ok(S.ispravna({ sprave: { 'Podizanje nogu u visu': { nema: [0] } } }) && S.ispravna({ bucice: { nema: [0, 12.5] } }) && !S.ispravna({ bucice: { nema: [-1] } }));

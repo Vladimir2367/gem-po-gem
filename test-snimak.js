@@ -27,12 +27,12 @@ assert.strictEqual(p.razlika, 0.3);
 assert.strictEqual(p.tona, 3788); // svi treninzi te nedelje, i lake vežbe
 const red = (x) => x.map((k) => k.id).filter((id) => id !== 'dan');
 const r = N.raspored(p);
-assert.deepStrictEqual(red(r), ['zora', 'naslov', 'kilaze', 'forhend', 'navike', 'lice', 'saka', 'okret', 'rival', 'servis', 'spisak', 'kraj']);
+assert.deepStrictEqual(red(r), ['zora', 'tunel', 'naslov', 'kilaze', 'forhend', 'navike', 'lice', 'saka', 'okret', 'rival', 'servis', 'spisak', 'kraj']);
 assert.strictEqual(r.filter((k) => k.id === 'dan').length, 7); // svaki dan je svoj kadar
 for (const k of r) assert.ok(k.od * 2 === Math.round(k.od * 2) && k.traje > 0); // rez je uvek na otkucaju
 const kraj = r.reduce((od, k) => { assert.strictEqual(k.od, od); return od + k.traje; }, 0);
 assert.ok(kraj >= 50 && kraj <= 70, `film je oko minut, a ne ${kraj} s`);
-assert.deepStrictEqual(red(N.raspored(p, ['kilaze', 'tezina', 'san'])), ['zora', 'naslov', 'navike', 'saka', 'rival', 'servis', 'kraj']);
+assert.deepStrictEqual(red(N.raspored(p, ['kilaze', 'tezina', 'san'])), ['zora', 'tunel', 'naslov', 'navike', 'saka', 'rival', 'servis', 'kraj']);
 // dan sa treningom udara lopticu, dan bez njega je miran; dani posle današnjeg se ne izmišljaju
 assert.ok(['forhend', 'servis', 'bekhend', 'sirom'].includes(r.find((k) => k.id === 'dan' && p.dani[k.i].trening).pokret));
 assert.strictEqual(N.podaci(s, '2026-12-14', st, { rival, danas: '2026-12-16' }).dani.length, 3);
@@ -46,7 +46,7 @@ assert.strictEqual(N.podaci(s, '2026-12-14', st, { rival, danas: '2026-12-16' })
 }
 // prazna nedelja: film i dalje ima početak, dane, servis i kraj
 const pr = N.podaci({ log: {}, tezina: {} }, '2026-12-14', { ...st, kvacice: 0, trening: 0, san: null, skrol: null, skrolDana: 0, tezina: null }, { rival });
-assert.deepStrictEqual(red(N.raspored(pr)), ['zora', 'naslov', 'rival', 'servis', 'kraj']);
+assert.deepStrictEqual(red(N.raspored(pr)), ['zora', 'tunel', 'naslov', 'rival', 'servis', 'kraj']);
 const sa = (snimak) => L.ispravnoStanje({ ...L.novoStanje('2026-12-14'), snimak });
 assert.ok(sa({ ime: 'x', bez: ['san'] }) && !sa({ ime: 5, bez: [] }) && !sa({ ime: 'x'.repeat(30), bez: [] }) && !sa([]));
 console.log('Snimak nedelje: sve provere prolaze.');

@@ -16,18 +16,36 @@ const auraSada = () => ORMAR.AURE.find(([id]) => id === S.ormar.aura)[2];
 const izgledLika = () => ({ odelo: ORMAR.odelo(S.ormar), misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() });
 const kljucIzgleda = (i) => JSON.stringify(['stav-3', i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
 
+// Prvo otvaranje u danu: na teren izlazi kroz tunel (scena.js). Dok se 3D sprema vidi se tunel, a ne on; ako 3D ne može, ostaje mirna slika.
+const ULAZ = 'gem-ulaz'; // van S: dan kad je poslednji put izašao kroz tunel
+let tunel = null; // element dok traje; false kad je danas već prošlo
+function spremiTunel() {
+  if (tunel !== null) return;
+  tunel = false;
+  let bio = '';
+  try { bio = localStorage.getItem(ULAZ); } catch { /* bez pamćenja nema ni tunela */ return; }
+  if (mirno || bio === danasKljuc() || tab !== 'danas' || !('DecompressionStream' in window) || navigator.connection?.saveData) return;
+  tunel = document.createElement('div');
+  tunel.className = 'tunel';
+  tunel.innerHTML = `<div class="tunel-okvir"><img class="tunel-teren" src="lik3d/stadioni/${stadionSada()}-kartica.webp" alt=""><img src="lik3d/stadioni/tunel.webp" alt=""></div>`;
+  $('scena-lik').querySelector('.lik').after(tunel);
+  const ovaj = tunel;
+  setTimeout(() => { if (tunel === ovaj) skloniTunel(); }, 12000); // spor ili nedostupan 3D: ne čeka se u praznom tunelu
+}
+function skloniTunel() { if (tunel) tunel.remove(); tunel = false; }
 let kljucScene = '';
 let presvuceno = null; // vrsta komada koji je upravo obučen, da zasija
 function osveziScenu() {
   const el = $('scena');
   const danas = danasKljuc();
-  const vidi = (tab === 'danas' && izabran === danas) || tab === 'ormar' || tab === 'nivo';
+  const vidi = (tab === 'danas' && izabran === danas) || tab === 'ormar' || (tab === 'nivo' && !zivMec()); // na Meču si već na živom terenu (mec.js)
   el.hidden = !vidi;
   if (!vidi) { kljucScene = ''; return; }
   el.dataset.gde = tab;
   const slika = `lik3d/stadioni/${stadionSada()}-kartica.webp`;
   const st = el.querySelector('.stadion');
   if (st.getAttribute('src') !== slika) st.src = slika;
+  if (tab === 'danas') spremiTunel(); else skloniTunel();
   obnovi($('scena-vrh'), tab === 'danas' ? vrhScene(danas) : tab === 'ormar' ? `<button class="okruglo" data-akcija="tab" data-v="danas" aria-label="Nazad na Danas">${ik('levo')}</button><span class="niz"><b>${Object.keys(S.ormar.ima).length}</b> od ${ORMAR.ukupno(S.ormar)}</span>` : '');
   obnovi($('scena-dno'), tab === 'danas' ? tvSemafor(danas) : '');
   if (!likUProzoru()) oziviScenu();
@@ -43,14 +61,16 @@ async function oziviScenu() {
   const novo = presvuceno;
   presvuceno = null;
   if (!('DecompressionStream' in window) || navigator.connection?.saveData) return; // ostaje mirna slika
+  const ulazak = tunel || null;
   try {
     await new Promise((r) => { requestAnimationFrame(() => { setTimeout(r, 60); }); }); // prvo da se strana prikaže, pa 3D
     if (kljucScene !== kljuc) return;
     const m = await import('./lik3d/scena.js');
     while (igraSe && el.isConnected) await new Promise((r) => { setTimeout(r, 200); });
     if (kljucScene !== kljuc || el.closest('[hidden]') || likUProzoru()) return; // prozor se mogao otvoriti dok se ovo spremalo; kad se zatvori, početna kreće iznova
-    await m.ozivi(el, st, novo, () => { if (tab === 'danas') setTimeout(() => zapamtiLika(m, izgled), 3200); });
-  } catch (g) { console.warn('3D lik nije učitan', g); }
+    if (ulazak && tunel === ulazak) { tunel = false; try { localStorage.setItem(ULAZ, danasKljuc()); } catch { /* sutra opet */ } } // odavde ga sklanja scena.js
+    await m.ozivi(el, ulazak?.isConnected ? { ...st, ulazak } : st, novo, () => { if (tab === 'danas') setTimeout(() => zapamtiLika(m, izgled), 3200); });
+  } catch (g) { console.warn('3D lik nije učitan', g); ulazak?.remove(); }
 }
 // Mirne slike za sledeće otvaranje: dok se 3D učitava, vidi se lik u odeći koju stvarno nosi i publika kakva je bila.
 const kljucPublike = () => { const { koji, doba, puno, zima } = stadionZaScenu(); return JSON.stringify([koji, doba, zima, Math.round(puno * 20)]); };
