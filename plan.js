@@ -23,7 +23,7 @@ const KAKO = 'Vežbe bez „do otkaza“ su glavne: ostavi 1–2 ponavljanja u r
 const PLAN = [
   {
     ime: 'Faza 1: Povratak (nedelje 1–2)',
-    opis: `${RASPORED}Oko 50 min. ${KAKO} Pauza 2–3 min kod glavnih, 90 s kod ostalih; žuriš li, dve vežbe do otkaza radi naizmenično. Prvih 6 nedelja programa bez maksimuma i ponavljanja koja se jedva izguraju na šipki (stomak posle operacije). Nema snage? Prve dve vežbe i kući, to je i dalje pobeda. Ako boli ili se nešto izboči kod ožiljka, stani i javi se lekaru.`,
+    opis: `${RASPORED}Oko 50 min. ${KAKO} Pauza 2–3 min kod glavnih, 90 s kod ostalih; žuriš li, dve vežbe do otkaza radi naizmenično. Prvih 6 nedelja programa bez maksimuma i ponavljanja koja se jedva izguraju na šipki, jer se tek vraćaš. Nema snage? Prve dve vežbe i kući, to je i dalje pobeda. Ako boli ili se nešto izboči, stani i javi se lekaru.`,
     dana: 14,
     dani: {
       0: trening('Kosi benč 3×5 (55–60 kg)', 'Zgib 3×6', 'Veslanje na mašini 2×8–12 do otkaza', 'Kosi potisak bučicama 2×8–12 do otkaza', 'Lateralno podizanje 2×12–20 do otkaza', 'Biceps pregib 2×8–12 do otkaza', 'Triceps na sajli 2×10–15 do otkaza'),

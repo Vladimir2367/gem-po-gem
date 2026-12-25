@@ -4599,7 +4599,7 @@ const AKCIJE = {
         <fieldset><legend class="sivo">${k === danasKljuc() ? 'Od danas' : `Počinje: ${DANI[danUNedelji(k)].toLowerCase()}, ${kratko(k)}`}</legend>
           <div class="segmenti">${[[1, '1 dan'], [3, '3 dana'], [7, '7 dana']].map(([n, t]) => `<label><input type="radio" name="dana" value="${n}" ${n === 1 ? 'checked' : ''}>${t}</label>`).join('')}</div>
         </fieldset>
-        <p class="sivo">Bol oko ožiljka? Javi se lekaru. Ako je počelo ranije, prvo izaberi taj dan strelicama.</p>
+        <p class="sivo">Bol ne prolazi? Javi se lekaru. Ako je počelo ranije, prvo izaberi taj dan strelicama.</p>
         <div class="red"><button type="button" data-akcija="zatvori">Otkaži</button><button class="glavno">Uzmi tajm-aut</button></div>
       </form>`);
     $('prozor').querySelector('h1').focus();
@@ -4802,7 +4802,7 @@ const AKCIJE = {
     crtajTeretanu();
   },
   teretanaBol: () => {
-    prozor(`<h1 tabindex="-1" autofocus>Gde boli?</h1><p>Prekini ovu vežbu. Oštar bol, bol oko ožiljka ili bol koji traje: javi se lekaru.</p>
+    prozor(`<h1 tabindex="-1" autofocus>Gde boli?</h1><p>Prekini ovu vežbu. Oštar bol ili bol koji traje: javi se lekaru.</p>
       <p class="sivo">${T.sets.length ? 'Urađene serije se upisuju, a sledeći put je ova vežba 20% lakša.' : 'Vežba se danas preskače.'}</p>
       <div class="red"><button data-akcija="zatvori">Ipak nastavljam</button><button class="glavno" data-akcija="teretanaBolKraj">Prekini vežbu</button></div>`);
   },
