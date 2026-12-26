@@ -3,11 +3,11 @@ const assert = require('node:assert');
 (async () => {
   const K = await import('./lik3d/koraci.js');
   for (const [ime, C, brz] of [['hod', K.HOD, [0.7, 1.6]], ['trk', K.TRK, [3, 5.2]]]) {
-    assert.strictEqual(C.p.length, 16, ime);
+    assert.strictEqual(C.p.length, ime === 'trk' ? 32 : 16, ime);
     assert.ok(C.p.every((q) => q.length === K.KLJUCEVI.length && q.flat().every(Number.isFinite)), `${ime}: brojevi`);
     const v = C.put / C.traje;
     assert.ok(v > brz[0] && v < brz[1], `${ime}: brzina ${v}`);
-    for (const n of ['nR', 'nL', 'k']) { const j = K.KLJUCEVI.indexOf(n); C.p.forEach((q, i) => { const s = C.p[(i + 1) % 16][j]; const d = Math.hypot(...q[j].map((x, a) => x - s[a])); assert.ok(d < 0.42, `${ime} ${n} ${i}: skok ${d}`); }); }
+    for (const n of ['nR', 'nL', 'k']) { const j = K.KLJUCEVI.indexOf(n); C.p.forEach((q, i) => { const s = C.p[(i + 1) % C.p.length][j]; const d = Math.hypot(...q[j].map((x, a) => x - s[a])); assert.ok(d < 0.42, `${ime} ${n} ${i}: skok ${d}`); }); }
     for (const n of ['nR', 'nL']) { const j = K.KLJUCEVI.indexOf(n); assert.ok(Math.min(...C.p.map((q) => q[j][1])) > 0.05, `${ime}: članak ispod poda`); }
   }
   let M;
@@ -42,6 +42,31 @@ const assert = require('node:assert');
       pre = { noge, z: k.z };
     }
     assert.ok(telo > 0 && klizanje / telo < .2, `stopalo klizi ${(klizanje / telo).toFixed(2)} puta koliko telo ide (veličina ${vis}, ${brzina} m/s)`);
+  }
+  // gusti udarci: ključevi i dužina svake slike, petlja bez skoka, stopala u udarcu stoje na mestu
+  const { ZAMASI, ZAMAH_KLJUC } = await import('./lik3d/zamasi.js'), { zamah } = await import('./lik3d/lik3d.js');
+  for (const [ime, S] of Object.entries(ZAMASI)) {
+    assert.ok(S.p.every((q) => q.length === ZAMAH_KLJUC.length * 3 && q.every(Number.isInteger)), `${ime}: brojevi`);
+    const kraj = S.od + (S.p.length - 1) / S.fps; let pre = zamah(ime, S.od);
+    for (let t = S.od; t < (S.petlja ? 2 * kraj : kraj); t += 1 / 120) { const q = zamah(ime, t); assert.ok(mera(q, pre) < .16, `${ime}: skok ${mera(q, pre).toFixed(3)} u ${t.toFixed(2)}`); assert.ok(Math.abs(Object.values(q.t).reduce((a, b) => a + b, 0) - 1) < 1e-6, `${ime}: zbir nabora`); pre = q; }
+  }
+  for (const vrsta of ['forhend', 'bekhend', 'servis']) {
+    const r = new M.Igrac(lik, { lice: Math.PI }), pod = {}; r.udari(vrsta, 2); let najvise = 0;
+    for (let t = 0; t < 3.6; t += 1 / 60) { const k = r.kadar(t), c = Math.cos(k.y), s = Math.sin(k.y); for (const S of ['R', 'L']) { const o = r.stope[S], n = k.p['n' + S], w = [k.x + n[0] * c + n[2] * s, k.z + n[2] * c - n[0] * s]; if (o.na && pod[S]) najvise = Math.max(najvise, Math.hypot(w[0] - pod[S][0], w[1] - pod[S][1])); pod[S] = o.na ? w : null; } }
+    assert.ok(najvise < 1e-6, `${vrsta}: zakucano stopalo se pomerilo ${najvise}`);
+  }
+  // nasumične razmene, sa promenom pravca usred trka: telo i šake nikad ne preskoče (druga razlika mesta između tri slike)
+  let sem = 1; const rnd = () => (sem = sem * 16807 % 2147483647) / 2147483647, RK = { forhend: [-.75, .97, .58], bekhend: [.49, .95, .60] };
+  for (let n = 0; n < 40; n++) {
+    const r = new M.Igrac(lik, { z: .55, lice: Math.PI }); r.nemir = rnd() * 6; for (const v in RK) r.reket[v] = { x: RK[v][0], y: RK[v][1], z: RK[v][2] }; let c = .9;
+    for (let i = 0; i < 4; i++) {
+      const lx = (rnd() * 2 - 1) * 3.2, u = c + 1 + rnd() * .3, v = lx >= r.gde(c).x - .1 ? 'forhend' : 'bekhend', x = r.stani(v, lx), d = Math.abs(x - r.gde(c + .14).x); r.doskoci(c);
+      r.idi(x, { od: c + .14, dok: Math.max(c + .44, u - (d < 1.4 ? .44 : .28)), ka: .62 }).udari(v, u, { klizi: d > 2 ? .5 : 0 }); const kuda = (rnd() - .5) * .6, q = Math.abs(r.x - kuda); r.idi(kuda, { od: u + .46, dok: u + .46 + Math.max(.5, q / 2.3), nacin: q > 2 ? 'trk' : 'bok' }); c = u + 1 + rnd() * .2;
+    }
+    const niz = []; for (let t = 0; t < c; t += 1 / 60) {
+      const k = r.kadar(t), C = Math.cos(k.y), S = Math.sin(k.y), w = (v) => [k.x + v[0] * C + v[2] * S, v[1], k.z + v[2] * C - v[0] * S]; niz.push(['k', 'dR', 'dL'].map((a) => w(k.p[a]))); if (niz.length < 3) continue; const [a, b, e] = niz.slice(-3);
+      e.forEach((v, j) => { const s = Math.hypot(...v.map((z, m) => z - 2 * b[j][m] + a[j][m])); assert.ok(s < (j ? .125 : .085), `trzaj ${(s * 100).toFixed(1)} cm (${['kukovi', 'desna', 'leva'][j]}) u ${t.toFixed(2)}, razmena ${n}`); });
+    }
   }
   console.log('Kretanje: sve provere prolaze.');
 })().catch((g) => { console.error(g); process.exitCode = 1; });

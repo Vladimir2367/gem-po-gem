@@ -14,7 +14,7 @@ const slikaIz = async (baza, sta, vrednost) => {
 const slikaLika = (sta, vrednost) => slikaIz(SLIKA_LIKA, sta, vrednost);
 const auraSada = () => ORMAR.AURE.find(([id]) => id === S.ormar.aura)[2];
 const izgledLika = () => ({ odelo: ORMAR.odelo(S.ormar), misici: snagaSada(), umor: umorLika(S, danasKljuc()), kosa: kosaSada() });
-const kljucIzgleda = (i) => JSON.stringify(['stav-3', i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
+const kljucIzgleda = (i) => JSON.stringify(['stav-4', i.odelo, Object.values(i.misici).map((x) => Math.round(x * 20)), Math.round(i.kosa * 10)]);
 
 // Prvo otvaranje u danu: na teren izlazi kroz tunel (scena.js). Dok se 3D sprema vidi se tunel, a ne on; ako 3D ne može, ostaje mirna slika.
 const ULAZ = 'gem-ulaz'; // van S: dan kad je poslednji put izašao kroz tunel

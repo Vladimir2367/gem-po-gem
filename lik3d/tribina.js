@@ -14,9 +14,9 @@ export const TRIBINE = /*TRIBINE*/{
 // Svetla su u redu: glavno, dopunsko, zadnje; položaji su pravci (x desno, y gore, z ka kameri), glavno je tamo gde je sunce na slici stadiona.
 const S3 = (a, b, c, o) => ({ svetla: [a, b, c].map(([p, c_, i]) => ({ p, c: c_, i })), sredina: .55, izlozenost: 1.2, senka: .32, nebo: ['#fff1e0', '#bcd4ff', '#5a5048'], ...o });
 const DOBA = {
-  dan: S3([[-.62, 1.05, .92], '#fff5e8', 3.0], [[1.7, .5, .6], '#dfe9f8', 1.0], [[.9, 1.2, -1.8], '#dbe8ff', 2.0], { sredina: .58, senka: .38 }),
-  jutro: S3([[.86, .44, 1.28], '#ffe0bd', 3.0], [[-1.6, .6, .8], '#cfe0f8', .95], [[-.9, 1.0, -1.6], '#ffe6c6', 1.9], { sredina: .48, senka: .30, nebo: ['#ffe2c0', '#c4d8f4', '#5c5248'] }),
-  zalazak: S3([[-1.36, .46, 1.02], '#ffb884', 3.2], [[1.5, .5, .9], '#b7b4d8', .85], [[.9, .9, -1.7], '#ff9d70', 2.8], { sredina: .42, izlozenost: 1.14, senka: .34, nebo: ['#ffc497', '#a9aede', '#5a4038'] }),
+  dan: S3([[-.62, 1.05, .92], '#fff1de', 4.1], [[1.7, .5, .6], '#d3e2fa', .75], [[.9, 1.2, -1.8], '#e2ecff', 2.7], { sredina: .44, izlozenost: 1.1, senka: .56 }),
+  jutro: S3([[.86, .44, 1.28], '#ffdcb4', 3.8], [[-1.6, .6, .8], '#cfe0f8', .95], [[-.9, 1.0, -1.6], '#ffe6c6', 1.9], { sredina: .40, izlozenost: 1.12, senka: .46, nebo: ['#ffe2c0', '#c4d8f4', '#5c5248'] }),
+  zalazak: S3([[-1.36, .46, 1.02], '#ffb27a', 3.9], [[1.5, .5, .9], '#b7b4d8', .85], [[.9, .9, -1.7], '#ff9d70', 2.8], { sredina: .36, izlozenost: 1.08, senka: .48, nebo: ['#ffc497', '#a9aede', '#5a4038'] }),
   noc: S3([[-1.0, 1.5, 1.2], '#fff0da', 2.5], [[1.6, .8, .8], '#ffe6c8', 1.0], [[.8, 1.3, -1.8], '#ffd6a0', 3.0], { sredina: .30, izlozenost: 1.14, senka: .44, nebo: ['#ffe9cc', '#8fa3d6', '#2a2c38'] }),
   sneg: S3([[-.8, 1.5, 1.0], '#eef4fd', 2.0], [[1.5, .8, .8], '#e6eefa', 1.3], [[.9, 1.2, -1.8], '#e8f0ff', 1.7], { sredina: .80, senka: .15, nebo: ['#f2f6fc', '#dfe8f6', '#b9c2cf'] }),
   snegnoc: S3([[-1.0, 1.5, 1.2], '#fff0dc', 2.4], [[1.6, .8, .8], '#dfe6f8', 1.1], [[.8, 1.3, -1.8], '#ffdcae', 2.8], { sredina: .40, izlozenost: 1.14, senka: .30, nebo: ['#fff0dc', '#a3b4dc', '#5c6476'] }),

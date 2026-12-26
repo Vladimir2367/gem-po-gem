@@ -502,7 +502,7 @@ for (const umor of [0, 1]) {
 }
 for (const st of ['miran', 'nervozan', 'zavaljen']) assert.ok(LK.stariJaBocno(st).includes(LK.kadarTransform('pro', st)) && LK.stariJaBocno(st).includes('stari.webp'));
 assert.strictEqual(new Set(['miran', 'nervozan', 'zavaljen'].map(LK.stariJaBocno)).size, 3);
-for (const f of ['lik.gz', 'dlake.gz', 'udarci.gz', 'hod.gz', 'mali/hod.gz', 'scena.js', 'lik3d.js', 'duel3d.js', 'teren3d.js', 'mec3d.js', 'kretanje.js', 'koraci.js', 'stadioni/tunel.webp', ...['beton', 'trava', 'sljaka'].flatMap((t) => ['jutro', 'dan', 'zalazak', 'noc'].flatMap((d) => ['bok', 'odozdo', 'preko'].map((k) => `stadioni/${t}-${d}-${k}.webp`))), 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
+for (const f of ['lik.gz', 'dlake.gz', 'udarci.gz', 'hod.gz', 'mali/hod.gz', 'zamasi.js', 'tkanina3d.js', 'scena.js', 'lik3d.js', 'duel3d.js', 'teren3d.js', 'mec3d.js', 'kretanje.js', 'koraci.js', 'stadioni/tunel.webp', ...['beton', 'trava', 'sljaka'].flatMap((t) => ['jutro', 'dan', 'zalazak', 'noc'].flatMap((d) => ['bok', 'odozdo', 'preko'].map((k) => `stadioni/${t}-${d}-${k}.webp`))), 'koza.webp', 'oko.webp', 'patika.webp', 'patika_n.webp', 'three/three.module.js', 'three/three.core.js']) assert.ok(fs.existsSync(`lik3d/${f}`), f);
 // servis: svaki kadar postoji na oba lista, udarac je iznad glave i ispred tela, trenuci idu redom
 for (const ko of ['ti', 'pro']) {
   for (const t of LK.SERVIS_KADROVI) assert.ok(LK.LIST[ko].red.includes(`s${t}`) && LK.rukaU(ko, `s${t}`).every(Number.isFinite), `${ko} s${t}`);

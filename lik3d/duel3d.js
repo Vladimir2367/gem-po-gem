@@ -33,14 +33,15 @@ export async function duel3d(platno, { slika, slikaZa, zvuk, ...izgled }) {
     /** Tvoj udarac: ishod 'poen', 'greska', 'vratio'; vrsta karte menja let. Prvi u poenu je servis. */
     async moj(kol, karta, ishod) {
       T.tempo = 1; T.kapija = Infinity; let t, a; const prvi = !ziva; if (prvi) { ziva = true; ti.stoj('spreman'); [t, a] = T.servis(ti, T.sat + .05); } else ({ t, a } = kodMene); T.poslednjiPogodak = t; pocetakUdarca = t - .72;
-      const jako = karta === 'bomba', kratko = karta === 'skracena', L = { lx: x3(kol), T: jako ? .62 : kratko ? 1.25 : karta === 'spin' ? 1.14 : prvi ? .86 : .96, vrh: kratko ? 1.9 : jako ? .45 : karta === 'spin' ? 2 : prvi ? .12 : 1.1 }; T.kamera('lopta', jako ? 1.16 : 1.10);
+      { const k = { bomba: 'Bomba', spin: 'Spin', skracena: 'Slajs' }[karta]; if (k && !prvi) ti.karakter(k); }
+      const jako = karta === 'bomba', kratko = karta === 'skracena', L = { lx: x3(kol), T: jako ? .62 : kratko ? 1.25 : karta === 'spin' ? 1.14 : prvi ? .86 : .96, vrh: kratko ? 1.9 : jako ? .45 : karta === 'spin' ? 2 : prvi ? .12 : 1.1 }; T.kamera('igrac', prvi ? 1.75 : jako ? 1.95 : 1.8, null, prvi ? 2.2 : 4.6); T.kad(t + (jako ? .30 : .22), () => T.kamera('lopta', jako ? 1.16 : 1.10, null, 3.2)); // kamera priđe za udarac, pa ode za lopticom
       T.kad(t, () => { if (jako) T.trese(.013); T.meta.position.set(x3(kol), .01, kratko ? -14.6 : -21.4); T.meta.material.opacity = ishod === 'greska' ? 0 : .9; });
       if (ishod === 'vratio') { dolazi = T.ka(ti, t, a, { ...L, T: Math.max(.86, L.T), prvi, odskok: kratko ? .82 : prvi ? .60 : .80 }); await T.doTrena(t + .12); return; }
       ziva = false; await T.doTrena(T.kraj(ti, t, a, { ...L, kratko, napolje: ishod === 'greska' ? (jako ? 'aut' : 'mreza') : null }) - .25);
     },
     kraj(ko, poslednji) {
       const o = ko === 'ti' ? ti : on, dr = ko === 'ti' ? on : ti, t = T.sat + .1; T.publika?.reaguj(ko === 'ti' ? (poslednji ? 'talas' : 'slavlje') : 'aplauz', ko === 'ti' ? (poslednji ? 9 : 2.6) : 1.6, ko === 'ti' ? .92 : .35); T.krajPoena = T.sat;
-      o.odigraj([[0, 'spreman'], [.28, 'stisni'], [.55, 'slavi'], [.82, 'stisni'], [1.08, 'slavi'], [poslednji ? 3 : 1.35, 'slavi'], [poslednji ? 3.4 : 1.8, 'spreman']], t); if (dr === on) dr.odigraj([[0, 'spreman'], [.5, 'nervozan'], [1.3, 'nervozan'], [1.8, 'spreman']], t + .2);
+      o.odigraj(poslednji ? [[0, 'spreman'], [.28, 'stisni'], [.55, 'slavi'], [.82, 'stisni'], [1.08, 'slavi'], [3, 'slavi'], [3.4, 'spreman']] : 'pesnica', t, false, o === ti ? 2.2 : 0); if (dr === on) dr.odigraj('razocaran', t + .25); else if (!poslednji) dr.odigraj('razocaran', t + .25);
       T.kamera('tacka', ko === 'ti' ? 1.34 : 1.9, new V3(o.gde(t).x, 1.1, ko === 'ti' ? TI_Z : ON_Z), 2.0);
     },
     /** Usporeni snimak poslednjeg poena, iz druge kamere. */
